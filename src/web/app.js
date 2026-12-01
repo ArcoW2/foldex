@@ -682,6 +682,13 @@ function goTo(paneId, path) {
   return shown;
 }
 
+// A drive clicked (the ribbon's Drives list, the drives bar): there in the active pane, and the keyboard to that pane.
+function goToDrive(drive) {
+  if (!activePane) return;
+  goTo(activePane, drive);
+  views.get(activePane)?.body.focus();
+}
+
 function parentOf(path) {
   if (!/^[A-Za-z]:\\|^\\\\/.test(path) || /^[A-Za-z]:\\?$/.test(path)) return ThisPC;
   const parent = path.replace(/\\[^\\]+\\?$/, '');

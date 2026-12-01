@@ -143,9 +143,9 @@ action('item.rename', { title: 'Rename', hint: "the focused item's name in place
 action('folder.up', { title: 'Up', hint: 'the folder above, through the parent pane', group: 'folders', enabled: () => !!activeView(),
   run: () => activeView().up() });
 // Every drive as the drives bar has them (plan 19 3.11): on the ribbon its list under the button; from F1 or a key at
-// the pane. A click goes there in the active pane.
+// the pane. A click goes there in the active pane, and the keyboard to that pane.
 const drivesMenu = () => drives.map(d => ({ label: d.total ? `${d.name}  (${formatSize(d.free)} free of ${formatSize(d.total)})` : d.name,
-  run: () => activePane && goTo(activePane, d.id) }));
+  run: () => goToDrive(d.id) }));
 action('drives.list', { title: 'Drives', hint: 'every drive: a click goes there in the active pane', group: 'folders',
   dropDownOnly: true, dropDown: () => drivesMenu(), run: () => {
     const r = (views.get(activePane)?.body ?? document.body).getBoundingClientRect();

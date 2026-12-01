@@ -226,7 +226,7 @@ function driveButton(d, bar) {
     button.append(used);
   }
   button.classList.toggle('current', same(d.id, driveOf(barLocation)));
-  button.addEventListener('click', () => { if (activePane) goTo(activePane, d.id); });
+  button.addEventListener('click', () => goToDrive(d.id));
   return button;
 }
 
@@ -405,7 +405,7 @@ function fitBars() {
       more.addEventListener('click', () => {
         const r = more.getBoundingClientRect();
         openMenu(r.left, r.bottom, hidden.flatMap(i => measured[i].el.bar.kind === 'drives'
-          ? drives.map(d => ({ label: d.name, run: () => activePane && goTo(activePane, d.id) }))
+          ? drives.map(d => ({ label: d.name, run: () => goToDrive(d.id) }))
           : measured[i].el.bar.kind === 'search'
           ? [{ label: 'Filter...', run: async () => { const to = await askText('Filter the active pane on', paneSearch.get(activePane) ?? ''); if (to !== null) setSearch(activePane, to.trim()); } }]
           : [{ label: 'Go to a folder...', run: async () => { const to = await askText('Go to', shownLocation(barLocation)); if (to && activePane) goTo(activePane, typedLocation(to)); } }]));
