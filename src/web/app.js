@@ -3833,7 +3833,7 @@ function paneMenu(id) {
     '-',
     // A pane that can float (plan 14 3.1, 3.7): Float, or (floating) Dock, back where it was.
     ...(canFloat(id) ? [pane.floating ? { label: 'Dock', run: () => dockPane(id) } : { label: 'Float', run: () => floatPane(id) }] : []),
-    { label: 'Close pane', run: () => closePane(id) },
+    { label: 'Close pane', run: () => closePaneTree(id) },
   ];
 }
 
@@ -4230,6 +4230,19 @@ function closePane(id) {
   } else status('No panes left: New pane (View > Panes, Ctrl+Alt+Shift+N) makes one.');
   drawHeads();
   ribbonRefresh();
+}
+
+// Close pane (the action, the pane menu): the pane and every pane below it, children of children too, hidden ones as
+// well (they have no view: only out of the layout); the lowest first.
+function closePaneTree(id) {
+  for (const p of layout.subtree(id).reverse()) {
+    if (views.get(p)) closePane(p);
+    else {
+      layout.remove(p);
+      docks.remove(p);
+    }
+  }
+  tellLayout();
 }
 
 // Ctrl+O (Layout.toggle, as Xplorer2's): hides the other child of a parent, shows a hidden one again, or makes a new

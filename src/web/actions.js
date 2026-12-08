@@ -173,7 +173,7 @@ action('pane.hidden', { title: 'Hidden panes', hint: 'the panes hidden with Show
     const r = (ctx.el ?? views.get(activePane)?.body ?? document.body).getBoundingClientRect();
     openMenu(r.left, ctx.el ? r.bottom : r.top, hiddenPanesMenu());
   } });
-action('pane.close', { title: 'Close pane', group: 'panes', enabled: () => !!activeView(), run: () => closePane(activePane) });
+action('pane.close', { title: 'Close pane', hint: 'with the panes below it', group: 'panes', enabled: () => !!activeView(), run: () => closePaneTree(activePane) });
 const isChild = () => layout.pane(activePane)?.source != null;
 action('pane.detach', { title: 'Detach from parent', hint: 'the pane stops following and goes its own way', group: 'panes',
   enabled: isChild, run: () => detachPane(activePane) });
