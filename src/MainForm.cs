@@ -35,6 +35,7 @@ sealed class MainForm : Form
         Text = "Foldex";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition = FormStartPosition.Manual;   // AppHost.Place
+        MinimumSize = new Size(400, 200);
         AddBrowser();
         // Drives that come or go (plan 10 3.2): Windows' device messages (WndProc) for sticks and cards; a drive mapped
         // or made with subst sends none, so the letters are also looked at every few seconds.
