@@ -1510,8 +1510,11 @@ class TreeView {
 
   // Shows an item in the tree: expanded down to it and focused (`quiet`: without its children following). Paths on disk
   // are found from This PC down (a child tree: from its folder down), so they come to their home place (the focused
-  // place when the focus is on that item already); other places only when the tree has them already.
+  // place when the focus is on that item already); other places only when the tree has them already. A newer reveal
+  // drops this one where it waits for a folder to be read: Back clicked fast twice, the first step's reveal would focus
+  // its item after the second's, which takes it as a new step and cuts the steps ahead.
   async reveal(path, quiet = false) {
+    const seq = this.revealSeq = (this.revealSeq ?? 0) + 1, gone = () => seq !== this.revealSeq;
     const base = this.root?.replace(/\\+$/, '');
     const known = this.node(path), home = known && this.isHome(known) ? known : null;
     if (this.focusNode && same(this.focusNode.id, path) && this.placesOf(path).includes(this.focusNode)) {
@@ -1529,6 +1532,7 @@ class TreeView {
       const parts = same(path.replace(/\\+$/, ''), topBase) ? [] : path.replace(/\\+$/, '').slice(topBase.length + 1).split('\\');
       for (let k = 0; here && k < parts.length; k++) {
         await this.expand(here);
+        if (gone()) return;
         here = here.children?.find(c => same(c.id, `${topBase}\\${parts.slice(0, k + 1).join('\\')}`));
       }
       if (here) return this.select(path, quiet, here);
@@ -1540,16 +1544,19 @@ class TreeView {
         const here = this.node(at);
         if (!here) break;
         await this.expand(here);
+        if (gone()) return;
       }
     } else if (!home && !this.folder && /^[A-Za-z]:\\/.test(path)) {
       // Down from the drive, each step in the place just opened (not another place of the same folder).
       const pc = this.node(ThisPC);
       if (pc) {
         await this.expand(pc);
+        if (gone()) return;
         const parts = path.replace(/\\+$/, '').split('\\');
         let here = pc.children?.find(c => same(c.id, parts[0] + '\\')) ?? this.node(parts[0] + '\\');
         for (let k = 1; here && k < parts.length; k++) {
           await this.expand(here);
+          if (gone()) return;
           here = here.children?.find(c => same(c.id, parts.slice(0, k + 1).join('\\')));
         }
         if (here) return this.select(path, quiet, here);
@@ -1560,6 +1567,7 @@ class TreeView {
       const net = this.node(Network);
       if (net) {
         await this.expand(net);
+        if (gone()) return;
         const parts = path.replace(/\\+$/, '').slice(2).split('\\'), server = `\\\\${parts[0]}`;
         let here = net.children?.find(c => same(c.id, server));
         if (!here && net.children) {
@@ -1569,6 +1577,7 @@ class TreeView {
         }
         for (let k = 1; here && k < parts.length; k++) {
           await this.expand(here);
+          if (gone()) return;
           here = here.children?.find(c => same(c.id, [server, ...parts.slice(1, k + 1)].join('\\')));
         }
         if (here) return this.select(path, quiet, here);
@@ -4766,6 +4775,7 @@ const canGo = step => activePane !== null && !!layout.pane(activePane) && layout
 function goHistory(step) {
   if (!canGo(step)) return;
   const id = layout.go(activePane, step);
+  clearTimeout(focusTimers.get(id));   // the step before's focus, not yet followed, is not this one's
   views.get(id)?.restore(true);
   recordStep();
   ribbonRefresh();
