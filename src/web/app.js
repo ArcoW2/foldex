@@ -5224,6 +5224,8 @@ const events = {
   paneDragMove(m) { floatDrag(m, false); },
   paneDragEnd(m) { floatDrag(m, true); },
   answer(m) { columnReply(m); },
+  // Which file a merge is at (merge.js).
+  mergeProgress(m) { mergeProgressCame(m); },
   renames(m) { renames = m.renames; },
   previewShown(m) {
     window.__spike.events.push({ previewShown: m.path, handler: m.handler, error: m.error });

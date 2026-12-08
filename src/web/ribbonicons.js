@@ -51,6 +51,7 @@ const RIBBON_ICONS = (() => {
     'item.deletePermanent': ['Delete permanently', bin(-1.5) + p('M11 10l4 4M15 10l-4 4')],
     'folder.new': ['New folder', p('M1.5 13V3h4l1.5 1.5h7V8M1.5 13H9') + plus(12, 12)],
     'file.new': ['New file', p(page) + plus(12, 12.5)],
+    'file.merge': ['Merge', p('M1.5 1.5h5v5h-5zM1.5 9.5h5v5h-5zM6.5 4l2.5 4l-2.5 4M9.5 4.5h5v7h-5z')],
     'item.rename': ['Rename', '<rect x="1.5" y="4.5" width="13" height="7" rx="1"/>' + p('M4 8h4.5M11 3v10M9.5 3h3M9.5 13h3')],
     // Items: open
     'item.open': ['Open', p(folderOpen)],

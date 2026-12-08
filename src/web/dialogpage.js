@@ -485,6 +485,7 @@ paneHandlers.args = async m => {
   if (m.what === 'find') return done(await findHere(m));
   if (m.what === 'barSize') return done(await sizeHere(m));
   if (m.what === 'rename') return done(await renameHere(m));
+  if (m.what === 'merge') return done(await mergeHere(m));
   if (m.what === 'selectColumns') return done(await selectColumnsHere(m));
   if (m.what === 'pickColumn') return done(await pickColumnHere(m));
   if (m.what === 'sort') return done(await sortHere(m));

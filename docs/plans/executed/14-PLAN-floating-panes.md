@@ -225,6 +225,7 @@ before plan 19 (the ribbon), which needs F1 as a floating pane; the floating scr
 | Select columns (plan 28 3.7) | (not built) | modal floating window | | the columns not shown and the selected ones, arrows between; the set's filter |
 | Find | modal floating window (find.js) | modal floating window (built) | | fills a scrap |
 | Rename (several items, renamedialog.js) | modal floating window | modal floating window (built) | | renames the items selected when it opened |
+| Merge (plan 44, merge.js) | modal floating window | modal floating window (built) | | merges the files selected when it opened |
 | Edit a bookmark, Change Icon, Move to folder..., a name asked (askText) | modal floating windows | modal floating window (built) | | each asks one thing and waits for the answer |
 | The Projects pane's own question (a name, a copy's name) | modal floating window | modal floating window (built) | | asked by the window's page for the pane (askText) |
 | The Size of a bar (bars.js) | floating window, not modal | floating window, not modal (built); never docks | | moved off the bar it sizes; the main window stays usable and can be resized meanwhile, the bar's marks following |

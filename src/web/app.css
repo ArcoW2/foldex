@@ -2195,6 +2195,18 @@ dialog.rename-many select.rn-tokens { flex: none; width: 10em; }
 .rn-row.same { color: var(--fg-dim); }
 .rn-row.wrong { color: var(--warning); }
 .rn-row.companion { font-style: italic; }
+/* The Merge window (merge.js): its list of files in order (the chosen row marked, a file that is not text dimmed, one
+   that cannot be read as a wrong line), the destination, the notes under it. */
+dialog.merge-files { width: min(760px, calc(100vw - 32px)); }
+dialog.merge-files .rn-template, dialog.merge-files .mg-dest { font-family: Consolas, monospace; }
+dialog.merge-files select.rn-tokens { flex: none; width: 10em; }
+dialog.merge-files input.wrong { outline: 1px solid var(--warning); }
+.mg-list:focus { outline: 1px solid var(--accent); }
+.mg-row { grid-template-columns: 2fr 3fr 6em; cursor: default; }
+.mg-row span:last-child { text-align: right; }
+.mg-row.chosen { background: var(--select); }
+.mg-row.binary { color: var(--fg-dim); }
+.mg-note { color: var(--warning); }
 
 /* Scrollbars of Foldex's own look (as LexPen's), every one in the colours of where it is: inside a pane its pane
    theme (--bg, --branch); the handle rounded, inset from the track's edges; the vertical bar's width and the

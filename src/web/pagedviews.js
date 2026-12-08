@@ -13,7 +13,7 @@ const PagedKinds = new Set(['tree', 'list', 'scrap']);
 const WindowFields = ['id', 'source', 'colour', 'pinned', 'activeKey', 'lastKey', 'lastChild', 'away', 'floating', 'floatBounds',
   'histories', 'recall', 'kind', 'fixed', 'info', 'path', 'name'];
 // The actions that run in the page of the active pane: they work on its rows themselves.
-const PageActions = new Set(['item.rename', 'folder.new', 'file.new']);
+const PageActions = new Set(['item.rename', 'folder.new', 'file.new', 'file.merge']);
 // The methods of a stand-in answered here, from what its page told: they read the layout and that only.
 const PagedHere = new Set(['ids', 'chosen', 'selectable', 'content', 'iconsView', 'thumbsView', 'shows', 'tabTitle', 'folderTitle', 'showsFiles', 'quickAccessShown', 'topFolder']);
 // The events of the host every pane's page gets as well: what they change is used there too.

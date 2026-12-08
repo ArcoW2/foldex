@@ -140,6 +140,17 @@ action('item.rename', { title: 'Rename', hint: "the focused item's name in place
     if (ids.length > 1 && activeView() instanceof ListView) return openRenameMany(activeView(), ids);
     startRename(activeView(), focusedItem().id);
   } });
+// Merge (docs/plans/executed/44-PLAN-merge-files.md): the contents of the selected files (a folder: the files directly in it) into
+// one new file, in the Merge window (merge.js).
+const mergeable = () => {
+  const v = activeView();
+  if (!onDisk() || !(v instanceof ListView || v instanceof TreeView)) return false;
+  if (v instanceof TreeView) return true;
+  const ids = selectedIds(), chosen = v.entries.filter(x => ids.some(id => same(id, x.id)));
+  return chosen.some(x => x.folder && !x.up) || chosen.filter(x => !x.folder).length > 1;
+};
+action('file.merge', { title: 'Merge', hint: 'the contents of the selected files (a folder: the files in it) into one new file', group: 'items',
+  enabled: mergeable, run: () => openMerge(activeView()) });
 action('folder.up', { title: 'Up', hint: 'the folder above, through the parent pane', group: 'folders', enabled: () => !!activeView(),
   run: () => activeView().up() });
 // Every drive as the drives bar has them (plan 19 3.11): on the ribbon its list under the button; from F1 or a key at

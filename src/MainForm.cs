@@ -587,6 +587,38 @@ sealed class MainForm : Form
                 // The Rename dialog (plan 21 3.4): every item to its new name, as one operation.
                 app.FileOps.StartRenames(msg["renames"]!.AsArray().Select(r => (r![0]!.GetValue<string>(), r[1]!.GetValue<string>())).ToList(), Handle);
                 break;
+            // Merge (docs/plans/executed/44-PLAN-merge-files.md): the files of the selected items, each looked at (text or not, its
+            // encoding); the merged file's encoding and whether a header fits it; the merge itself; its cancel; the
+            // destination picked.
+            case "mergeList":
+                Post(new JsonObject { ["event"] = "answer", ["req"] = msg["req"]?.DeepClone(), ["groups"] = await Task.Run(() => MergeList(msg)) });
+                break;
+            case "mergeTarget":
+            {
+                var merged = msg["files"]!.AsArray().Select(MergeInfo).ToList();
+                var (kind, bom) = Shell.FileMerge.Target(merged);
+                var headers = msg["headers"]?.AsArray().Select(h => h!.GetValue<string>()) ?? [];
+                Post(new JsonObject
+                {
+                    ["event"] = "answer", ["req"] = msg["req"]?.DeepClone(), ["kind"] = kind.ToString().ToLowerInvariant(), ["bom"] = bom,
+                    ["fits"] = headers.All(h => Shell.FileMerge.Fits(kind, h)),
+                });
+                break;
+            }
+            case "mergeFiles":
+                Post(await MergeFiles(msg));
+                break;
+            case "mergeCancel":
+                merging?.Cancel();
+                break;
+            case "saveFile":
+            {
+                var suggested = msg["at"]?.GetValue<string>() ?? "";
+                using var d = new SaveFileDialog { Filter = "All files|*.*", OverwritePrompt = false, FileName = Path.GetFileName(suggested) };
+                if (Path.GetDirectoryName(suggested) is { Length: > 0 } dir && Directory.Exists(dir)) d.InitialDirectory = dir;
+                Post(new JsonObject { ["event"] = "answer", ["req"] = msg["req"]?.DeepClone(), ["file"] = d.ShowDialog(this) == DialogResult.OK ? d.FileName : null });
+                break;
+            }
             // The bookmarks, quick access among them (plan 26 3.1): added, taken off, set whole (Manage, Edit, a flag
             // switched); whether each is there (asked off this thread, each with a time limit: a share that does not
             // answer counts as there); one checked before it opens (3.12); the folder and file pickers; a file's icons.
@@ -1559,6 +1591,91 @@ sealed class MainForm : Form
         var json = msg.ToJsonString();
         if (pageReady && !IsDisposed && web.CoreWebView2 is { } core) core.PostWebMessageAsJson(json);
         else queue.Add(json);
+    }
+
+    // ---------- Merge (docs/plans/executed/44-PLAN-merge-files.md) ----------
+
+    CancellationTokenSource? merging;
+
+    // The files of the items (`items`: [{ id, folder }] in the pane's order), one group per item: a file itself, a
+    // folder the files directly in it (hidden ones as the pane shows them), each looked at (FileMerge.Inspect).
+    static JsonArray MergeList(JsonObject msg)
+    {
+        var hidden = msg["hidden"]?.GetValue<bool>() == true;
+        var groups = new JsonArray();
+        foreach (var item in msg["items"]!.AsArray())
+        {
+            var id = item!["id"]!.GetValue<string>();
+            IEnumerable<string> paths = [id];
+            if (item["folder"]?.GetValue<bool>() == true)
+            {
+                var options = new EnumerationOptions { AttributesToSkip = hidden ? 0 : FileAttributes.Hidden | FileAttributes.System, IgnoreInaccessible = true };
+                try { paths = Directory.EnumerateFiles(id, "*", options).ToList(); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { paths = []; }
+            }
+            var files = new JsonArray();
+            foreach (var path in paths)
+            {
+                var f = new FileInfo(path);
+                var o = new JsonObject { ["id"] = path, ["name"] = f.Name };
+                try
+                {
+                    var info = Shell.FileMerge.Inspect(path);
+                    o["size"] = info.Size;
+                    o["modified"] = new DateTimeOffset(f.LastWriteTimeUtc).ToUnixTimeMilliseconds();
+                    o["created"] = new DateTimeOffset(f.CreationTimeUtc).ToUnixTimeMilliseconds();
+                    o["kind"] = info.Kind.ToString().ToLowerInvariant();
+                    o["bom"] = info.Bom;
+                    o["ascii"] = info.Ascii;
+                    o["lineBreak"] = info.LineBreak;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { o["error"] = ex.Message; }
+                files.Add(o);
+            }
+            groups.Add(new JsonObject { ["id"] = id, ["files"] = files });
+        }
+        return groups;
+    }
+
+    // A file as the page has it from mergeList.
+    static Shell.FileMerge.Info MergeInfo(JsonNode? n) => new(n!["id"]?.GetValue<string>() ?? "", n["size"]?.GetValue<long>() ?? 0,
+        Enum.Parse<Shell.FileMerge.Kind>(n["kind"]!.GetValue<string>(), true), n["bom"]?.GetValue<bool>() == true,
+        n["ascii"]?.GetValue<bool>() == true, n["lineBreak"]?.GetValue<string>() ?? "\r\n");
+
+    // The merge, on a worker; which file it is at goes to the page that asked. A folder Foldex may not write in: the
+    // merge made in a folder of its own under Temp, then moved there by Windows (IFileOperation), which asks for
+    // administrator permission; that move's end comes as a file operation's.
+    async Task<JsonObject> MergeFiles(JsonObject msg)
+    {
+        var answer = new JsonObject { ["event"] = "answer", ["req"] = msg["req"]?.DeepClone() };
+        var files = msg["files"]!.AsArray().Select(MergeInfo).ToList();
+        var dest = msg["dest"]!.GetValue<string>();
+        var lineBreak = msg["lineBreak"]?.GetValue<bool>() == true;
+        var headers = msg["headers"] is JsonArray h ? h.Select(x => x!.GetValue<string>()).ToList() : null;
+        var reply = replyTo.Value;
+        void Send(JsonObject m) { if (reply is not null) reply(m.ToJsonString()); else Tell(m); }
+        void Progress(int at) => BeginInvoke(() => Send(new JsonObject { ["event"] = "mergeProgress", ["at"] = at, ["of"] = files.Count, ["name"] = Path.GetFileName(files[at].Path) }));
+        using var cancel = merging = new CancellationTokenSource();
+        try
+        {
+            try { await Task.Run(() => Shell.FileMerge.Merge(files, dest, lineBreak, headers, Progress, cancel.Token)); }
+            catch (UnauthorizedAccessException)
+            {
+                var temp = Path.Combine(Path.GetTempPath(), $"foldex-merge-{Guid.NewGuid():N}");
+                Directory.CreateDirectory(temp);
+                var made = Path.Combine(temp, Path.GetFileName(dest));
+                try { await Task.Run(() => Shell.FileMerge.Merge(files, made, lineBreak, headers, Progress, cancel.Token)); }
+                catch { Directory.Delete(temp, true); throw; }
+                var op = app.FileOps.Start("move", [made], Path.GetDirectoryName(dest)!, Handle, true, conflict: "replace");
+                _ = op.Completion.Task.ContinueWith(_ => { try { Directory.Delete(temp, true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } });
+                answer["moved"] = true;
+            }
+            answer["done"] = true;
+        }
+        catch (OperationCanceledException) { answer["cancelled"] = true; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { answer["error"] = ex.Message; }
+        finally { if (merging == cancel) merging = null; }
+        return answer;
     }
 
     // An answer, or what streams from a request (a listing, its icons): to the page that asked (replyTo), else this

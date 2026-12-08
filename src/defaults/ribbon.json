@@ -31,6 +31,8 @@
         { "action": "item.delete", "size": "large", "label": "Delete" },
         { "action": "file.new" }, { "action": "folder.new", "label": "New\nfolder", "stack": true },
         { "action": "item.rename", "label": "Rename", "stack": true } ] },
+      { "name": "Edit", "items": [
+        { "action": "file.merge", "size": "large", "label": "Merge" } ] },
       { "name": "Open", "items": [
         { "action": "item.open", "size": "large", "label": "Open" },
         { "action": "item.properties", "label": "Properties" }, { "action": "item.selectAll", "label": "Select all", "stack": true } ] },

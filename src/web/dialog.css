@@ -23,6 +23,7 @@ dialog.bm-pick { width: 420px; }
 dialog.inline.find { width: 620px; border: 0; border-radius: 0; }
 dialog.inline.rename-many { width: 760px; }
 dialog.inline .rn-list { max-height: 360px; }
+dialog.inline.merge-files { width: 760px; }
 dialog.inline.size-window { width: 420px; }
 dialog.inline.select-columns { width: auto; }
 /* Customize the ribbon (dialogpage.js customizeHere; as LexPen's .mm-rb-customize): every action, Add, the ribbon as
