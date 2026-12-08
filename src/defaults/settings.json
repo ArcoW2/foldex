@@ -37,6 +37,11 @@
   "quickAccess": true,             // the Quick access area at the top of a tree without a parent
   "treeLinesIntensity": 55,       // 1 to 100: how strong the tree lines are, the dim text colour at that %
   "followDelay": 150,              // ms the cursor rests in a pane before its children follow it, 0 to 1000
+  "newRootShow": "tree",           // a new pane without a parent: "tree" (folders), or a list of "folders", "files" or "both"
+  "newRootColumns": "Folder tree", // its column set (a tree's top folder's own set first); a set not there: Generic
+  "newChildShow": "both",          // a parent's first child the same way (a further child takes its sibling's)
+  "newChildColumns": "Generic",    // its column set; a list always takes the set chosen for the folder it shows first
+  "newScrapColumns": "Generic",    // a new scrap's column set, the Folder column added when the set has none
   "searchDelay": 600,              // ms after typing in a pane before it filters (more than 3 characters) or jumps, 100 to 2000
   "searchStartKB": 2048,           // Find's Containing text: how much of each file is searched when Only the start is checked, in KB
   "findSortWhenDone": true,        // Find's Sort when done as it starts: the scrap sorted by its sort when the search ends

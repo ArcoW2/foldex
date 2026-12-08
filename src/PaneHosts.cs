@@ -40,6 +40,13 @@ static class PaneHosts
                 reply(new JsonObject { ["event"] = "fonts", ["fonts"] = new JsonArray(list.Select(f => (JsonNode?)f).ToArray()) });
                 break;
             }
+            case "columnSetNames":   // the column set rows (newRootColumns, newChildColumns): the sets in their order
+                reply(new JsonObject
+                {
+                    ["event"] = "columnSetNames",
+                    ["names"] = new JsonArray([.. (AppHost.ColumnSets()["sets"] as JsonArray ?? []).Select(s => (JsonNode?)s?["name"]?.GetValue<string>())]),
+                });
+                break;
             case "openSettingsFile":
                 OpenSettingsFile(app, window);
                 break;

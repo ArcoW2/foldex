@@ -2,14 +2,14 @@
 // The rows of the settings window (docs/plans/executed/07-PLAN-themes.md 3.5), described once: settings.js draws them, the tests
 // check that each names a setting of defaults\settings.json. A row: { tab, group, name, title, hint, kind } with kind
 // "toggle" (true / false), "choice" (options: [value, label]), "theme" (every theme, from the host), "font" (the
-// installed fonts, from the host; "" the default), "size" (points, 4 to 36) or "range" (a slider: range [min, max,
+// installed fonts, from the host; "" the default), "columnSet" (the column sets, from the host), "size" (points, 4 to 36) or "range" (a slider: range [min, max,
 // step], unit after the value).
 
 // The tabs of the settings window, each with its groups in order: the app itself, the panes, what is in them, and
 // searching and scraps.
 const SETTING_TABS = [
   ['App', ['Theme', 'Fonts', 'Mouse', 'Ribbon', 'Status line', 'Memory', 'Administrator rights']],
-  ['Panes', ['Colours', 'Behaviour', 'Scrollbars']],
+  ['Panes', ['Colours', 'Behaviour', 'New panes', 'Scrollbars']],
   ['Contents', ['Rows', 'Columns', 'Highlights', 'Trees', 'Items', 'Thumbnails', 'Preview']],
   ['Search and scrap', ['Search bar', 'Find']],
 ];
@@ -77,6 +77,18 @@ const SETTING_ROWS = [
     hint: 'How strong the tree lines are: the dim text colour at that %. On the focused row they take its text colour.' },
   { tab: 'Panes', group: 'Behaviour', name: 'followDelay', kind: 'range', range: [0, 1000, 10], unit: 'ms', title: 'Follow delay',
     hint: 'How long the cursor rests in a pane before its children follow it: a quick walk with the arrows loads nothing on the way.' },
+  { tab: 'Panes', group: 'New panes', name: 'newRootShow', kind: 'choice', title: 'A new pane shows',
+    options: [['tree', 'A tree of folders'], ['folders', 'A list of folders'], ['files', 'A list of files'], ['both', 'A list of folders and files']],
+    hint: 'A pane without a parent: a new window\'s first pane, New pane, a preset\'s first pane. A tab of a tree stays a tree.' },
+  { tab: 'Panes', group: 'New panes', name: 'newRootColumns', kind: 'columnSet', title: 'Columns of a new pane',
+    hint: 'Its column set. A list takes the set chosen for a folder while it shows that folder; a tree only a set chosen for its top folder (Root), when it is made.' },
+  { tab: 'Panes', group: 'New panes', name: 'newChildShow', kind: 'choice', title: 'A new child pane shows',
+    options: [['tree', 'A tree of folders'], ['folders', 'A list of folders'], ['files', 'A list of files'], ['both', 'A list of folders and files']],
+    hint: 'The first child of a pane; a further child shows what its sibling shows, with its columns.' },
+  { tab: 'Panes', group: 'New panes', name: 'newChildColumns', kind: 'columnSet', title: 'Columns of a new child pane',
+    hint: 'Its column set. The set chosen for the folder it shows comes first: a list each time it shows another folder, a tree when it is made.' },
+  { tab: 'Panes', group: 'New panes', name: 'newScrapColumns', kind: 'columnSet', title: 'Columns of a new scrap',
+    hint: 'Its column set; when the set has no Folder column, a scrap gets it after the first column, so you see where each item is.' },
   { tab: 'Contents', group: 'Thumbnails', name: 'thumbnailCache', kind: 'choice', title: 'Thumbnail cache',
     options: [['foldex', "In Foldex's data folder"], ['folder', 'Next to the images (hidden)']],
     hint: 'Where thumbnails are kept once made: one cache in Foldex\u0027s data folder, or a hidden .foldex-thumbs folder in each folder of images (it goes along when the folder is copied).' },

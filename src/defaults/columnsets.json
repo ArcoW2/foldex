@@ -14,6 +14,15 @@
   "sets": [
     { "name": "Generic", "columns": [
       { "id": "name", "width": 22 }, { "id": "size", "width": 7 }, { "id": "type", "width": 12 }, { "id": "modified", "width": 12 } ] },
+    { "name": "Folder tree", "columns": [
+      { "id": "name", "width": 22, "min": 15, "giveWay": 100, "fit": "both" },
+      { "id": "size", "width": 10, "min": 5, "max": 12, "giveWay": 50, "fit": "manual" },
+      { "id": "modified", "width": 12, "min": 5, "max": 12, "hidden": true, "giveWay": 1, "fit": "never" },
+      { "id": "ext", "width": 6, "min": 2, "hidden": true },
+      { "id": "type", "width": 11, "min": 2, "hidden": true, "giveWay": 5 },
+      { "id": "created", "width": 12, "hidden": true }, { "id": "accessed", "width": 12, "hidden": true },
+      { "id": "attributes", "width": 6, "hidden": true } ],
+      "sort": [{ "id": "name", "desc": false }] },
     { "name": "Dates", "columns": [
       { "id": "name", "width": 22 }, { "id": "modified", "width": 12 }, { "id": "created", "width": 12 }, { "id": "accessed", "width": 12 } ] },
     { "name": "Pictures", "columns": [

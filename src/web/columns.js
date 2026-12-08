@@ -239,6 +239,26 @@ function genericColumns() {
   return generic ? copyColumns(generic) : { columns: OwnColumns.slice(0, 4).map(c => ({ id: c.id, width: c.width })), sort: [] };
 }
 
+// A new pane's columns: the set the setting names (newRootColumns, newChildColumns); that set gone, Generic's. A new
+// scrap's: newScrapColumns (newScrap).
+function newPaneColumns(root) {
+  const set = setNamed(String(settings[root ? 'newRootColumns' : 'newChildColumns'] ?? ''));
+  return set ? copyColumns(set) : genericColumns();
+}
+
+// The set chosen for a folder (Manage sets' folders), copied; null without one.
+function folderColumns(path) {
+  const choice = setFor(columnSets.folders, path);
+  const set = choice && setNamed(choice.set);
+  return set ? copyColumns(set) : null;
+}
+
+// What a new pane shows (newRootShow, newChildShow): a tree of folders, or a list of folders, files or both.
+function newPaneShow(root) {
+  const show = settings[root ? 'newRootShow' : 'newChildShow'] ?? (root ? 'tree' : 'both');
+  return show === 'tree' ? { kind: 'tree', content: 'folders' } : { kind: 'list', content: ['folders', 'files'].includes(show) ? show : 'both' };
+}
+
 // The pane's own (generic) columns, kept on the pane, so they go with the layout into the project; as plan 28 keeps
 // them (one written before is made so once).
 function paneColumns(id) {

@@ -14,6 +14,7 @@ let look = null;   // { settings: { values, user, defaults, problems }, themes: 
 const rows = [];   // { def, el, show }
 const SliderDelay = 200;   // ms a slider rests before the host gets its value
 let fonts = [];    // the installed font families (Fonts.cs), asked once
+let setNames = []; // the column sets' names, in their order (columnSet rows), asked once
 let listersShown = () => { };   // the lister plugins' row: draws what the host tells of them (event listers)
 
 const post = msg => host.postMessage(msg);
@@ -156,6 +157,7 @@ function control(def) {
       ? Object.entries(look.themes.themes).map(([id, t]) =>
           [id, `${t.name}${t.description ? ` - ${t.description}` : ''}${t.mine ? ' (yours)' : ''}`])
       : def.kind === 'font' ? [['', 'Segoe UI (default)'], ...fonts.map(f => [f, f])]
+      : def.kind === 'columnSet' ? setNames.map(n => [n, n])
       : def.options;
     select.replaceChildren(...options.map(([value, label]) => {
       const o = document.createElement('option');
@@ -165,7 +167,13 @@ function control(def) {
       return o;
     }));
   };
-  return { el: select, show: v => { fill(); select.value = v; } };
+  // A set that is not there (any more) shown as it is named, with what is used instead.
+  return { el: select, show: v => {
+    fill();
+    if (def.kind === 'columnSet' && v && !setNames.some(n => n.toLowerCase() === String(v).toLowerCase()))
+      select.append(Object.assign(document.createElement('option'), { value: v, textContent: `${v} (not there: Generic)` }));
+    select.value = setNames.find(n => n.toLowerCase() === String(v).toLowerCase()) ?? v;
+  } };
 }
 
 // ---------- Tabs ----------
@@ -284,6 +292,11 @@ host.addEventListener('message', e => {
     return;
   }
   if (e.data.event === 'listers') return listersShown(e.data.list ?? []);
+  if (e.data.event === 'columnSetNames') {
+    setNames = e.data.names ?? [];
+    if (look) show();
+    return;
+  }
   if (e.data.event === 'fonts') {
     fonts = e.data.fonts;
     if (look) show();
@@ -297,4 +310,5 @@ host.addEventListener('message', e => {
 });
 post({ op: 'ready' });
 post({ op: 'fonts' });
+post({ op: 'columnSetNames' });
 ui.search.focus();

@@ -2896,7 +2896,8 @@ function newScrap(name = null, place = { area: 'right' }) {
   pane.colour = layout.newColour();
   pane.name = name ? scrapName(name, taken) : newScrapName(taken);
   pane.items = [];
-  const cols = genericColumns();
+  const set = setNamed(String(settings.newScrapColumns ?? ''));   // the setting's set; not there: Generic's
+  const cols = set ? copyColumns(set) : genericColumns();
   if (!cols.columns.some(c => c.id === 'path')) cols.columns.splice(1, 0, { id: 'path', width: columnInfo('path').width });
   pane.columns = cols;
   const view = placeView(makeView(id), place);
@@ -3759,7 +3760,7 @@ function newTab(id) {
     drawHeads();
     return views.get(tab).body.focus();
   }
-  if (view instanceof TreeView) return newRootPane(layout.state(id).focus, place);
+  if (view instanceof TreeView) return newRootPane(layout.state(id).focus, place, null, true);
   const root = layout.add({ kind: pane.kind, content: pane.content });
   defaultFilterFor(root);
   placeView(makeView(root), place);
@@ -4133,20 +4134,25 @@ function applyPreset(name) {
   status(`Preset ${Presets[name]}: the window's panes made again${at ? `, at ${at}` : ''}.`);
 }
 
-// A new root: a tree of folders (3.4, New pane), in the left area (or at `place`), on `path` or else This PC; `top`:
-// that folder as its top (Root, plan 26 3.11), focused.
-function newRootPane(path, place = { area: 'left' }, top = null) {
+// A new root (3.4, New pane), in the left area (or at `place`), on `path` or else This PC; `top`: that folder as its
+// top (Root, plan 26 3.11), focused. What it shows is the setting newRootShow's (`asTree`: a tree whatever it says, a
+// tab of a tree); its columns the set newRootColumns names, a tree's top folder's own set first (a list follows the
+// folders' sets as it goes, ListView.chooseColumns).
+function newRootPane(path, place = { area: 'left' }, top = null, asTree = false) {
   // Its own colour, not one another root is drawn in (a root without one is drawn in the first branch's).
   const drawn = [...layout.panes.values()].filter(p => p.source === null && p.colour === null).map(p => layout.pathColour(p.id));
-  const id = layout.add({ kind: 'tree', content: 'folders' });
+  const show = asTree ? { kind: 'tree', content: 'folders' } : newPaneShow(true);
+  const tree = show.kind === 'tree';
+  const id = layout.add({ ...show, columns: (tree && top && folderColumns(top)) || newPaneColumns(true) });
   layout.pane(id).colour = layout.newColour(drawn);
   defaultFilterFor(id);   // the default for a new root (plan 32 3.5)
-  if (top) layout.pane(id).top = top;
-  const tree = placeView(makeView(id), place);
+  if (top) layout.pane(id).top = tree ? top : true;   // a list: ".." above its folder (setPaneTop)
+  const view = placeView(makeView(id), place);
   activate(id);
-  tree.body.focus();   // the keyboard in it (the arrows, Page Up / Down are the pane's own)
-  tree.ready = tree.init().then(() => top ? tree.reveal(top) : path ? tree.reveal(path) : tree.select(ThisPC));
-  return tree;
+  view.body.focus();   // the keyboard in it (the arrows, Page Up / Down are the pane's own)
+  view.ready = tree ? view.init().then(() => top ? view.reveal(top) : path ? view.reveal(path) : view.select(ThisPC))
+    : Promise.resolve(view.reveal(top ?? path ?? ThisPC));
+  return view;
 }
 
 // Root in an existing pane without a parent (plan 26 3.11): a tree gets the folder as its top; a list shows ".." from
@@ -4159,16 +4165,22 @@ function setPaneTop(id, folder) {
 }
 
 // A new child of a pane (3.4, New child pane; plan 12 3.2): directly at the right of that pane, or below it (`where`),
-// or at `place` (the default layout puts the first list in the center); with the settings of the parent's current child;
-// it shows what the parent focuses. A tab is New tab, not a child.
+// or at `place` (the default layout puts the first list in the center); with the settings of the parent's current child,
+// the parent's first one with the settings newChildShow and newChildColumns; it shows what the parent focuses. A tab is
+// New tab, not a child.
 function newChildPane(parentId, where = 'right', place = null) {
-  const id = layout.add({ source: parentId, ...layout.childSettings(parentId) });
+  const first = !layout.followers(parentId, layout.keyOf(parentId)).some(f => f.kind !== 'preview');
+  const id = layout.add({ source: parentId, ...(first ? { ...newPaneShow(false), columns: newPaneColumns(false) } : layout.childSettings(parentId)) });
   defaultFilterFor(id);   // the default for a new child (plan 32 3.5)
   const view = placeView(makeView(id), place ?? { pane: parentId, side: where === 'below' ? 'bottom' : 'right' });
   // Its branch active first (a new one starts from a copy of the parent's state), then it shows the parent's focused
   // item when that is a folder (3.3); the other branches' children stay as they are.
   activate(id);
   followParent(id);
+  // A tree starts with its folder's own set when there is one, and keeps its columns from then on (a list follows the
+  // folders' sets as it goes, chooseColumns).
+  const own = view instanceof TreeView && folderColumns(layout.state(id).location);
+  if (own) view.setOwnColumns(own);
   drawHeads();
   return view;
 }

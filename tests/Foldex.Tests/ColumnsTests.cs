@@ -30,7 +30,7 @@ public class ColumnsTests : IDisposable
     {
         var r = ColumnSetsFile.Load(dir, Shipped);
         Assert.Empty(r["problems"]!.AsArray());
-        Assert.Equal(["Generic", "Dates", "Pictures", "Music", "Films", "Documents", "Git"], Names(r));
+        Assert.Equal(["Generic", "Folder tree", "Dates", "Pictures", "Music", "Films", "Documents", "Git"], Names(r));
         Assert.Equal("name", r["sets"]![0]!["columns"]![0]!["id"]!.GetValue<string>());
     }
 
@@ -44,7 +44,7 @@ public class ColumnsTests : IDisposable
               { "name": "Mine", "columns": [ { "id": "name", "width": 30 } ], "sort": { "id": "name", "desc": true }, "fit": true } ] }
             """);
         var r = ColumnSetsFile.Load(dir, Shipped);
-        Assert.Equal(["Generic", "Dates", "Pictures", "Music", "Documents", "git", "Mine"], Names(r));
+        Assert.Equal(["Generic", "Folder tree", "Dates", "Pictures", "Music", "Documents", "git", "Mine"], Names(r));
         var git = r["sets"]!.AsArray().First(s => s!["name"]!.GetValue<string>() == "git")!;
         Assert.True(git["shipped"]!.GetValue<bool>() && git["mine"]!.GetValue<bool>());
         Assert.Equal(5, git["columns"]![1]!["width"]!.GetValue<double>());
@@ -280,7 +280,7 @@ public class ColumnsTests : IDisposable
             """)!, JsonNode.Parse("""[ "Git", "Mine" ]"""));
         var r = ColumnSetsFile.Load(dir, Shipped);
         Assert.Empty(r["problems"]!.AsArray());
-        Assert.Equal(["Git", "Mine", "Generic", "Dates", "Pictures", "Music", "Films", "Documents"], Names(r));
+        Assert.Equal(["Git", "Mine", "Generic", "Folder tree", "Dates", "Pictures", "Music", "Films", "Documents"], Names(r));
         Assert.Equal("""[{"id":"git","min":4,"max":9,"giveWay":2,"first":"desc","fit":"enlarge"},{"id":"name"},{"id":"ext","hidden":true}]""", r["sets"]![1]!["columns"]!.ToJsonString());
         Assert.Equal("""[{"id":"git","desc":false},{"id":"name","desc":true}]""", r["sets"]![1]!["sort"]!.ToJsonString());
         // Your sets written again without an order keep it.
