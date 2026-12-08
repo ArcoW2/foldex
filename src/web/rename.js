@@ -264,17 +264,22 @@ function fileOpDone(op) {
   }
   if (op.kind === 'rename' && op.moved?.length) {
     const [from, to] = op.moved[0];
-    for (const v of views.values()) if (v instanceof TreeView && !isPaged(v) && v.node(from)) treeShows(v, to, false);   // a tree's page: its own
+    // The tree's focus goes to the new name only when it was on the item (or in it): renamed in another pane, the
+    // tree's focus stays, else its child (that list) would follow it into the renamed folder.
+    const on = v => { const f = layout.state(v.id).focus; return !!f && (same(f, from) || f.toLowerCase().startsWith(`${from.toLowerCase()}\\`)); };
+    for (const v of views.values()) if (v instanceof TreeView && !isPaged(v) && v.node(from)) treeShows(v, to, false, on(v));   // a tree's page: its own
   }
 }
 
-// A tree with a new or renamed item: its folder read again, the item focused (and renamed when new).
-async function treeShows(tree, id, rename) {
+// A tree with a new or renamed item: its folder read again, the item focused (and renamed when new); `focus` false:
+// only read again, the focus where it is.
+async function treeShows(tree, id, rename, focus = true) {
   const parent = tree.node(folderOf(id));
   if (parent) {
     parent.children = null;
     await tree.expand(parent, true);
   } else if (tree.folder && same(tree.root, folderOf(id))) await tree.load(tree.root);
+  if (!focus) return tree.render();
   if (!tree.node(id)) return;
   tree.select(id);
   if (rename) startRename(tree, id);
