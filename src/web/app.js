@@ -1401,7 +1401,10 @@ class TreeView {
 
   click(e) {
     if (e.button !== 0) return;
-    const n = this.nodeAt(e.target);
+    // A double-click is on the folder of its first press: that press may have scrolled the tree (the focused row kept
+    // clear of the edge), so the second lands on another row.
+    if (e.detail === 1) this.firstPress = this.nodeAt(e.target);
+    const n = e.detail === 2 && this.firstPress && this.flat.includes(this.firstPress) ? this.firstPress : this.nodeAt(e.target);
     if (!n) return;
     // The Quick access head folds the area (kept per pane); its hint does nothing; a shortcut that is gone says so.
     if (n.qa === 'head') return this.foldQuickAccess(!n.expanded);
@@ -1739,6 +1742,10 @@ class ListView {
     });
     this.body.addEventListener('mousedown', e => {
       if (e.button !== 0) return;
+      // A double-click is on the item of its first press: that press may have scrolled the list (the focused row kept
+      // clear of the edge), so the second lands on another row; it selects nothing else.
+      if (e.detail === 1) this.firstPress = this.entryAt(e.target);
+      else if (this.firstPress && this.entries.includes(this.firstPress)) return;
       const x = this.entryAt(e.target);
       // A press on an item already selected keeps the selection (it may be dragged); let go without a drag, it is the
       // only one selected (the click), as in Explorer.
@@ -1751,7 +1758,7 @@ class ListView {
       if (x && x === this.entryAt(e.target) && this.selected.size > 1) this.select(x, e);
     });
     this.body.addEventListener('dblclick', e => {
-      const x = this.entryAt(e.target);
+      const x = this.firstPress && this.entries.includes(this.firstPress) ? this.firstPress : this.entryAt(e.target);
       if (x) execute(this.id, x);
     });
     this.body.addEventListener('keydown', e => this.key(e));
