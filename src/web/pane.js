@@ -60,9 +60,14 @@ function paneMenu({ x, y, items }) {
 const fieldKey = e => e.target.matches?.('input, textarea, select') && !/^F\d+$/.test(e.key) &&
   (!(e.ctrlKey || e.altKey || e.metaKey) || (e.ctrlKey && !e.altKey && !e.metaKey &&
     /^(a|c|v|x|z|y|arrowleft|arrowright|arrowup|arrowdown|home|end|backspace|delete|insert)$/i.test(e.key)));
+// Text selected in the page (a rendered markdown or HTML preview's is in its shadow root): Ctrl+C and Ctrl+Insert copy
+// it, as in any page, instead of being the window's (copying the selected files).
+const selectedText = () => getSelection()?.toString()
+  || [...document.querySelectorAll('*')].map(x => x.shadowRoot?.getSelection?.()?.toString()).find(t => t) || '';
+const copyKey = e => e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && /^(c|insert)$/i.test(e.key) && !!selectedText();
 addEventListener('keydown', e => {
   if (e.defaultPrevented || ['Control', 'Shift', 'Alt', 'Meta'].includes(e.key) || document.querySelector('.menu') || fieldKey(e)
-    || document.querySelector('dialog[open]')) return;
+    || copyKey(e) || document.querySelector('dialog[open]')) return;
   const { key, code, ctrlKey, shiftKey, altKey, metaKey } = e;
   toWindow({ kind: 'key', key, code, ctrlKey, shiftKey, altKey, metaKey });
   if (ctrlKey || altKey || metaKey || /^F\d+$/.test(key)) e.preventDefault();   // the window's, not the browser's
