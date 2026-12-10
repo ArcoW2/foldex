@@ -91,8 +91,10 @@ static class Archives
 
     /// <summary>A file inside an archive copied out to a folder of its own under TempRoot, through Windows' own copy
     /// (IFileOperation, as FileOps), on the calling thread (STA); its path, or null when it could not be. Kept as
-    /// the pane's extraction: the pane's earlier one is let go.</summary>
-    public static string? Extract(string item, string pane)
+    /// the pane's extraction: the pane's earlier one is let go. Silent (`owner` zero): an item that wants a password
+    /// fails, nothing asked. With `owner` (Extract with password..., 3.8): Windows' own dialogs, owned by that window,
+    /// so the shell asks for the password itself.</summary>
+    public static string? Extract(string item, string pane, IntPtr owner = default)
     {
         var dir = Path.Combine(TempRoot, Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
@@ -100,8 +102,9 @@ static class Archives
         extractedFor[pane] = dir;
         try
         {
-            FileOps.Perform("copy", [item], dir, IntPtr.Zero,
-                FofSilent | Native.FofNoConfirmation | Native.FofNoConfirmMkDir | Native.FofNoErrorUi, null, null);
+            FileOps.Perform("copy", [item], dir, owner, owner == IntPtr.Zero
+                ? FofSilent | Native.FofNoConfirmation | Native.FofNoConfirmMkDir | Native.FofNoErrorUi
+                : Native.FofNoConfirmation | Native.FofNoConfirmMkDir, null, null);
         }
         catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or ArgumentException or IOException or UnauthorizedAccessException)
         {

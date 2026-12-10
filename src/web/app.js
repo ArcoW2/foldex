@@ -3042,6 +3042,7 @@ class PreviewView {
     if (m.kind === 'showAll' && this.path) this.ask({ all: true });
     if (m.kind === 'download' && this.path) this.ask({ download: true });
     if (m.kind === 'extract' && this.path) { this.message('Extracting...'); this.ask({ extract: true }); }   // Show preview (plan 45 3.7)
+    if (m.kind === 'extractPassword' && this.path) { this.message('Extracting...'); this.ask({ extract: true, password: true }); }   // 3.8
     if (m.kind === 'close') closePane(this.id);   // Esc in the preview, docked or floating
     if (m.kind === 'status') status(m.text, m.warn);   // its find bar's word (previewfind.js)
     if (m.kind === 'viewer') this.choose(m.id);   // the bar's drop-down (plan 33 3.1)

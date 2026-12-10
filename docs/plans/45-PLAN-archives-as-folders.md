@@ -6,6 +6,7 @@ Status: partly executed; see Status and 6. As built.
 - 2026-12-10: partly executed: the setting, shell archive types found, shown as folders, listed inside.
 - 2026-12-10: partly executed: preview of a file inside an archive, the size for an automatic preview.
 - 2026-12-10: partly executed: changes and read-only, sizes and dates inside an archive.
+- 2026-12-10: partly executed: password for archives Windows opens.
 
 Builds on the shell listing (`src/Shell/ShellListing.cs` ListShell), the folder cache (plan 24), the own preview's
 zip listing (plan 04) and the network log-on (`src/Shell/NetLogon.cs`, the pane's "Log on..." in `src/web/app.js`).
@@ -41,13 +42,14 @@ is asked in the pane, as a network log-on is.
 | Preview | A file inside an archive extracted on a thread of its own and previewed, its head showing the archive's path plus the path inside | 3.7; 6.5 |
 | Preview size | Automatic preview up to a size (100 KB); above it Show preview in the preview | 3.7; 6.5 |
 | Changes and read-only | Copy out (a drag or paste out always copies); delete where the shell allows; a zip takes copies in, any other archive is read-only with a lock in the head | 3.6; 6.6 |
+| Password, shell | A preview that cannot be extracted silently offers Extract with password..., which lets the shell ask | 3.8; 6.7 |
 
 ### Not yet built
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
 | Open and walk | Double-click, Enter, Backspace, Up, address bar, history, reveal into and out of an archive: the generic folder code, to be checked in the app | -- | 3.5 |
-| Password | Asked in the pane like a network log-on, kept for the session | Listing inside | 3.8 |
+| Password, second reader | Asked in the pane like a network log-on for an archive read by 7z.dll, kept for the session | Other types | 3.8 |
 | Other types | The second reader for types the shell does not open, read-only: `7z.dll` when 7-Zip is installed, else a managed library; found as archives (3.2) and listed inside (3.4) by it | -- | 3.2; 3.4; 3.9 |
 | Tests | Automated and by hand | the parts above | 3.10 |
 
@@ -154,14 +156,18 @@ unit (KB, MB, GB).
 
 ### 3.8 Password
 
-An archive (or an item in it) that needs a password is handled as a share that wants a log-on (`app.js` "This
-machine or share wants you to log on." and its "Log on..." button): the pane shows "This archive wants a password."
-and a "Password..." button. It opens a small dialog for the password; on OK the listing is tried again with it. A
-wrong password shows the message again. The password is kept in memory for the session, per archive, never written to
-disk. A preview or copy out of a protected item asks the same way, once per archive.
+An archive Windows opens asks for its password itself: its names are listed without one (a zip's names are not
+encrypted; looked at), and only copying an item out needs it. A silent copy (the preview's, 3.7) of a protected
+item fails without asking, and the shell does not say an item is protected. So the preview then says "This file
+could not be extracted from the archive without asking: it may be protected by a password." with Extract with
+password..., which copies it again with Windows' own dialogs, owned by the window: the shell asks for the password
+and remembers it as it does in Explorer. A copy or drag out runs with those dialogs already, so it asks by itself.
 
-How the shell's own archive folders take a password (they may show their own prompt) [not yet checked]; where the
-shell prompts by itself, Foldex lets it, and its prompt is the one shown.
+An archive read by the second reader (3.9) is handled as a share that wants a log-on (`app.js` "This machine or
+share wants you to log on." and its "Log on..." button): the pane shows "This archive wants a password." and a
+"Password..." button; a small dialog asks for it, and the listing or extraction is tried again with it (7z.dll asks
+for it through its password callback). A wrong password shows the message again. The password is kept in memory for
+the session, per archive, never written to disk.
 
 ### 3.9 Other types
 
@@ -295,3 +301,12 @@ Size and Modified columns are filled.
 Tested in `ArchivesTests`: `Writable` for a zip, a tar and a plain folder; the flags of a zip's and a tar's items;
 size and date inside a zip and a tar. The lock, the greyed commands, the drag and the refused drop are [not yet
 checked in the app].
+
+### 6.7 Password, archives Windows opens
+
+`Archives.Extract` takes an owner window: none, silent (FOF_SILENT, no error UI); with one, Windows' own dialogs.
+The preview case asks silently; a failure answers an own preview of kind `protected` (`previewpane.js`, Extract with
+password...), whose click asks again with `password`, and the host extracts with its window as owner. A failure
+then says it could not be extracted. Tested in `ArchivesTests`: a zip with a password, made with 7-Zip when it is
+installed, is not extracted silently, and nothing is asked. The shell's prompt itself is [not yet checked in the
+app].

@@ -1036,12 +1036,17 @@ sealed class MainForm : Form
                         }
                     }
                     PreviewOf(pane).Unload();
-                    var copy = await StaWorker.Once("extract", () => Shell.Archives.Extract(path, pane));
+                    // Extract with password... (`password`, 3.8): Windows' own dialogs, so the shell asks for it.
+                    var owner = msg["password"]?.GetValue<bool>() == true ? Handle : IntPtr.Zero;
+                    var copy = await StaWorker.Once("extract", () => Shell.Archives.Extract(path, pane, owner));
                     if (previewAsks.GetValueOrDefault(pane) != ask) break;   // another file meanwhile: this copy let go with it
                     if (copy is null)
                     {
+                        // Silent and failed: most likely a password (the shell does not say); asked again with its dialogs.
                         Post(new JsonObject { ["event"] = "previewShown", ["pane"] = pane, ["path"] = path, ["error"] = null,
-                            ["own"] = new JsonObject { ["kind"] = "locked", ["name"] = path, ["error"] = "it could not be extracted from the archive" },
+                            ["own"] = owner == IntPtr.Zero
+                                ? new JsonObject { ["kind"] = "protected", ["name"] = path }
+                                : new JsonObject { ["kind"] = "locked", ["name"] = path, ["error"] = "it could not be extracted from the archive" },
                             ["viewers"] = new JsonArray() });
                         break;
                     }

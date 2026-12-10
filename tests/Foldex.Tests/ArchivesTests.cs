@@ -171,6 +171,26 @@ public class ArchivesTests : IDisposable
         Archives.Release("pTest");
     }
 
+    // 3.8: an item behind a password is not extracted silently, and nothing is asked (the preview then offers
+    // Extract with password..., which lets the shell ask). The zip made with 7-Zip; without it, nothing to test.
+    [Fact]
+    public async Task AnItemBehindAPasswordIsNotExtractedSilently()
+    {
+        var sevenZip = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "7-Zip", "7z.exe");
+        if (!File.Exists(sevenZip)) return;
+        Archives.On = true;
+        var plain = Path.Combine(dir, "plain.txt");
+        var locked = Path.Combine(dir, "p.zip");
+        using (var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(sevenZip, ["a", "-tzip", "-psecret", locked, plain])
+            { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!)
+        {
+            await p.StandardOutput.ReadToEndAsync();
+            await p.WaitForExitAsync();
+        }
+        Assert.Null(await StaWorker.Once("t", () => Archives.Extract(Path.Combine(locked, "plain.txt"), "pTest")));
+        Archives.Release("pTest");
+    }
+
     // 3.6: a zip takes changes as Windows' zip folder allows (its items deleted, not renamed); a tar none.
     [Fact]
     public async Task WhatTheShellAllowsInsideIsTold()
