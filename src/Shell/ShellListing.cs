@@ -276,6 +276,7 @@ static class ShellListing
         if (hr < 0) Marshal.ThrowExceptionForHR(hr);
         var items = (IEnumShellItems)Marshal.GetObjectForIUnknown(ptr);
         Marshal.Release(ptr);
+        var inArchive = Archives.ArchiveOf(location) is not null;   // its items previewed from a copy (plan 45 3.7)
         while (!cancel.IsCancellationRequested && items.Next(1, out var item, out var fetched) == 0 && fetched == 1)
         {
             item.GetAttributes(Native.SfgaoFolder | Native.SfgaoFileSystem | Native.SfgaoStream | Native.SfgaoHidden | Native.SfgaoLink
@@ -317,6 +318,7 @@ static class ShellListing
                 // Whether a shell folder has files is not known without listing it: it may, so it gets an expander.
                 ["files"] = folder && tree && !foldersOnly ? true : null,
             };
+            if (inArchive) entry["inArchive"] = true;
             // A drive in This PC: its total and free size (plan 11 3.1); a file system item: the own columns.
             var id = entry["id"]!.GetValue<string>();
             if (id.Length == 3 && id[1] == ':' && id[2] == '\\')

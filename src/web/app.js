@@ -3036,6 +3036,7 @@ class PreviewView {
     if (m.kind === 'copy' && typeof m.text === 'string') { post({ op: 'copyText', text: m.text }); status('The text is copied.'); }
     if (m.kind === 'showAll' && this.path) this.ask({ all: true });
     if (m.kind === 'download' && this.path) this.ask({ download: true });
+    if (m.kind === 'extract' && this.path) { this.message('Extracting...'); this.ask({ extract: true }); }   // Show preview (plan 45 3.7)
     if (m.kind === 'close') closePane(this.id);   // Esc in the preview, docked or floating
     if (m.kind === 'status') status(m.text, m.warn);   // its find bar's word (previewfind.js)
     if (m.kind === 'viewer') this.choose(m.id);   // the bar's drop-down (plan 33 3.1)
@@ -3072,7 +3073,7 @@ class PreviewView {
   // preview settings; xtra: Show all, Download and preview.
   ask(extra = {}) {
     post({ op: 'preview', pane: this.id, path: this.path, rect: this.rect(), top: previewBarTop(), textKB: this.textKB ?? settings.previewTextKB ?? 256,
-      kept: settings.previewViewers ?? {}, listers: settings.previewListers ?? [], ...extra });
+      kept: settings.previewViewers ?? {}, listers: settings.previewListers ?? [], archiveKB: settings.archivePreviewKB ?? 100, ...extra });
   }
 
   show(path) {
@@ -3080,8 +3081,9 @@ class PreviewView {
     this.viewers = [];
     this.viewer = null;
     const x = path && itemShown(path, views.get(layout.pane(this.id).source));
-    // A folder on disk: its summary (plan 04 3.1); a place that is no folder on disk (This PC): nothing.
-    if (!path || !isDiskPath(path)) {
+    // A folder on disk: its summary (plan 04 3.1); a place that is no folder on disk (This PC): nothing; a folder
+    // inside an archive: nothing either (it has no folder on disk to sum up).
+    if (!path || !isDiskPath(path) || x?.inArchive && x.folder) {
       this.path = null;
       post({ op: 'previewClose', pane: this.id });
       this.message(path ? x?.folder ? 'A folder.' : '' : 'Select a file to preview it.');
@@ -3089,9 +3091,12 @@ class PreviewView {
     }
     this.path = path;
     if (layout.pane(this.id).fixed) layout.pane(this.id).path = path;   // F3's: its item kept with the layout
-    this.el.querySelector('.title').textContent = x?.name ?? path;
-    this.channel.retitle(x?.name ?? path);   // floating: its window's title bar shows it too
-    this.message('');
+    // A file inside an archive (plan 45 3.7): named by its whole path, the archive's and the one inside it.
+    const title = x?.inArchive ? path : x?.name ?? path;
+    this.el.querySelector('.title').textContent = title;
+    this.el.querySelector('.title').title = x?.inArchive ? path : '';
+    this.channel.retitle(title);   // floating: its window's title bar shows it too
+    this.message(x?.inArchive ? 'Extracting...' : '');
     if (this.away && !this.channel.floating) return;   // a tab not shown: when it is (the ResizeObserver)
     this.ask();
   }

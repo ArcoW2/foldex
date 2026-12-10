@@ -98,6 +98,8 @@ const SETTING_ROWS = [
     hint: "The cache in Foldex's data folder at most; above it the thumbnails used longest ago go first." },
   { tab: 'Contents', group: 'Preview', name: 'previewRemoteImages', kind: 'toggle', title: 'Remote images in previews',
     hint: 'Images from the internet in a markdown or HTML preview are shown; off: nothing is fetched from the network. Scripts never run in a preview.' },
+  { tab: 'Contents', group: 'Preview', name: 'archivePreviewKB', kind: 'range', range: [0, 10240, 4], unit: ' KB', title: 'Automatic preview in archives up to',
+    hint: 'A file inside an archive (Archives as folders) is extracted to preview it. Up to this size at once; a larger one shows Show preview first. 0: always first.' },
   { tab: 'Contents', group: 'Preview', name: 'previewTextKB', kind: 'range', range: [16, 4096, 16], unit: ' KB', title: 'Text read for a preview',
     hint: 'How much of a text, code, markdown or CSV file the preview reads; a larger file shows its start, with Show all above it.' },
   { tab: 'Contents', group: 'Preview', name: 'previewViewers', kind: 'viewers', title: 'Viewer per type',

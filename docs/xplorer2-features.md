@@ -122,7 +122,7 @@ updated whenever a plan is written, built or closed that touches a feature here.
 | Own viewers: text, hex, images | P+ | built (plan 04: also markdown, HTML, code, PDF, CSV, zip, a folder's summary) | 3 | -- |
 | Full shell namespace (This PC, Recycle Bin, MTP, cloud) | All | built | 3 | -- |
 | Total Commander plugins (WLX, WDX, WCX) | P+ / U | WLX built (plan 33: in a helper process); WDX, WCX: -- | 3 | -- |
-| Enter archive (7z, RAR via plugins) | U | plan 45 (shell types shown and listed as folders: built; changes, preview, password, other types: not built) | 3 | Total Commander plugins (WCX) |
+| Enter archive (7z, RAR via plugins) | U | plan 45 (shell types shown, listed and previewed as folders: built; changes, password, other types: not built) | 3 | Total Commander plugins (WCX) |
 | Replace Explorer (Win+E, folder opening) | P+ | -- | 3 | -- |
 | UNC paths, map network drive | P+ | part: UNC listed, cached, a share that does not answer not waited for (plan 24); Network shows nothing here [not yet checked why] | 3 | -- |
 | Peek preview (large popup) | P+ | built (plan 14: F3, a preview in a floating window) | 2 | Own viewers |

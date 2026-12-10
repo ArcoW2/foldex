@@ -142,4 +142,30 @@ public class ArchivesTests : IDisposable
             Assert.Equal(["sub"], Names(folders));
         }
     }
+
+    // 3.7: a file inside an archive is extracted to a temp folder of its own, read from there, and let go with the pane.
+    [Fact]
+    public async Task AFileInsideIsExtractedForItsPreviewAndLetGo()
+    {
+        Archives.On = true;
+        var item = Path.Combine(Zip, "docs", "inner.txt");
+        Assert.True(Archives.Inside(item));
+        Assert.False(Archives.Inside(Zip));
+        Assert.False(Archives.Inside(Path.Combine(dir, "plain.txt")));
+
+        var copy = await StaWorker.Once("t", () => Archives.Extract(item, "pTest"));
+        Assert.NotNull(copy);
+        Assert.Equal("inner.txt", Path.GetFileName(copy));
+        Assert.Equal("inner", File.ReadAllText(copy!));
+        Assert.StartsWith(Path.GetTempPath(), copy);
+
+        // Its unpacked size, which the size set for an automatic preview is held against (MainForm.SizeInArchive).
+        var props = await StaWorker.Once("t", () => ShellProps.Values([item], ["System.Size"]));
+        Assert.Equal(5, props[item]!["System.Size"]![1]!.GetValue<double>());
+
+        Archives.Release("pTest");
+        Assert.False(File.Exists(copy));
+        Assert.Null(await StaWorker.Once("t", () => Archives.Extract(Path.Combine(Zip, "none.txt"), "pTest")));
+        Archives.Release("pTest");
+    }
 }

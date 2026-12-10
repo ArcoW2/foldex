@@ -1012,27 +1012,59 @@ sealed class MainForm : Form
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return null; }
                 }
                 var reachable = await NetworkGuard.Reachable(path);
+                // A file inside an archive (docs/plans/45-PLAN-archives-as-folders.md 3.7): read from a copy extracted to
+                // Temp on a thread of its own, shown by its path in the archive. Up to the size set (`archiveKB`) at once;
+                // a larger one (or one whose size is not known) first says so, with Show preview (`extract`).
+                var file = path;
+                if (Shell.Archives.Inside(path))
+                {
+                    if (msg["extract"]?.GetValue<bool>() != true)
+                    {
+                        var unpacked = await StaWorker.Once("archiveSize", () => SizeInArchive(path));
+                        if (previewAsks.GetValueOrDefault(pane) != ask) break;
+                        if (unpacked is null || unpacked > (msg["archiveKB"]?.GetValue<int>() ?? 100) * 1024L)
+                        {
+                            PreviewOf(pane).Unload();
+                            Shell.Archives.Release(pane);
+                            Post(new JsonObject { ["event"] = "previewShown", ["pane"] = pane, ["path"] = path, ["error"] = null,
+                                ["own"] = new JsonObject { ["kind"] = "archived", ["name"] = path, ["size"] = unpacked }, ["viewers"] = new JsonArray() });
+                            break;
+                        }
+                    }
+                    PreviewOf(pane).Unload();
+                    var copy = await StaWorker.Once("extract", () => Shell.Archives.Extract(path, pane));
+                    if (previewAsks.GetValueOrDefault(pane) != ask) break;   // another file meanwhile: this copy let go with it
+                    if (copy is null)
+                    {
+                        Post(new JsonObject { ["event"] = "previewShown", ["pane"] = pane, ["path"] = path, ["error"] = null,
+                            ["own"] = new JsonObject { ["kind"] = "locked", ["name"] = path, ["error"] = "it could not be extracted from the archive" },
+                            ["viewers"] = new JsonArray() });
+                        break;
+                    }
+                    file = copy;
+                }
+                else Shell.Archives.Release(pane);
                 var viewers = new List<Shell.Viewers.Viewer>();
                 List<Shell.Lister> listers = [];
-                if (reachable && File.Exists(path))
+                if (reachable && File.Exists(file))
                 {
                     listers = await app.Listers.Known(msg["listers"]?.AsArray().Select(n => n?.GetValue<string>() ?? "") ?? []);
-                    var windows = Shell.PreviewHost.HandlerFor(path);
+                    var windows = Shell.PreviewHost.HandlerFor(file);
                     var lexPen = windows is Guid clsid && Shell.LexPenHandler.Is(clsid);
-                    viewers = await Task.Run(() => Shell.Viewers.For(path, windows, lexPen, listers));
-                    viewer = Shell.Viewers.Pick(viewers, msg["viewer"]?.GetValue<string>(), msg["kept"] as JsonObject, path);
+                    viewers = await Task.Run(() => Shell.Viewers.For(file, windows, lexPen, listers));
+                    viewer = Shell.Viewers.Pick(viewers, msg["viewer"]?.GetValue<string>(), msg["kept"] as JsonObject, file);
                     foreach (var v in viewers) offered.Add(new JsonObject { ["id"] = v.Id, ["name"] = v.Name });
                 }
                 if (previewAsks.GetValueOrDefault(pane) != ask) break;   // another file asked for meanwhile
-                if (Directory.Exists(path))
+                if (Directory.Exists(file))
                 {
                     PreviewOf(pane).Unload();
-                    if (reachable) own = await Task.Run(() => Shell.OwnPreview.Folder(path));
+                    if (reachable) own = await Task.Run(() => Shell.OwnPreview.Folder(file));
                 }
                 else if (!reachable || viewer == Shell.Viewers.Foldex)
                 {
                     PreviewOf(pane).Unload();
-                    if (reachable) own = await Task.Run(() => Safely(() => Shell.OwnPreview.Read(path, textBytes, download)));
+                    if (reachable) own = await Task.Run(() => Safely(() => Shell.OwnPreview.Read(file, textBytes, download)));
                 }
                 else
                 {
@@ -1048,22 +1080,22 @@ sealed class MainForm : Form
                     {
                         void Stopped() => Post(new JsonObject { ["event"] = "previewStopped", ["pane"] = pane, ["path"] = path,
                             ["text"] = $"The plugin {lister.Name} stopped (it crashed or did not answer)." });
-                        (handler, error) = await PreviewOf(pane).ShowLister(app.Listers, lister, path, area, Stopped, Escape);
+                        (handler, error) = await PreviewOf(pane).ShowLister(app.Listers, lister, file, area, Stopped, Escape);
                         if (previewAsks.GetValueOrDefault(pane) != ask) break;
                     }
-                    else (handler, error) = PreviewOf(pane).Show(path, area, Escape);
+                    else (handler, error) = PreviewOf(pane).Show(file, area, Escape);
                     // LexPen or a plugin that fails says why under the bar (another viewer one click away); Windows' as before.
                     plugged = viewer is Shell.Viewers.LexPen || viewer?.StartsWith(Shell.Viewers.ListerPrefix) == true;
-                    if (error is not null && reachable && File.Exists(path) && !plugged)
+                    if (error is not null && reachable && File.Exists(file) && !plugged)
                     {
-                        own = await Task.Run(() => Safely(() => Shell.OwnPreview.Read(path, textBytes, download, hex: false)));
-                        if (own is null && !Shell.OwnPreview.Placeholder(path)
-                            && await StaWorker.Once("previewPicture", () => Shell.Thumbnails.Picture(path, PictureSize)) is string picture)
+                        own = await Task.Run(() => Safely(() => Shell.OwnPreview.Read(file, textBytes, download, hex: false)));
+                        if (own is null && !Shell.OwnPreview.Placeholder(file)
+                            && await StaWorker.Once("previewPicture", () => Shell.Thumbnails.Picture(file, PictureSize)) is string picture)
                             own = new JsonObject { ["kind"] = "image", ["url"] = picture };
-                        own ??= await Task.Run(() => Safely(() => Shell.OwnPreview.Read(path, textBytes, download)));
+                        own ??= await Task.Run(() => Safely(() => Shell.OwnPreview.Read(file, textBytes, download)));
                     }
                 }
-                if (own is null && error is not null && reachable && File.Exists(path) && !plugged) own = await Task.Run(() => Safely(() => Shell.OwnPreview.Properties(path)));
+                if (own is null && error is not null && reachable && File.Exists(file) && !plugged) own = await Task.Run(() => Safely(() => Shell.OwnPreview.Properties(file)));
                 if (own is not null) own["lexPen"] = LexPenExe() is not null;   // the bar's Open in LexPen only when it is installed
                 Post(new JsonObject { ["event"] = "previewShown", ["pane"] = pane, ["path"] = path, ["handler"] = handler, ["error"] = error, ["own"] = own,
                     ["viewers"] = offered, ["viewer"] = viewer });
@@ -1131,6 +1163,7 @@ sealed class MainForm : Form
                 var pane = msg["pane"]?.GetValue<string>() ?? "";
                 if (floating.TryGetValue(pane, out var f)) f.Preview.Unload();
                 else if (previews.TryGetValue(pane, out var host)) host.Unload();
+                Shell.Archives.Release(pane);
                 break;
             }
             case "nativeList":
@@ -1144,6 +1177,10 @@ sealed class MainForm : Form
 
     // On a thread of its own: a slow location never holds up the next one; what is read so far comes in batches.
     // A listing from the folder cache or the place cache (Network and its machines), alike.
+    // The unpacked size of a file inside an archive, as the shell gives it (System.Size); null when it gives none.
+    static double? SizeInArchive(string path) =>
+        Shell.ShellProps.Values([path], ["System.Size"])[path]?["System.Size"]?[1]?.GetValue<double>();
+
     delegate ShellListing.Result ListFn(string location, Action<JsonArray>? batch, CancellationToken cancel, bool foldersOnly, bool tree,
         Action<int, bool>? count);
 

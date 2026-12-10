@@ -4,6 +4,7 @@ Status: partly executed; see Status and 6. As built.
 
 - 2026-12-10: draft.
 - 2026-12-10: partly executed: the setting, shell archive types found, shown as folders, listed inside.
+- 2026-12-10: partly executed: preview of a file inside an archive, the size for an automatic preview.
 
 Builds on the shell listing (`src/Shell/ShellListing.cs` ListShell), the folder cache (plan 24), the own preview's
 zip listing (plan 04) and the network log-on (`src/Shell/NetLogon.cs`, the pane's "Log on..." in `src/web/app.js`).
@@ -36,6 +37,8 @@ is asked in the pane, as a network log-on is.
 | Which files | An archive found by its type: an archive extension whose handler is a shell folder | 3.2; 6.2 |
 | Shown as folder | Lists and trees mark an archive a folder, with an expander; size, date, icon and right-click menu the file's; no folder size | 3.3; 6.3 |
 | Listing inside | A path in a shell archive listed by the shell, past the folder cache | 3.4; 6.4 |
+| Preview | A file inside an archive extracted on a thread of its own and previewed, its head showing the archive's path plus the path inside | 3.7; 6.5 |
+| Preview size | Automatic preview up to a size (100 KB); above it Show preview in the preview | 3.7; 6.5 |
 
 ### Not yet built
 
@@ -43,8 +46,6 @@ is asked in the pane, as a network log-on is.
 |---|---|---|---|
 | Open and walk | Double-click, Enter, Backspace, Up, address bar, history, reveal into and out of an archive: the generic folder code, to be checked in the app | -- | 3.5 |
 | Changes and read-only | Copy out (a drag out always copies, never moves); copy in, delete, rename where the shell allows; else the read-only mark | Listing inside | 3.6 |
-| Preview | A file inside an archive extracted on a worker thread and previewed, its head showing the archive's path plus the path inside | Listing inside | 3.7 |
-| Preview size | Automatic preview up to a size; above it a button in the preview | Preview | 3.7 |
 | Password | Asked in the pane like a network log-on, kept for the session | Listing inside | 3.8 |
 | Other types | The second reader for types the shell does not open, read-only: `7z.dll` when 7-Zip is installed, else a managed library; found as archives (3.2) and listed inside (3.4) by it | -- | 3.2; 3.4; 3.9 |
 | Tests | Automated and by hand | the parts above | 3.10 |
@@ -147,7 +148,7 @@ When it is extracted follows a second setting, Automatic preview in archives up 
 (its unpacked size, as the listing gives it) is extracted as soon as it has the focus. A larger one shows, in the
 preview (docked or floating), the file's name and size and a "Show preview" button; a click on it (or Enter while the
 preview has the keyboard) extracts and previews. The click holds for the focused file only: the next large file asks
-again. 0 means every file asks first. `archivePreviewMax` in `src/defaults/settings.json` (bytes; default 100 KB), its row in the settings window under Archives as folders, enabled only while that is on, entered as a size with a
+again. 0 means every file asks first. `archivePreviewKB` in `src/defaults/settings.json` (KB; default 100), its row in the settings window under Archives as folders, enabled only while that is on, entered as a size with a
 unit (KB, MB, GB).
 
 ### 3.8 Password
@@ -244,3 +245,30 @@ folder keeping its size, from the cache, from what it keeps and uncached, and a 
 shows it with an expander; `ArchiveOf`; the inside of a zip and a tar listed past the cache, with folders only too.
 The size of an item inside an archive comes back empty from `ListShell` [not yet checked whether the shell gives it
 as a property].
+
+### 6.5 Preview
+
+`MainForm` case `preview`: for an item inside an archive (`Archives.Inside`) the host first asks the shell its
+unpacked size (`System.Size`, `SizeInArchive`; the shell gives it for a zip's items, tested). Above
+`archivePreviewKB` (sent by the page as `archiveKB`), or with no size known, it answers with an own preview of kind
+`archived`: the properties view with the whole path, its size and a Show preview button (`previewpane.js`, the cloud
+file's Download and preview made general: `properties(o, note, button)`). Show preview, or a file up to the size,
+has it copied out by `Archives.Extract` on a thread of its own (`StaWorker.Once`) through Windows' copy
+(`FileOps.Perform`, silent, no error dialogs) to `Temp\foldex-archive\<process id>\<guid>`; every viewer then gets
+that copy (`file`), while every event keeps the path in the archive (`path`), so the page matches it. A copy that
+fails shows "This file cannot be read: it could not be extracted from the archive".
+
+Let go: a pane's copy is deleted when it asks for another file or closes (`Archives.Release`); one a viewer still
+holds is tried again at the next release. At the end Foldex deletes its own temp folder; at a start, those of
+Foldex processes no longer running (`Archives.CleanUp`, `Program.Main`). Differs from 3.7: an extraction is not
+stopped when the focus moves on; it runs out on its own thread, the window never waits on it, and its copy is let
+go at once. The setting is a range in KB (as Text read for a preview), not a size with a unit; its row is not
+disabled while Archives as folders is off.
+
+Page: items listed inside an archive carry `inArchive` (`ListShell`); the preview's head shows the whole path for
+them (title and tooltip, a floating window's title too) and "Extracting..." until the host answers; a folder
+inside an archive shows "A folder.".
+
+Tested in `ArchivesTests`: `Inside`; an item extracted to Temp with its content, deleted on release; a missing item
+gives null; the shell's size of an item in a zip. The rest (the button, the title, a native viewer on the copy) is
+[not yet checked in the app].

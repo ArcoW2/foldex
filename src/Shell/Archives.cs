@@ -64,6 +64,74 @@ static class Archives
     /// <summary>Whether a location is at or under an archive whose types the shell reads (or not: the second reader).</summary>
     public static bool ByShell(string archive) => ShellOpens(Path.GetExtension(archive));
 
+    /// <summary>Whether a location is an item inside an archive (not the archive itself).</summary>
+    public static bool Inside(string location) =>
+        ArchiveOf(location) is { } archive && !archive.Equals(location.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
+
+    // ---------- A file inside an archive previewed (3.7): extracted to a temp folder of this process ----------
+
+    /// <summary>The temp folder of this process's extractions: Temp\foldex-archive\&lt;process id&gt;.</summary>
+    static string TempRoot => Path.Combine(Path.GetTempPath(), "foldex-archive", Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    const uint FofSilent = 0x4;
+    static readonly ConcurrentDictionary<string, string> extractedFor = new();   // a preview pane's extraction now
+    static readonly ConcurrentQueue<string> toDelete = new();
+
+    /// <summary>A file inside an archive copied out to a folder of its own under TempRoot, through Windows' own copy
+    /// (IFileOperation, as FileOps), on the calling thread (STA); its path, or null when it could not be. Kept as
+    /// the pane's extraction: the pane's earlier one is let go.</summary>
+    public static string? Extract(string item, string pane)
+    {
+        var dir = Path.Combine(TempRoot, Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        Release(pane);
+        extractedFor[pane] = dir;
+        try
+        {
+            FileOps.Perform("copy", [item], dir, IntPtr.Zero,
+                FofSilent | Native.FofNoConfirmation | Native.FofNoConfirmMkDir | Native.FofNoErrorUi, null, null);
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or ArgumentException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+        var file = Path.Combine(dir, Path.GetFileName(item.TrimEnd('\\')));
+        return File.Exists(file) ? file : null;
+    }
+
+    /// <summary>A preview pane's extraction let go (it shows another file, or none): deleted, now or, while a viewer
+    /// still holds it, at the next try.</summary>
+    public static void Release(string pane)
+    {
+        if (extractedFor.TryRemove(pane, out var dir)) toDelete.Enqueue(dir);
+        for (var n = toDelete.Count; n > 0 && toDelete.TryDequeue(out var d); n--)
+        {
+            try { if (Directory.Exists(d)) Directory.Delete(d, true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { toDelete.Enqueue(d); }
+        }
+    }
+
+    /// <summary>The temp folders of extractions deleted: this process's at its end; at a start, those of processes
+    /// that no longer run (one that ended without cleaning up).</summary>
+    public static void CleanUp(bool atStart)
+    {
+        var all = Path.GetDirectoryName(TempRoot)!;
+        if (!Directory.Exists(all)) return;
+        foreach (var dir in Directory.EnumerateDirectories(all))
+        {
+            var mine = dir.Equals(TempRoot, StringComparison.OrdinalIgnoreCase);
+            if (atStart ? mine || Running(Path.GetFileName(dir)) : !mine) continue;
+            try { Directory.Delete(dir, true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+        static bool Running(string id)
+        {
+            if (!int.TryParse(id, out var pid)) return false;
+            try { using var p = System.Diagnostics.Process.GetProcessById(pid); return !p.HasExited; }
+            catch (ArgumentException) { return false; }
+        }
+    }
+
     /// <summary>An archive's entry as a folder: `folder` and `archive` set (its size, date and icon stay the file's);
     /// in a tree an expander without looking inside (`subs`, and `files` when the tree shows files).</summary>
     public static void Mark(JsonObject entry, bool foldersOnly, bool tree)

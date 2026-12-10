@@ -84,9 +84,11 @@ static class Program
         });
 
         var app = new AppHost();
+        Shell.Archives.CleanUp(atStart: true);   // extractions left by a Foldex that ended without cleaning up (plan 45 3.7)
         app.Launch(paths, shift);
         if (owner) app.Listen(name);
         Application.Run(app);
+        Shell.Archives.CleanUp(atStart: false);
         if (owner) mutex.ReleaseMutex();
     }
 
