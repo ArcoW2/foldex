@@ -42,7 +42,7 @@ is asked in the pane, as a network log-on is.
 | Listing inside | A path in an archive listed by the shell or the second reader, past the folder cache | Which files | 3.4 |
 | Open and walk | Double-click, Enter, Backspace, Up, address bar, history, reveal into and out of an archive | Listing inside | 3.5 |
 | Changes and read-only | Copy out (a drag out always copies, never moves); copy in, delete, rename where the shell allows; else the read-only mark | Listing inside | 3.6 |
-| Preview | A file inside an archive extracted on a worker thread and previewed | Listing inside | 3.7 |
+| Preview | A file inside an archive extracted on a worker thread and previewed, its head showing the archive's path plus the path inside | Listing inside | 3.7 |
 | Preview size | Automatic preview up to a size; above it a button in the preview | Preview; question 2 | 3.7 |
 | Password | Asked in the pane like a network log-on, kept for the session | Listing inside | 3.8 |
 | Other types | The second reader for types the shell does not open, read-only | question 1 | 3.9 |
@@ -136,6 +136,12 @@ extracted to a temp folder under the data folder on a worker thread, and preview
 says "Extracting...". Moving the focus on cancels an extraction still running. The window never waits on it. The temp
 files are cleared when the preview moves on and on exit.
 
+The preview names the file by its path in the archive, never by the temp copy: the archive's path and file name
+followed by the full path inside it, as `D:\archive.zip\folderinarchive\preview.jpg`. Its head shows that path in
+full (where a preview of a file on disk shows only the name, `PreviewView` in `app.js`, `x?.name ?? path`), as its
+title and its tooltip; so do the "Extracting..." and "Show preview" states, and any message about the file (an
+extraction that failed, a wrong password).
+
 When it is extracted follows a second setting, Automatic preview in archives up to (a size). A file below that size
 (its unpacked size, as the listing gives it) is extracted as soon as it has the focus. A larger one shows, in the
 preview (docked or floating), the file's name and size and a "Show preview" button; a click on it (or Enter while the
@@ -168,6 +174,8 @@ reader, read-only. Candidates in question 1. A type neither reader opens stays a
 - Listing inside: a zip with a folder and two files lists the folder and the files; a path to the folder inside lists
   that folder's file; not through the folder cache (its read count stays the same).
 - Read-only: a 7z's listing says read-only; a zip's does not.
+- Preview path: a file in a folder inside a zip is previewed with `<zip path>\<folder>\<file>` in its head, not the
+  temp path.
 - Copy only: a drag from inside a zip offers copy alone (its allowed effects), also with Shift held; the zip is the
   same afterwards.
 - Preview size: a file below the size is extracted at once; one above it shows the button and extracts nothing until
