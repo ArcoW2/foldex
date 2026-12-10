@@ -20,7 +20,7 @@ out and previewed.
 A setting, Archives as folders (off by default). On, an archive is a virtual folder in every pane and tree: double-click
 and Enter open it, a tree shows it with an expander, its right-click menu stays the file's own (7-Zip and the like
 still there). Types Windows' shell opens as folders are listed and changed through the shell, as far as the shell
-allows; other types are read by a second reader, read-only. A pane showing an archive it cannot change shows a
+allows; other types are read read-only by 7-Zip's `7z.dll` when installed, else by a managed library. A pane showing an archive it cannot change shows a
 read-only mark in its head. Previews and copies out extract on a worker thread, never stalling the window; a second
 setting sets the size up to which a preview extracts at once; a larger file waits for a button in the preview. A password
 is asked in the pane, as a network log-on is.
@@ -43,9 +43,9 @@ is asked in the pane, as a network log-on is.
 | Open and walk | Double-click, Enter, Backspace, Up, address bar, history, reveal into and out of an archive | Listing inside | 3.5 |
 | Changes and read-only | Copy out (a drag out always copies, never moves); copy in, delete, rename where the shell allows; else the read-only mark | Listing inside | 3.6 |
 | Preview | A file inside an archive extracted on a worker thread and previewed, its head showing the archive's path plus the path inside | Listing inside | 3.7 |
-| Preview size | Automatic preview up to a size; above it a button in the preview | Preview; question 2 | 3.7 |
+| Preview size | Automatic preview up to a size; above it a button in the preview | Preview | 3.7 |
 | Password | Asked in the pane like a network log-on, kept for the session | Listing inside | 3.8 |
-| Other types | The second reader for types the shell does not open, read-only | question 1 | 3.9 |
+| Other types | The second reader for types the shell does not open, read-only: `7z.dll` when 7-Zip is installed, else a managed library | -- | 3.9 |
 | Tests | Automated and by hand | the parts above | 3.10 |
 
 ## 3. Details
@@ -146,8 +146,7 @@ When it is extracted follows a second setting, Automatic preview in archives up 
 (its unpacked size, as the listing gives it) is extracted as soon as it has the focus. A larger one shows, in the
 preview (docked or floating), the file's name and size and a "Show preview" button; a click on it (or Enter while the
 preview has the keyboard) extracts and previews. The click holds for the focused file only: the next large file asks
-again. 0 means every file asks first. `archivePreviewMax` in `src/defaults/settings.json` (bytes; default per question
-2), its row in the settings window under Archives as folders, enabled only while that is on, entered as a size with a
+again. 0 means every file asks first. `archivePreviewMax` in `src/defaults/settings.json` (bytes; default 100 KB), its row in the settings window under Archives as folders, enabled only while that is on, entered as a size with a
 unit (KB, MB, GB).
 
 ### 3.8 Password
@@ -164,7 +163,17 @@ shell prompts by itself, Foldex lets it, and its prompt is the one shown.
 ### 3.9 Other types
 
 Types the shell does not open (lzh, lha, arj, iso and any type whose shell handler is gone) are read by a second
-reader, read-only. Candidates in question 1. A type neither reader opens stays a file.
+reader, read-only:
+
+- 7-Zip's `7z.dll` when 7-Zip is installed (found through its install folder in the registry,
+  `HKLM\SOFTWARE\7-Zip` Path, here `C:\Program Files\7-Zip\`; a 32-bit install [not yet checked]). It reads
+  most formats, lzh, arj and iso among them. Its interface (IInArchive and friends) is COM-style without registration:
+  declared by hand in Foldex and loaded with its CreateObject export. Only a `7z.dll` of the same bitness as Foldex
+  (x64) is used.
+- Otherwise a managed library shipped with Foldex. Candidate: SharpCompress [not yet checked which formats it reads,
+  whether it reads lzh, and that its licence fits]. With it fewer types open than with 7-Zip; the rest stay files.
+
+The reader for a type is chosen once per session. A type neither reader opens stays a file.
 
 ### 3.10 Tests
 
@@ -174,6 +183,8 @@ reader, read-only. Candidates in question 1. A type neither reader opens stays a
 - Listing inside: a zip with a folder and two files lists the folder and the files; a path to the folder inside lists
   that folder's file; not through the folder cache (its read count stays the same).
 - Read-only: a 7z's listing says read-only; a zip's does not.
+- Other types: an lzh lists through `7z.dll` when it is found, through the managed library when it is not (the 7-Zip
+  path pointed elsewhere in the test).
 - Preview path: a file in a folder inside a zip is previewed with `<zip path>\<folder>\<file>` in its head, not the
   temp path.
 - Copy only: a drag from inside a zip offers copy alone (its allowed effects), also with Shift held; the zip is the
@@ -187,12 +198,7 @@ reader, read-only. Candidates in question 1. A type neither reader opens stays a
 
 ## 4. Open questions
 
-1. The second reader for types the shell does not open: 7-Zip's `7z.dll` when 7-Zip is installed (it is here, in
-   `C:\Program Files\7-Zip`; reads most formats, including lzh, arj, iso; needs its COM-style interface by hand), a
-   managed library shipped with Foldex (works without 7-Zip, fewer formats [not yet checked which]), or Total
-   Commander WCX plugins? Suggestion: `7z.dll` when installed, nothing otherwise.
-2. The default of Automatic preview in archives up to: which size? No measurement behind any value yet; how long an
-   extraction of a given size takes here is [not yet measured].
+None.
 
 ## 5. Not used
 
