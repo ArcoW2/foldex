@@ -318,7 +318,17 @@ static class ShellListing
                 // Whether a shell folder has files is not known without listing it: it may, so it gets an expander.
                 ["files"] = folder && tree && !foldersOnly ? true : null,
             };
-            if (inArchive) entry["inArchive"] = true;
+            if (inArchive)
+            {
+                // An item in an archive: its unpacked size and date as the shell has them (plan 45 6.6).
+                entry["inArchive"] = true;
+                var id0 = entry["id"]!.GetValue<string>();
+                if (ShellProps.Values([id0], ["System.Size", "System.DateModified"])[id0] is JsonObject props)
+                {
+                    if (!folder && props["System.Size"]?[1]?.GetValue<double>() is double bytes) entry["size"] = (long)bytes;
+                    if (props["System.DateModified"]?[1]?.GetValue<double>() is double ms) entry["modified"] = (long)ms;
+                }
+            }
             // A drive in This PC: its total and free size (plan 11 3.1); a file system item: the own columns.
             var id = entry["id"]!.GetValue<string>();
             if (id.Length == 3 && id[1] == ':' && id[2] == '\\')

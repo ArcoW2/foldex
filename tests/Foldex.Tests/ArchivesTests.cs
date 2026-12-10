@@ -133,6 +133,8 @@ public class ArchivesTests : IDisposable
             var top = await StaWorker.Once("t", () => cache.List(archive, null, default, false, false));
             Assert.Null(top.Error);
             Assert.Equal(["docs", "top.txt"], Names(top));
+            Assert.Equal(5, Entry(top, "top.txt")["size"]!.GetValue<long>());   // its unpacked size (6.6)
+            Assert.NotNull(Entry(top, "top.txt")["modified"]);
             Assert.True(Entry(top, "docs")["folder"]!.GetValue<bool>());
             Assert.Equal(Path.Combine(archive, "docs"), Entry(top, "docs")["id"]!.GetValue<string>());
 
