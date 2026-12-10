@@ -451,6 +451,7 @@ function paneElement(id, kind, title) {
   el.innerHTML = '<div class="head"><span class="connector" title="Drag onto another pane to follow it"></span>' +
     '<button class="pin" title="Pin: stop following the parent"></button><span class="filter-name" hidden></span><span class="pane-name" hidden></span><span class="title"></span>' +
     '<button class="filtered" hidden><svg viewBox="0 0 16 16"><path d="M2 3h12l-4.5 5.5V13l-3 1.5V8.5z"/></svg></button>' +
+    '<span class="read-only" title="Read-only archive" hidden><svg viewBox="0 0 16 16"><path d="M4 7V5a4 4 0 0 1 8 0v2h1v8H3V7zm2 0h4V5a2 2 0 0 0-4 0z"/></svg></span>' +
     '<span class="marks"></span></div>' +
     '<div class="body" tabindex="0"><div class="rows"></div></div>';
   el.querySelector('.title').textContent = title;
@@ -2361,6 +2362,7 @@ class ListView {
 
   done(m, first) {
     this.take(m.entries, first);
+    this.el.querySelector('.head .read-only').hidden = !m.readOnly;   // a read-only archive (plan 45 3.6)
     // A link that may not be listed itself shows its target's contents (plan 05 3.1).
     headTitle(this.el, m.target ? `${m.name} -> ${m.target}` : m.name, m.target ? null : this.location);
     this.name = m.name;
@@ -4962,6 +4964,19 @@ function macroItemOf(x) {
 }
 
 // The folder new things go into: the list's folder, the tree's focused folder; only folders on disk.
+// Locations in an archive that takes no changes, as their listings said (plan 45 3.6): nothing pasted or made there.
+const readOnlyAt = new Map();
+const readOnlyFolder = folder => !!folder && readOnlyAt.get(folder.toLowerCase()) === true;
+
+// The items an action works on, as the active pane has them (their entries: inArchive, canDelete, canRename).
+function selectedEntries() {
+  const v = activeView(), ids = selectedIds();
+  if (v instanceof ListView) return v.entries.filter(x => ids.some(id => same(id, x.id)));
+  if (v instanceof TreeView) return ids.map(id => v.node(id)).filter(Boolean);
+  return [];
+}
+const inArchiveItem = x => !!x?.inArchive;
+
 function currentFolder() {
   const v = activeView();
   const folder = v instanceof ListView ? v.location : v instanceof TreeView ? layout.state(v.id).focus : null;
@@ -5158,6 +5173,7 @@ const events = {
     const l = listeners.get(m.channel);
     if (!l || l.req !== m.req) return;   // an answer for a location left already
     listeners.delete(m.channel);
+    readOnlyAt.set(m.location?.toLowerCase(), !!m.readOnly);
     l.onDone(m);
     showProgress();
   },

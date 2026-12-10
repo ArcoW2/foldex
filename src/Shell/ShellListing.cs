@@ -280,7 +280,7 @@ static class ShellListing
         while (!cancel.IsCancellationRequested && items.Next(1, out var item, out var fetched) == 0 && fetched == 1)
         {
             item.GetAttributes(Native.SfgaoFolder | Native.SfgaoFileSystem | Native.SfgaoStream | Native.SfgaoHidden | Native.SfgaoLink
-                | (foldersOnly || tree ? Native.SfgaoHasSubfolder : 0), out var attrs);
+                | (foldersOnly || tree ? Native.SfgaoHasSubfolder : 0) | (inArchive ? Native.SfgaoCanRename | Native.SfgaoCanDelete : 0), out var attrs);
             // A zip file is a folder and a stream to the shell: Foldex shows it as a file.
             var folder = (attrs & Native.SfgaoFolder) != 0 && (attrs & Native.SfgaoStream) == 0;
             if (foldersOnly && !folder)
@@ -322,6 +322,9 @@ static class ShellListing
             {
                 // An item in an archive: its unpacked size and date as the shell has them (plan 45 6.6).
                 entry["inArchive"] = true;
+                // What the shell lets be done with it (3.6): a zip's items deleted, not renamed; a 7z's neither.
+                entry["canDelete"] = (attrs & Native.SfgaoCanDelete) != 0;
+                entry["canRename"] = (attrs & Native.SfgaoCanRename) != 0;
                 var id0 = entry["id"]!.GetValue<string>();
                 if (ShellProps.Values([id0], ["System.Size", "System.DateModified"])[id0] is JsonObject props)
                 {

@@ -560,7 +560,7 @@ sealed class MainForm : Form
                     ["event"] = "dropped", ["count"] = files.Length,
                     ["types"] = msg["types"]?.DeepClone(), ["target"] = msg["target"]?.DeepClone(),
                 });
-                if (files.Length > 0 && msg["target"]?.GetValue<string>() is { } target)
+                if (files.Length > 0 && msg["target"]?.GetValue<string>() is { } target && !RefusedReadOnly(target))
                     app.FileOps.Start("copy", files, target, Handle, false);
                 break;
             case "clipboard":
@@ -754,6 +754,10 @@ sealed class MainForm : Form
             {
                 var (onClipboard, move) = ShellClipboard.Take();
                 if (onClipboard.Count == 0) Post(new JsonObject { ["event"] = "clipboardDone", ["error"] = "no files on the clipboard" });
+                else if (RefusedReadOnly(msg["target"]!.GetValue<string>())) { }
+                // Out of an archive a cut copies (3.6): the archive is never emptied by a paste.
+                else if (move && onClipboard.Any(f => Shell.Archives.ArchiveOf(f) is { } a && !f.Equals(a, StringComparison.OrdinalIgnoreCase)))
+                    app.FileOps.Start("copy", onClipboard, msg["target"]!.GetValue<string>(), Handle, false);
                 else app.FileOps.Start(move ? "move" : "copy", onClipboard, msg["target"]!.GetValue<string>(), Handle, false);
                 break;
             }
@@ -1242,8 +1246,18 @@ sealed class MainForm : Form
             ["entries"] = r.Entries, ["error"] = r.Error, ["denied"] = r.Denied, ["enumMs"] = r.Milliseconds, ["iconMs"] = r.IconMs,
             ["target"] = r.Target,
         };
+        // In an archive that takes no changes (plan 45 3.6): the pane marks it, its commands that change it greyed out.
+        if (Shell.Archives.ArchiveOf(location) is not null && !Shell.Archives.Writable(location)) answer["readOnly"] = true;
         answer["hostMs"] = clock.ElapsedMilliseconds;
         Post(answer);
+    }
+
+    // A drop or paste into an archive that takes no changes (plan 45 3.6): refused, said in the status line.
+    bool RefusedReadOnly(string target)
+    {
+        if (Shell.Archives.ArchiveOf(target) is null || Shell.Archives.Writable(target)) return false;
+        Post(new JsonObject { ["event"] = "clipboardDone", ["error"] = $"{Path.GetFileName(Shell.Archives.ArchiveOf(target))} is a read-only archive" });
+        return true;
     }
 
     // Entries for items by their parsing names (a scrap, plan 06 3.1), answered to the page's request.

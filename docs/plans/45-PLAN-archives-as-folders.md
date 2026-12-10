@@ -5,6 +5,7 @@ Status: partly executed; see Status and 6. As built.
 - 2026-12-10: draft.
 - 2026-12-10: partly executed: the setting, shell archive types found, shown as folders, listed inside.
 - 2026-12-10: partly executed: preview of a file inside an archive, the size for an automatic preview.
+- 2026-12-10: partly executed: changes and read-only, sizes and dates inside an archive.
 
 Builds on the shell listing (`src/Shell/ShellListing.cs` ListShell), the folder cache (plan 24), the own preview's
 zip listing (plan 04) and the network log-on (`src/Shell/NetLogon.cs`, the pane's "Log on..." in `src/web/app.js`).
@@ -39,13 +40,13 @@ is asked in the pane, as a network log-on is.
 | Listing inside | A path in a shell archive listed by the shell, past the folder cache | 3.4; 6.4 |
 | Preview | A file inside an archive extracted on a thread of its own and previewed, its head showing the archive's path plus the path inside | 3.7; 6.5 |
 | Preview size | Automatic preview up to a size (100 KB); above it Show preview in the preview | 3.7; 6.5 |
+| Changes and read-only | Copy out (a drag or paste out always copies); delete where the shell allows; a zip takes copies in, any other archive is read-only with a lock in the head | 3.6; 6.6 |
 
 ### Not yet built
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
 | Open and walk | Double-click, Enter, Backspace, Up, address bar, history, reveal into and out of an archive: the generic folder code, to be checked in the app | -- | 3.5 |
-| Changes and read-only | Copy out (a drag out always copies, never moves); copy in, delete, rename where the shell allows; else the read-only mark | Listing inside | 3.6 |
 | Password | Asked in the pane like a network log-on, kept for the session | Listing inside | 3.8 |
 | Other types | The second reader for types the shell does not open, read-only: `7z.dll` when 7-Zip is installed, else a managed library; found as archives (3.2) and listed inside (3.4) by it | -- | 3.2; 3.4; 3.9 |
 | Tests | Automated and by hand | the parts above | 3.10 |
@@ -272,3 +273,25 @@ inside an archive shows "A folder.".
 Tested in `ArchivesTests`: `Inside`; an item extracted to Temp with its content, deleted on release; a missing item
 gives null; the shell's size of an item in a zip. The rest (the button, the title, a native viewer on the copy) is
 [not yet checked in the app].
+
+### 6.6 Changes and read-only; sizes and dates inside
+
+Looked at with the shell item attributes (a zip, a 7z and a tar made with 7-Zip): an item in a zip can be deleted,
+copied and dropped into, not renamed; an item in a 7z or tar only copied. The archive file itself says drop target
+for both, so it does not tell them apart. So: an archive takes changes only when Windows' own zip folder
+(CompressedFolder) opens it (`Archives.Writable`); any other is read-only. Each item listed inside carries the
+shell's `canDelete` and `canRename` (`ListShell`); a listing inside a read-only archive says `readOnly`
+(`MainForm.List`).
+
+Page: a list of a read-only archive shows a lock in its head (tooltip "Read-only archive"); Paste, New folder and
+New file are greyed out there (`readOnlyAt`, filled from every listing); Delete (all three) when an item selected
+cannot be deleted; Rename when the focused item cannot be renamed; Cut for any item inside an archive. Host: a drag
+of items inside an archive offers copy only (`ShellDrag`); a paste of cut items from inside an archive copies; a
+drop or paste into a read-only archive is refused with a status message (`RefusedReadOnly`).
+
+Sizes and dates: each item listed inside gets the shell's System.Size and System.DateModified (`ListShell`), so the
+Size and Modified columns are filled.
+
+Tested in `ArchivesTests`: `Writable` for a zip, a tar and a plain folder; the flags of a zip's and a tar's items;
+size and date inside a zip and a tar. The lock, the greyed commands, the drag and the refused drop are [not yet
+checked in the app].

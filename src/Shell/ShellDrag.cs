@@ -24,8 +24,10 @@ static class ShellDrag
             var dropSource = Marshal.GetComInterfaceForObject<DropSource, IDropSource>(new DropSource());
             try
             {
+                // Items inside an archive are only ever copied out, whatever keys are held (plan 45 3.6).
+                var inArchive = ids.Any(id => Archives.ArchiveOf(id) is { } a && !id.Equals(a, StringComparison.OrdinalIgnoreCase));
                 var hr = Native.SHDoDragDrop(owner.Handle, data, dropSource,
-                    Native.DropEffectCopy | Native.DropEffectMove | Native.DropEffectLink, out var effect);
+                    inArchive ? Native.DropEffectCopy : Native.DropEffectCopy | Native.DropEffectMove | Native.DropEffectLink, out var effect);
                 return hr < 0 ? (0, $"the drag failed (0x{hr:X8})", source) : (effect, null, source);
             }
             finally

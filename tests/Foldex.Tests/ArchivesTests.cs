@@ -136,7 +136,7 @@ public class ArchivesTests : IDisposable
             Assert.Equal(5, Entry(top, "top.txt")["size"]!.GetValue<long>());   // its unpacked size (6.6)
             Assert.NotNull(Entry(top, "top.txt")["modified"]);
             Assert.True(Entry(top, "docs")["folder"]!.GetValue<bool>());
-            Assert.Equal(Path.Combine(archive, "docs"), Entry(top, "docs")["id"]!.GetValue<string>());
+            Assert.Equal(Path.Combine(archive, "docs"), Entry(top, "docs")["id"]!.GetValue<string>(), ignoreCase: true);   // the drive letter as the shell has it
 
             var docs = await StaWorker.Once("t", () => cache.List(Path.Combine(archive, "docs"), null, default, false, false));
             Assert.Equal(["inner.txt", "sub"], Names(docs));
@@ -169,5 +169,23 @@ public class ArchivesTests : IDisposable
         Assert.False(File.Exists(copy));
         Assert.Null(await StaWorker.Once("t", () => Archives.Extract(Path.Combine(Zip, "none.txt"), "pTest")));
         Archives.Release("pTest");
+    }
+
+    // 3.6: a zip takes changes as Windows' zip folder allows (its items deleted, not renamed); a tar none.
+    [Fact]
+    public async Task WhatTheShellAllowsInsideIsTold()
+    {
+        Archives.On = true;
+        Assert.True(Archives.Writable(Path.Combine(Zip, "docs")));
+        Assert.False(Archives.Writable(Path.Combine(Tar, "docs")));
+        Assert.False(Archives.Writable(dir));
+
+        using var cache = new FolderCache((_, _) => { });
+        var zip = await StaWorker.Once("t", () => cache.List(Zip, null, default, false, false));
+        Assert.True(Entry(zip, "top.txt")["canDelete"]!.GetValue<bool>());
+        Assert.False(Entry(zip, "top.txt")["canRename"]!.GetValue<bool>());
+        var tar = await StaWorker.Once("t", () => cache.List(Tar, null, default, false, false));
+        Assert.False(Entry(tar, "top.txt")["canDelete"]!.GetValue<bool>());
+        Assert.False(Entry(tar, "top.txt")["canRename"]!.GetValue<bool>());
     }
 }

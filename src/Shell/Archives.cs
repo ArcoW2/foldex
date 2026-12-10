@@ -21,23 +21,35 @@ static class Archives
         ".lzh", ".lha", ".arj", ".iso", ".wim", ".cpio", ".rpm", ".deb",
     };
 
-    static readonly ConcurrentDictionary<string, bool> shellTypes = new(StringComparer.OrdinalIgnoreCase);
+    static readonly ConcurrentDictionary<string, string?> shellTypes = new(StringComparer.OrdinalIgnoreCase);
+
+    // Windows' own zip folder: the one archive folder of the shell that takes changes (3.6; looked at: items in a zip
+    // can be deleted and dropped into, items in a 7z or tar through ArchiveFolder only copied).
+    const string CompressedFolder = "{E88DCCE0-B7B3-11D1-A9F0-00AA0060FA31}";
 
     /// <summary>Whether Windows' shell opens files of this extension as a folder: the type's ProgID has a CLSID that is
     /// registered as a shell folder (CompressedFolder for zip, CABFolder, ArchiveFolder on Windows 11). Read once per
     /// extension a session.</summary>
-    public static bool ShellOpens(string extension) => shellTypes.GetOrAdd(extension, ext =>
+    public static bool ShellOpens(string extension) => ShellFolderOf(extension) is not null;
+
+    /// <summary>Whether an archive at or above a location takes changes (copy in, delete) through the shell: only a zip
+    /// opened by Windows' own zip folder; any other is read-only (3.6).</summary>
+    public static bool Writable(string location) => ArchiveOf(location) is { } archive
+        && string.Equals(ShellFolderOf(Path.GetExtension(archive)), CompressedFolder, StringComparison.OrdinalIgnoreCase);
+
+    // The CLSID of the shell folder that opens files of this extension, or null.
+    static string? ShellFolderOf(string extension) => shellTypes.GetOrAdd(extension, ext =>
     {
         try
         {
             using var type = Registry.ClassesRoot.OpenSubKey(ext);
-            if (type?.GetValue(null) is not string progId || progId.Length == 0) return false;
+            if (type?.GetValue(null) is not string progId || progId.Length == 0) return null;
             using var clsid = Registry.ClassesRoot.OpenSubKey(progId + @"\CLSID");
-            if (clsid?.GetValue(null) is not string id || id.Length == 0) return false;
+            if (clsid?.GetValue(null) is not string id || id.Length == 0) return null;
             using var folder = Registry.ClassesRoot.OpenSubKey($@"CLSID\{id}\ShellFolder");
-            return folder is not null;
+            return folder is null ? null : id;
         }
-        catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return false; }
+        catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return null; }
     });
 
     /// <summary>Whether a file of this extension can be shown as a folder: a reader opens it (3.2).</summary>
