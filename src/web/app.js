@@ -879,6 +879,9 @@ class TreeView {
       return known;
     }
     const n = { ...entry, parent, children: null, expanded: false, depth: parent ? parent.depth + 1 : this.folder ? 1 : 0 };
+    // Its own listing channel: a folder in two places (your profile at the top and under C:\Users) read in both at once
+    // would share one, and the newer read take the older's answer.
+    n.seq = this.nodeSeq = (this.nodeSeq ?? 0) + 1;
     n.inQa = !!parent && (parent.qa === 'head' || !!parent.inQa);   // in the Quick access area (its own tree colour)
     this.places.set(key, [...places, n]);
     const home = this.nodes.get(key);
@@ -1043,6 +1046,7 @@ class TreeView {
   // A child tree on a folder (following its parent, as a list loads one): its items as the top rows, its focus back
   // when it is there.
   load(location) {
+    this.rootDone?.();   // an earlier load still waiting: its answer will not come (the new one takes the channel)
     this.root = location;
     this.clear();
     this.top = [];
@@ -1050,7 +1054,12 @@ class TreeView {
     headTitle(this.el, location ?? '', location);
     if (activePane === this.id) showLocation(this.locationText());
     if (!location) return Promise.resolve();
-    return new Promise(done => {
+    return this.rootLoading = new Promise(resolve => {
+      const done = () => {
+        if (this.rootDone === done) this.rootDone = this.rootLoading = null;
+        resolve();
+      };
+      this.rootDone = done;
       const kids = [];
       list(`tree:${this.id}:`, location, !this.showsFiles(), part => kids.push(...part), m => {
         if (this.root !== location) return done();
@@ -1073,7 +1082,7 @@ class TreeView {
     if (n.loading) return n.loading;
     n.loading = new Promise(done => {
       const kids = [];
-      list(`tree:${this.id}:${n.id}`, n.id, !this.showsFiles(), part => kids.push(...part), m => {
+      list(`tree:${this.id}:${n.seq}`, n.id, !this.showsFiles(), part => kids.push(...part), m => {
         n.children = kids.concat(m.entries).sort(this.comparer()).map(e => this.add(e, n));
         n.error = m.error;
         n.loading = null;
@@ -1089,11 +1098,15 @@ class TreeView {
   // folder's own date changing, as a watcher also reports, changes nothing); the focused row stays where it is on
   // screen. `n` null: a child tree's own folder.
   reread(n, fresh = false) {
+    // A folder on its first read (loadNode, load): read again once that is done, not beside it. Both go on one channel,
+    // so the newer would take the older's answer and what waits on the older (a reveal) would wait for ever.
+    const pending = n ? n.loading : this.rootLoading;
+    if (pending) return void pending.then(() => this.reread(n, fresh));
     const kids = [];
     const at = n ? n.id : this.root;
     if (!at) return;
     this.filterStale(at);
-    list(`tree:${this.id}:${n ? n.id : ''}`, at, !this.showsFiles(), part => kids.push(...part), m => {
+    list(`tree:${this.id}:${n ? n.seq : ''}`, at, !this.showsFiles(), part => kids.push(...part), m => {
       if (m.error) return;
       this.put(n, kids.concat(m.entries).sort(this.comparer()).map(e => this.add(e, n ?? null)));
     }, false, true, fresh);
