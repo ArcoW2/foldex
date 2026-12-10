@@ -1115,6 +1115,12 @@ class TreeView {
   // Some items of a folder open in the tree changed on disk, and the host says which (by name): only those asked
   // again; one made or gone is put in or taken out where it belongs, one changed gets its new values; the rest stays
   // as it is. Without ids (the host lost track, or too many): read again.
+  // Every folder read here, read again (the setting archivesAsFolders changed, plan 45 3.1).
+  rereadAll() {
+    if (this.root) this.reread(null);
+    for (const list of this.places.values()) for (const n of list) if (n.children && !n.qa && !n.bmGroup) this.reread(n);
+  }
+
   patch(n, told) {
     const at = n ? n.id : this.root;
     if (!at) return;
@@ -1393,7 +1399,7 @@ class TreeView {
     if (noProps.length) this.askProps(noProps, propNames);
     // Folder sizes (plan 37): the folders drawn asked about once; with the setting on, counted.
     if (cols.some(c => c.id === 'size')) {
-      const ask = this.flat.slice(first, last).filter(n => n.folder !== false && !n.qa && !n.up && !n.bm && isDiskPath(n.id)
+      const ask = this.flat.slice(first, last).filter(n => n.folder !== false && !n.archive && !n.qa && !n.up && !n.bm && isDiskPath(n.id)
         && !sizesAsked.has(sizeKey(n.id))).map(n => n.id);
       for (const id of ask) sizesAsked.add(sizeKey(id));
       if (ask.length) askFolderSizes(ask).then(() => { if (settings.folderSizesAuto) countFolderSizes(ask, true); });
@@ -1403,7 +1409,7 @@ class TreeView {
   // Ctrl+D (plan 37 3.1): the focused folder first, then the other folders shown.
   countSizes() {
     const focus = this.focused();
-    const folders = this.flat.filter(n => n.folder !== false && !n.qa && !n.up && !n.bm);
+    const folders = this.flat.filter(n => n.folder !== false && !n.archive && !n.qa && !n.up && !n.bm);
     countFolderSizes([...(focus && folders.includes(focus) ? [focus] : []), ...folders.filter(n => n !== focus)].map(n => n.id));
   }
 
@@ -2598,7 +2604,7 @@ class ListView {
       if (!this.selected.has(x.id)) continue;
       n++;
       const s = x.folder ? folderSizeOf(x) : null;
-      if (!x.folder) total += x.size ?? 0;
+      if (!x.folder || x.archive) total += x.size ?? 0;
       else if (s && s !== 'counting') total += s.size;
       else without++;
     }
@@ -2607,7 +2613,7 @@ class ListView {
 
   // Folder sizes (plan 37): what the host knows of the folders here; with the setting on, the rest counted.
   async askSizes() {
-    const folders = this.all.filter(x => x.folder && !x.up).map(x => x.id);
+    const folders = this.all.filter(x => x.folder && !x.archive && !x.up).map(x => x.id);
     await askFolderSizes(folders);
     if (settings.folderSizesAuto) this.countSizes(true);
   }
@@ -2615,7 +2621,7 @@ class ListView {
   // Ctrl+D (3.1), or the setting (`auto`): the focused folder first, then the other selected ones, then the rest shown.
   countSizes(auto = false) {
     const focus = layout.state(this.id).focus;
-    const folders = this.entries.filter(x => x.folder && !x.up);
+    const folders = this.entries.filter(x => x.folder && !x.archive && !x.up);
     const first = folders.filter(x => same(x.id, focus));
     const picked = folders.filter(x => this.selected.has(x.id) && !same(x.id, focus));
     countFolderSizes([...first, ...picked, ...folders.filter(x => !first.includes(x) && !picked.includes(x))].map(x => x.id), auto);
@@ -4943,9 +4949,9 @@ function followNow(id, item) {
 // show them.
 function macroItemOf(x) {
   const parts = macroPathParts(x.id);
-  const size = x.folder ? folderSizeOf(x)?.size : x.size;
+  const size = x.folder && !x.archive ? folderSizeOf(x)?.size : x.size;
   const shown = id => { try { return columnText(x, id) ?? ''; } catch { return ''; } };
-  return { pathNameExt: x.id, ...parts, ...(x.folder ? { name: parts.nameExt, ext: '' } : {}), size: Number.isFinite(size) ? String(size) : '',
+  return { pathNameExt: x.id, ...parts, ...(x.folder && !x.archive ? { name: parts.nameExt, ext: '' } : {}), size: Number.isFinite(size) ? String(size) : '',
     modified: shown('modified'), created: shown('created'), accessed: shown('accessed'), attributes: shown('attributes'),
     type: shown('type'), target: shown('target') };
 }
@@ -4979,7 +4985,10 @@ function setSetting(name, value) {
 // What follows a change of settings, here, in the settings window or in settings.json by hand.
 function settingsChanged(before) {
   applyTheme();
-  if (before.showHidden !== settings.showHidden) {
+  if (before.archivesAsFolders !== settings.archivesAsFolders) {
+    // An archive goes from file to folder or back (plan 45 3.1): every folder shown read again.
+    for (const v of views.values()) if (!isPaged(v)) if (v instanceof TreeView) v.rereadAll(); else if (v instanceof ListView) v.refresh();
+  } else if (before.showHidden !== settings.showHidden) {
     for (const v of views.values()) if (layout.pane(v.id)?.hidden === undefined && !isPaged(v)) if (v instanceof TreeView) v.flatten(); else v.refresh();
   } else if (before.treeExpanders !== settings.treeExpanders || before.showExtensions !== settings.showExtensions
     || before.sizeFormat !== settings.sizeFormat || before.dateFormat !== settings.dateFormat) {

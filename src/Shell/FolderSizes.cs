@@ -82,6 +82,7 @@ sealed class FolderSizes : IDisposable
             {
                 if (!Path.IsPathFullyQualified(folder) || folder.StartsWith(@"\\?\")) continue;
                 if (recs.TryGetValue(folder, out var r)) { known[folder] = Json(r); continue; }
+                if (Archives.ArchiveOf(folder) is not null) { skipped.Add(folder); continue; }   // an archive is a file (plan 45 3.3)
                 if (auto && !cache.Keeps(folder)) { skipped.Add(folder); continue; }
                 if (queued.Remove(folder, out var there)) queue.Remove(there);
                 queued[folder] = queue.AddFirst(folder);

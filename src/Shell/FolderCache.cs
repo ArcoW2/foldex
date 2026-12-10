@@ -127,7 +127,7 @@ sealed class FolderCache : IDisposable
         {
             if (!folders.TryGetValue(Key(location), out f) || !f.Complete || f.Stale) return null;
             f.LastUsed = DateTime.UtcNow;
-            items = names.Select(n => f.Items.GetValueOrDefault(n)).OfType<Item>().Where(i => !foldersOnly || i.Folder).ToList();
+            items = names.Select(n => f.Items.GetValueOrDefault(n)).OfType<Item>().Where(i => !foldersOnly || i.Folder || Archives.Is(i.Info)).ToList();
         }
         var entries = new JsonArray();
         foreach (var item in items) entries.Add(EntryOf(f, item, foldersOnly, tree, null));
@@ -150,7 +150,8 @@ sealed class FolderCache : IDisposable
 
     /// <summary>Whether a path goes through the cache: a folder on disk or on a share (so a window gets the changes of
     /// either item by item).</summary>
-    public bool Caches(string location) => Path.IsPathFullyQualified(location) && !location.StartsWith(@"\\?\");
+    public bool Caches(string location) => Path.IsPathFullyQualified(location) && !location.StartsWith(@"\\?\")
+        && Archives.ArchiveOf(location) is null;   // at or in an archive: listed by its reader (plan 45 3.4)
 
     /// <summary>Whether a folder is kept once no window shows it (and may be read ahead): on disk always, on a share
     /// when shares are cached (cacheNetwork). A share's folder not kept is let go as soon as no window shows it, so it
@@ -216,7 +217,7 @@ sealed class FolderCache : IDisposable
             lock (gate)
             {
                 f.LastUsed = DateTime.UtcNow;
-                items = f.Items.Values.Where(i => !foldersOnly || i.Folder).ToList();
+                items = f.Items.Values.Where(i => !foldersOnly || i.Folder || Archives.Is(i.Info)).ToList();
             }
             count?.Invoke(items.Count, fromCache);
             var batcher = new ShellListing.Batcher(batch);
@@ -252,13 +253,14 @@ sealed class FolderCache : IDisposable
         lock (gate)
         {
             if (!folders.TryGetValue(Key(location), out f) || !f.Complete) return null;
-            items = f.Items.Values.Where(i => !foldersOnly || i.Folder).ToList();
+            items = f.Items.Values.Where(i => !foldersOnly || i.Folder || Archives.Is(i.Info)).ToList();
         }
         // Only what was worked out before: nothing here may touch the share.
         var entries = new JsonArray();
         foreach (var item in items.Where(i => i.Entry is not null))
         {
             var entry = (JsonObject)item.Entry!.DeepClone();
+            if (Archives.Is(item.Info)) Archives.Mark(entry, foldersOnly, tree);
             if (item.Folder && (foldersOnly || tree) && item.Subs is not null) entry["subs"] = item.Subs.DeepClone();
             if (item.Folder && tree && !foldersOnly && item.FilesKnown) entry["files"] = item.Files?.DeepClone();
             entries.Add(entry);
@@ -276,6 +278,7 @@ sealed class FolderCache : IDisposable
             lock (gate) f.Entries++;
         }
         var entry = (JsonObject)item.Entry.DeepClone();
+        if (Archives.Is(item.Info)) Archives.Mark(entry, foldersOnly, tree);
         if (item.Folder && (foldersOnly || tree))
         {
             var files = tree && !foldersOnly;

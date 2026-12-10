@@ -115,11 +115,14 @@ static class ShellListing
     static void ListFolder(string path, Stopwatch icons, Batcher batcher, CancellationToken cancel, bool foldersOnly, bool tree)
     {
         var dir = new DirectoryInfo(path);
-        foreach (var info in foldersOnly ? dir.EnumerateDirectories("*", All) : dir.EnumerateFileSystemInfos("*", All))
+        foreach (var info in foldersOnly && !Archives.On ? dir.EnumerateDirectories("*", All) : dir.EnumerateFileSystemInfos("*", All))
         {
             if (cancel.IsCancellationRequested) return;
             var folder = (info.Attributes & FileAttributes.Directory) != 0;
+            var archive = Archives.Is(info);
+            if (foldersOnly && !folder && !archive) continue;
             var entry = DiskEntry(info, icons);
+            if (archive) Archives.Mark(entry, foldersOnly, tree);
             if (folder && (foldersOnly || tree))
             {
                 var (subs, files) = Contents(info.FullName, tree && !foldersOnly);
@@ -188,7 +191,10 @@ static class ShellListing
             try
             {
                 FileSystemInfo info = Directory.Exists(id) ? new DirectoryInfo(id) : new FileInfo(id);
-                if (info.Exists) entries.Add(DiskEntry(info));
+                if (!info.Exists) continue;
+                var entry = DiskEntry(info);
+                if (Archives.Is(info)) Archives.Mark(entry, false, false);
+                entries.Add(entry);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { }
         }

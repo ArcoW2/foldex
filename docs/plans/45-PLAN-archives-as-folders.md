@@ -1,8 +1,9 @@
 # Plan 45: Archives as folders
 
-Status: not started; see Status.
+Status: partly executed; see Status and 6. As built.
 
 - 2026-12-10: draft.
+- 2026-12-10: partly executed: the setting, shell archive types found, shown as folders, listed inside.
 
 Builds on the shell listing (`src/Shell/ShellListing.cs` ListShell), the folder cache (plan 24), the own preview's
 zip listing (plan 04) and the network log-on (`src/Shell/NetLogon.cs`, the pane's "Log on..." in `src/web/app.js`).
@@ -31,21 +32,21 @@ is asked in the pane, as a network log-on is.
 
 | Part | What | Reference |
 |---|---|---|
+| Setting | Archives as folders, in the settings window and settings.json; a change reads every pane and tree again | 3.1; 6.1 |
+| Which files | An archive found by its type: an archive extension whose handler is a shell folder | 3.2; 6.2 |
+| Shown as folder | Lists and trees mark an archive a folder, with an expander; size, date, icon and right-click menu the file's; no folder size | 3.3; 6.3 |
+| Listing inside | A path in a shell archive listed by the shell, past the folder cache | 3.4; 6.4 |
 
 ### Not yet built
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
-| Setting | Archives as folders, in the settings window and settings.json | -- | 3.1 |
-| Which files | An archive found by its type: shell folder handler, else the second reader | Other types | 3.2 |
-| Shown as folder | Lists and trees mark an archive a folder, with an expander; right-click menu the file's | Which files | 3.3 |
-| Listing inside | A path in an archive listed by the shell or the second reader, past the folder cache | Which files | 3.4 |
-| Open and walk | Double-click, Enter, Backspace, Up, address bar, history, reveal into and out of an archive | Listing inside | 3.5 |
+| Open and walk | Double-click, Enter, Backspace, Up, address bar, history, reveal into and out of an archive: the generic folder code, to be checked in the app | -- | 3.5 |
 | Changes and read-only | Copy out (a drag out always copies, never moves); copy in, delete, rename where the shell allows; else the read-only mark | Listing inside | 3.6 |
 | Preview | A file inside an archive extracted on a worker thread and previewed, its head showing the archive's path plus the path inside | Listing inside | 3.7 |
 | Preview size | Automatic preview up to a size; above it a button in the preview | Preview | 3.7 |
 | Password | Asked in the pane like a network log-on, kept for the session | Listing inside | 3.8 |
-| Other types | The second reader for types the shell does not open, read-only: `7z.dll` when 7-Zip is installed, else a managed library | -- | 3.9 |
+| Other types | The second reader for types the shell does not open, read-only: `7z.dll` when 7-Zip is installed, else a managed library; found as archives (3.2) and listed inside (3.4) by it | -- | 3.2; 3.4; 3.9 |
 | Tests | Automated and by hand | the parts above | 3.10 |
 
 ## 3. Details
@@ -203,3 +204,43 @@ None.
 ## 5. Not used
 
 ## 6. As built
+
+## 6. As built
+
+### 6.1 The setting
+
+`archivesAsFolders` (false) in `src/defaults/settings.json`, its row in Contents > Items (`settingrows.js`). The host
+reads it in `AppHost.ConfigureCache` into `Archives.On`. On a change the page reads every tree's folders again
+(`TreeView.rereadAll`) and every list again (`settingsChanged`), so the folder cache's entries are marked anew.
+
+### 6.2 Which files
+
+`src/Shell/Archives.cs`. Not by a first file's attributes, as 3.2 had it, but by the registry: an extension in a fixed
+list of archive types whose ProgID's CLSID has a `ShellFolder` key (CompressedFolder, CABFolder, ArchiveFolder), read
+once per extension. Simpler, needs no file, and the list keeps out other shell folders (a library, a saved search)
+and documents that are zips inside (docx, jar). `Archives.ArchiveOf` finds the archive a path is at or under,
+looking on disk only at parts with an archive's extension.
+
+### 6.3 Shown as a folder
+
+`Archives.Mark` sets `folder` and `archive` on the entry, and `subs` (and `files` in a tree with files) without
+reading the archive. Done where an entry leaves the host: `FolderCache.EntryOf` and `Cached`, `ShellListing.ListFolder`
+(uncached) and `Entries` (a scrap); the entry kept in the cache stays the file's, so switching the setting needs no
+new read of the disk. A folders-only listing takes archives in. The page treats an `archive` row as a file for its
+size (Size column, its tip, the selection's total, a macro's size and name parts), and asks no folder size for it;
+`FolderSizes.Count` reports a path at or in an archive as skipped. The right-click menu needed nothing: `ShowMenu`
+builds Windows' menu for the path, which is the file's.
+
+### 6.4 Listing inside
+
+`FolderCache.Caches` is false at or under an archive, so `FolderCache.List` hands the path to `ShellListing.List`,
+which lists it through the shell (`ListShell`). Checked: the shell parses paths inside zip, 7z and tar on this
+machine, nested folders too, and lists a password zip's names without a password. Read-ahead skips archives
+(`Directory.Exists` is false for them).
+
+Tested in `ArchivesTests` (a zip and a tar made in the test; its own collection, run alone, since `Archives.On` is
+one switch for the process): shell types found and docx, library-ms not; off, a zip is a file; on, an archive is a
+folder keeping its size, from the cache, from what it keeps and uncached, and a docx stays a file; a tree of folders
+shows it with an expander; `ArchiveOf`; the inside of a zip and a tar listed past the cache, with folders only too.
+The size of an item inside an archive comes back empty from `ListShell` [not yet checked whether the shell gives it
+as a property].

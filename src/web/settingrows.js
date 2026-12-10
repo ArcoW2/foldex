@@ -54,6 +54,8 @@ const SETTING_ROWS = [
     hint: 'In points, 4 to 36. Also Ctrl+mouse wheel over a pane: every pane alike.' },
   { tab: 'Contents', group: 'Items', name: 'showHidden', kind: 'toggle', title: 'Hidden items',
     hint: 'Hidden and system files and folders shown (Ctrl+H, View > Hidden items).' },
+  { tab: 'Contents', group: 'Items', name: 'archivesAsFolders', kind: 'toggle', title: 'Archives as folders',
+    hint: 'Archives (zip, cab, rar, 7z, tar, gz and the other types Windows opens) shown as folders: opened in the pane, walked in a tree. Their right-click menu stays the file\'s own, so Open with and 7-Zip still work.' },
   { tab: 'Contents', group: 'Items', name: 'showExtensions', kind: 'toggle', title: 'Extensions in the name',
     hint: 'A file\'s extension (.txt, .jpg) shown in the Name column and the icon views; off: the name without it (the Type and Extension columns still show it). Folders always show their whole name.' },
   { tab: 'Contents', group: 'Items', name: 'renameSelect', kind: 'choice', title: 'Rename selects',

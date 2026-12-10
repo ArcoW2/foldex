@@ -137,11 +137,12 @@ function naturalCompare(a, b) {
 const folderSizes = new Map();
 const sizeKey = p => (p.length > 3 ? p.replace(/\\+$/, '') : p).toLowerCase();
 // An entry keeps its key once worked out (`sizeK`): a sort on size asks for it in every comparison.
-const folderSizeOf = x => x.folder && !x.up && x.id ? folderSizes.get(x.sizeK ??= sizeKey(x.id)) : undefined;
+// An archive shown as a folder (docs/plans/45-PLAN-archives-as-folders.md 3.3) keeps its file's size.
+const folderSizeOf = x => x.folder && !x.archive && !x.up && x.id ? folderSizes.get(x.sizeK ??= sizeKey(x.id)) : undefined;
 
 // The value of an item's column to sort by: a number (sizes, dates, numbers, a property's raw value), a text, or null.
 function sortValue(x, id, kind) {
-  if (id === 'size' && x.folder) return folderSizeOf(x)?.size ?? null;
+  if (id === 'size' && x.folder && !x.archive) return folderSizeOf(x)?.size ?? null;
   if (id.includes('.')) {
     const v = x.props?.[id];
     return v ? (v[1] ?? v[0]) : null;
@@ -315,7 +316,7 @@ function columnText(x, id) {
   if (id === 'git') return x.git ? GitWords[x.git] ?? x.git : '';
   if (id === 'gps') return hasGps(x) ? 'GPS' : '';
   if (id === 'gpsLocation') return gpsText(x);
-  if (id === 'size' && x.folder) {
+  if (id === 'size' && x.folder && !x.archive) {
     const s = folderSizeOf(x);
     return s === 'counting' ? '...' : s ? shownSize(s.size) : '';
   }
@@ -364,7 +365,7 @@ function sizeTitle(c, x) {
   const s = c.id === 'size' && folderSizeOf(x);
   if (s === 'counting') return 'Being counted';
   if (s) return `${sizeLines(s.size)}\n${s.files} ${s.files === 1 ? 'file' : 'files'}, ${s.folders} ${s.folders === 1 ? 'folder' : 'folders'}`;
-  if (c.kind === 'size' && typeof x[c.id] === 'number' && !x.folder) return sizeLines(x[c.id]);
+  if (c.kind === 'size' && typeof x[c.id] === 'number' && (!x.folder || x.archive)) return sizeLines(x[c.id]);
   return '';
 }
 
