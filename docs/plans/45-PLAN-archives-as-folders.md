@@ -4,22 +4,25 @@ Status: not started; see Status.
 
 - 2026-12-10: draft.
 
-Builds on the shell listing (`src/Shell/ShellListing.cs` ListShell), the folder cache (plan 24) and the own preview's
-zip listing (plan 04). LexPen has nothing like it (no archive code in `..\LexPen\src`), so there is no model to follow.
+Builds on the shell listing (`src/Shell/ShellListing.cs` ListShell), the folder cache (plan 24), the own preview's
+zip listing (plan 04) and the network log-on (`src/Shell/NetLogon.cs`, the pane's "Log on..." in `src/web/app.js`).
+LexPen has nothing like it (no archive code in `..\LexPen\src`), so there is no model to follow.
 
 ## 1. What the plan is about
 
-A compressed file (zip, rar, 7z, tar, gz, cab and the like) is always a file in Foldex: a double-click hands it to
-Windows, and its contents can only be seen in the preview's zip listing (zip only). The user wants a setting that shows
-such files as folders: opened in the pane, walked into, shown in a tree with an expander, their items copied out.
+A compressed file (zip, rar, 7z, tar, gz, cab, lzh and the like) is always a file in Foldex: a double-click hands it
+to Windows, and its contents can only be seen in the preview's zip listing (zip only). The user wants a setting that
+shows such files as folders: opened in the pane, walked into, shown in a tree with an expander, their items copied
+out and previewed.
 
 ## 2. The solution, in brief
 
-A setting, Archives as folders (off by default). On, a file whose type Windows' shell opens as a folder (its own zip,
-cab and archive folders) is a folder in every pane and tree: double-click and Enter open it in the pane, a tree shows
-it with an expander. What is inside is listed by the shell, as Foldex lists This PC or a phone, not by the folder cache.
-It is read-only apart from what the shell allows (copy out; zip also copy in and delete). Types the shell does not open
-(lzh, lha) stay files.
+A setting, Archives as folders (off by default). On, an archive is a virtual folder in every pane and tree: double-click
+and Enter open it, a tree shows it with an expander, its right-click menu stays the file's own (7-Zip and the like
+still there). Types Windows' shell opens as folders are listed and changed through the shell, as far as the shell
+allows; other types are read by a second reader, read-only. A pane showing an archive it cannot change shows a
+read-only mark in its head. Previews and copies out extract on a worker thread, never stalling the window. A password
+is asked in the pane, as a network log-on is.
 
 ## Status
 
@@ -33,13 +36,15 @@ It is read-only apart from what the shell allows (copy out; zip also copy in and
 | Part | What | Waits for | Reference |
 |---|---|---|---|
 | Setting | Archives as folders, in the settings window and settings.json | -- | 3.1 |
-| Which files | An archive found by its type's shell handler, kept per extension | -- | 3.2 |
-| Shown as folder | Lists and trees mark an archive a folder (expander, folder icon kept as the shell's) | Which files | 3.3 |
-| Listing inside | A path in an archive listed by the shell, past the folder cache | Which files | 3.4 |
-| Open and walk | Double-click, Enter, Backspace, Up, address bar, history into and out of an archive | Listing inside | 3.5 |
-| Copy out | Copy and drag from an archive to a folder on disk | Listing inside; question 2 | 3.6 |
-| Preview | A file inside an archive previewed | Listing inside; question 3 | 3.7 |
-| Tests | Automated and by hand | the parts above | 3.8 |
+| Which files | An archive found by its type: shell folder handler, else the second reader | Other types | 3.2 |
+| Shown as folder | Lists and trees mark an archive a folder, with an expander; right-click menu the file's | Which files | 3.3 |
+| Listing inside | A path in an archive listed by the shell or the second reader, past the folder cache | Which files | 3.4 |
+| Open and walk | Double-click, Enter, Backspace, Up, address bar, history, reveal into and out of an archive | Listing inside | 3.5 |
+| Changes and read-only | Copy out; copy in, delete, rename where the shell allows; else the read-only mark | Listing inside | 3.6 |
+| Preview | A file inside an archive extracted on a worker thread and previewed | Listing inside | 3.7 |
+| Password | Asked in the pane like a network log-on, kept for the session | Listing inside | 3.8 |
+| Other types | The second reader for types the shell does not open, read-only | question 1 | 3.9 |
+| Tests | Automated and by hand | the parts above | 3.10 |
 
 ## 3. Details
 
@@ -51,28 +56,34 @@ an archive goes from file to folder or back.
 
 ### 3.2 Which files are archives
 
-Not a list of extensions of Foldex's own: the shell decides. A file is an archive when its type's handler is a shell
-folder. On this machine (registry looked at 2026-12-10):
+First the shell decides: a file is a shell archive when its type's handler is a shell folder. On this machine
+(registry looked at 2026-12-10):
 
 - `.zip`: CompressedFolder.
 - `.cab`: CABFolder.
 - `.rar`, `.7z`, `.tar`, `.gz`, `.tgz`, `.bz2`, `.xz`, `.zst`: ArchiveFolder (Windows 11's own archive support).
-- `.lzh`, `.lha`, `.iso`: no folder handler (an iso mounts as a drive instead). These stay files.
+- `.lzh`, `.lha`, `.iso`: no folder handler.
 
 Asked once per extension and kept for the session: the shell item's attributes (folder and stream both set) of the
 first file of that type, which is what `ListShell` already reads (`ShellListing.cs` 278: "a zip file is a folder and
-a stream to the shell"). A user who made 7-Zip or WinRAR the default for a type may lose the shell's folder handler
-for it; then that type is a file, as Explorer also shows it [not yet checked whether a UserChoice to another program
-changes the attributes].
+a stream to the shell"). A type the shell does not open (no handler, or the user made another program its default
+and the handler is gone [not yet checked whether a UserChoice to another program changes the attributes]) is an
+archive when the second reader (3.9) can open it; otherwise it stays a file.
 
 ### 3.3 Shown as a folder
 
 A folder on disk is listed from the folder cache (`FolderCache.EntryOf` -> `ShellListing.DiskEntry`), from
 FileSystemInfo; an archive there is a FileInfo, so a file. With the setting on, DiskEntry marks an archive's entry a
 folder (`folder: true`, and `archive: true` for the parts below that need to tell it from a real folder). Its size,
-date and attributes stay the file's. A tree draws it with an expander without looking inside (`subs: true`): reading
-every archive in a folder to see whether it has folders would make a folder of archives slow. Opening one that holds
-only files leaves an open row with nothing under it, as a share that holds only files does.
+date, attributes and icon stay the file's.
+
+A tree draws it as a virtual folder with an expander, without looking inside (`subs: true`): reading every archive in
+a folder to see whether it has folders would make a folder of archives slow. Opening one that holds only files leaves
+an open row with nothing under it, as a share that holds only files does.
+
+The right-click menu of an archive (in its folder, not inside it) is the file's own shell menu, as Explorer shows it:
+Open, Open with, 7-Zip, WinRAR and other handlers' items all work as before. That is also how an archive is opened
+with its own program while the setting is on.
 
 Folder sizes (plan 37) count an archive as the file it is, not its contents.
 
@@ -80,12 +91,15 @@ Folder sizes (plan 37) count an archive as the file it is, not its contents.
 
 A path inside an archive (`D:\x\a.zip`, `D:\x\a.zip\docs`) is fully qualified, so today it would go to the folder
 cache, fail on `DirectoryInfo` and fall back to the shell listing (`FolderCache.List` line 214) after a wasted read.
-`FolderCache.Caches` gets the setting's rule: a path at or under an archive is not cached; `MainForm.List` then lists
-it with `ShellListing.List`, which binds the path through the shell (the shell parses `D:\x\a.zip\docs`
-[not yet checked for the ArchiveFolder types]). Not watched: a change to the archive file itself is seen by the watch
-on its folder, and a pane showing the inside is then read again whole.
+`FolderCache.Caches` gets the setting's rule: a path at or under an archive is not cached. `MainForm.List` then lists
+a shell archive with `ShellListing.List`, which binds the path through the shell (the shell parses `D:\x\a.zip\docs`
+[not yet checked for the ArchiveFolder types]), and another type with the second reader (3.9). Listing runs on the
+listing worker (`StaWorker`), as every listing; the window does not wait on it.
 
-Listing a big archive takes as long as the shell takes [not yet measured]; the listing comes in batches with the
+Not watched: a change to the archive file itself is seen by the watch on its folder, and a pane showing the inside is
+then read again whole.
+
+Listing a big archive takes as long as its reader takes [not yet measured]; the listing comes in batches with the
 progress bar, as any slow place.
 
 ### 3.5 Open and walk
@@ -96,42 +110,61 @@ in. The address bar takes a typed path inside an archive. History records it as 
 down from the drive into the archive (`TreeView.reveal`: the archive is a child of its folder there, so the walk finds
 it).
 
-To open an archive with its program while the setting is on: Shift+Enter or the right-click menu's Open, as for a
-folder [open question 1].
+### 3.6 Changes and read-only
 
-### 3.6 Copy out
+Copy and drag from inside an archive to a folder on disk extract, on the file operation's own thread with its
+progress, as any copy [not yet checked whether `FileOps` takes shell items or only paths; if only paths, an archive's
+items go through the shell's file operation].
 
-Copy and drag from inside an archive to a folder on disk go through the shell's file operation, which extracts. Foldex's
-own copy works on paths on disk [not yet checked whether `FileOps` takes shell items or only paths]. Delete, rename and
-new folder inside an archive are offered only where the shell allows them (zip); elsewhere greyed out.
+Copy in, delete, rename and new folder inside an archive are offered where the shell allows them for that archive
+(the shell item's attributes: can rename, can delete, drop target; CompressedFolder allows them for zip [not yet
+checked for ArchiveFolder and CABFolder]). Where it does not, and for every type read by the second reader, the
+archive is read-only: those commands are greyed out, a drop is refused, and the pane's head shows a read-only mark (a
+lock icon beside the title, its tooltip "Read-only archive"). The mark is for the pane showing the inside; the archive
+row in its folder is not marked.
 
 ### 3.7 Preview
 
-A file inside an archive has no path on disk; a preview handler or the own preview needs one. Options in question 3.
+A file inside an archive has no path on disk; a preview handler or the own preview needs one. The focused file is
+extracted to a temp folder under the data folder on a worker thread, and previewed from there; meanwhile the preview
+says "Extracting...". Moving the focus on cancels an extraction still running. The window never waits on it. The temp
+files are cleared when the preview moves on and on exit.
 
-### 3.8 Tests
+### 3.8 Password
 
-- Which files: a zip and a 7z in a temp folder are archives, an lzh file is not (`ShellListing` tests, as the
-  existing ones on a temp folder).
+An archive (or an item in it) that needs a password is handled as a share that wants a log-on (`app.js` "This
+machine or share wants you to log on." and its "Log on..." button): the pane shows "This archive wants a password."
+and a "Password..." button. It opens a small dialog for the password; on OK the listing is tried again with it. A
+wrong password shows the message again. The password is kept in memory for the session, per archive, never written to
+disk. A preview or copy out of a protected item asks the same way, once per archive.
+
+How the shell's own archive folders take a password (they may show their own prompt) [not yet checked]; where the
+shell prompts by itself, Foldex lets it, and its prompt is the one shown.
+
+### 3.9 Other types
+
+Types the shell does not open (lzh, lha, arj, iso and any type whose shell handler is gone) are read by a second
+reader, read-only. Candidates in question 1. A type neither reader opens stays a file.
+
+### 3.10 Tests
+
+- Which files: a zip and a 7z in a temp folder are archives, an lzh file is one only through the second reader, a
+  text file is not (`ShellListing` tests, as the existing ones on a temp folder).
 - Shown as folder: with the setting on, the folder cache's entry of a zip is `folder: true`, off it is a file.
 - Listing inside: a zip with a folder and two files lists the folder and the files; a path to the folder inside lists
   that folder's file; not through the folder cache (its read count stays the same).
+- Read-only: a 7z's listing says read-only; a zip's does not.
+- Password: a protected zip's listing reports that it wants a password; with the right one it lists.
 - Open and walk: layout tests (`PanesTests`) for executing an archive entry, as for a folder.
-- By hand: a rar and a 7z opened, walked and copied out; a tree expanded into a zip.
+- By hand: a rar, a 7z and an lzh opened, walked, previewed and copied out; a tree expanded into a zip; a big archive
+  opened while the window stays usable; the right-click menu's 7-Zip items on an archive.
 
 ## 4. Open questions
 
-1. With the setting on, how is an archive opened with its own program (7-Zip, WinRAR)? Suggestion: the right-click
-   menu's Open and Shift+Enter, as Total Commander does with Ctrl+PgDn versus Enter.
-2. Copy into and delete from an archive: only what the shell allows (zip), or read-only for every type? Suggestion:
-   read-only first; copy out only.
-3. Preview of a file inside an archive: extract it to a temp folder for the preview (works for every viewer), or no
-   preview inside archives? Suggestion: extract on demand, up to a size limit, the temp files cleared on exit.
-4. Types the shell does not open (lzh, lha, and any type whose default is another program): leave them files, or
-   read them some other way (Total Commander WCX plugins, as `docs/xplorer2-features.md` "Enter archive" lists, or a
-   library)? Suggestion: shell only in this plan; WCX as a plan of its own.
-5. Should an archive in a tree show its expander (3.3) at all, or only open in a list? Suggestion: expander, as
-   folders.
+1. The second reader for types the shell does not open: 7-Zip's `7z.dll` when 7-Zip is installed (it is here, in
+   `C:\Program Files\7-Zip`; reads most formats, including lzh, arj, iso; needs its COM-style interface by hand), a
+   managed library shipped with Foldex (works without 7-Zip, fewer formats [not yet checked which]), or Total
+   Commander WCX plugins? Suggestion: `7z.dll` when installed, nothing otherwise.
 
 ## 5. Not used
 
