@@ -472,6 +472,15 @@ function columnValue(cell, k, text) {
 
 const linkMark = () => Object.assign(document.createElement('span'), { className: 'link', textContent: 'link' });
 
+// An archive shown as a folder (docs/plans/45-PLAN-archives-as-folders.md 3.3): a small box with a zip after its name,
+// in every view, so it is not taken for a folder on disk.
+const ArchiveMarkWidth = 16;
+function archiveMark() {
+  const mark = Object.assign(document.createElement('span'), { className: 'archive-mark', title: 'Archive shown as a folder' });
+  mark.innerHTML = '<svg viewBox="0 0 16 16"><path d="M2 3h12v11H2zm1.5 1.5v8h9v-8zM7 4.5h2v1H7zm0 2h2v1H7zm0 2h2v1H7zm-.5 2h3v2h-3z"/></svg>';
+  return mark;
+}
+
 // ---------- Fitting (plan 28 3.6) ----------
 
 // A list's or a tree's shown columns fitted (fittedWidths): what each needs measured on `items`, the first column with

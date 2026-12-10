@@ -1387,6 +1387,7 @@ class TreeView {
           // Two shortcuts with the same name side by side: the folder each is in, dimmed after it (plan 23 3.4).
           if (n.bm && !n.bmGroup && n.parent.children.some(c => c !== n && !c.bmGroup && c.name.toLowerCase() === n.name.toLowerCase()))
             name.after(Object.assign(document.createElement('span'), { className: 'qa-where', textContent: folderParent(n.id) }));
+          if (n.archive) name.after(archiveMark());
           if (n.link && k === 0) cell.append(linkMark());
         } else columnValue(cell, k, n.qa || n.up ? '' : columnText(n, c.id));
         row.append(cell);
@@ -1720,7 +1721,7 @@ class TreeView {
   // Fit columns (plan 28 3.6; `which` as fittedWidths): as a list's, the first column counting each row's indent,
   // expander and icon.
   fitColumns(which = 'all') {
-    const marks = (n, measure) => n.depth * 14 + 12 + iconSize + 12 + (n.link ? measure.measureText(' link').width : 0);
+    const marks = (n, measure) => n.depth * 14 + 12 + iconSize + 12 + (n.link ? measure.measureText(' link').width : 0) + (n.archive ? ArchiveMarkWidth : 0);
     if (!fitViewColumns(this, this.flat.slice(0, 5000), marks, which)) return;
     this.drawHeader();
     this.render();
@@ -1946,7 +1947,7 @@ class ListView {
 
   // Fit columns (plan 28 3.6; `which` as fittedWidths): the first column counting the icon and a link's mark.
   fitColumns(which = 'all') {
-    const marks = (x, measure) => iconSize + 14 + (x.link ? measure.measureText(' link').width : 0);
+    const marks = (x, measure) => iconSize + 14 + (x.link ? measure.measureText(' link').width : 0) + (x.archive ? ArchiveMarkWidth : 0);
     if (!fitViewColumns(this, this.entries.slice(0, 5000), marks, which)) return;
     this.drawHeader();
     this.render();
@@ -2042,6 +2043,7 @@ class ListView {
       const name = document.createElement('span');
       name.className = 'name';
       name.textContent = shownName(x);
+      if (x.archive) name.append(archiveMark());
       tile.append(iconImage(x, missing, 48), name);
       nodes.push(tile);
     }
@@ -2463,6 +2465,7 @@ class ListView {
           name.className = 'name';
           name.textContent = shownName(x);
           cell.append(name);
+          if (x.archive) cell.append(archiveMark());
           if (x.link && k === 0) cell.append(linkMark());
         } else columnValue(cell, k, columnText(x, c.id));
         row.append(cell);
