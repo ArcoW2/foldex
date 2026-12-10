@@ -41,7 +41,7 @@ is asked in the pane, as a network log-on is.
 | Shown as folder | Lists and trees mark an archive a folder, with an expander; right-click menu the file's | Which files | 3.3 |
 | Listing inside | A path in an archive listed by the shell or the second reader, past the folder cache | Which files | 3.4 |
 | Open and walk | Double-click, Enter, Backspace, Up, address bar, history, reveal into and out of an archive | Listing inside | 3.5 |
-| Changes and read-only | Copy out; copy in, delete, rename where the shell allows; else the read-only mark | Listing inside | 3.6 |
+| Changes and read-only | Copy out (a drag out always copies, never moves); copy in, delete, rename where the shell allows; else the read-only mark | Listing inside | 3.6 |
 | Preview | A file inside an archive extracted on a worker thread and previewed | Listing inside | 3.7 |
 | Preview size | Automatic preview up to a size; above it a button in the preview | Preview; question 2 | 3.7 |
 | Password | Asked in the pane like a network log-on, kept for the session | Listing inside | 3.8 |
@@ -118,6 +118,10 @@ Copy and drag from inside an archive to a folder on disk extract, on the file op
 progress, as any copy [not yet checked whether `FileOps` takes shell items or only paths; if only paths, an archive's
 items go through the shell's file operation].
 
+A drag out of an archive is always a copy, never a move: the drag offers copy only, so Shift (move) and a drag to
+another folder on the same drive do not take the items out of the archive, and the drop's right-click menu has no
+Move here. Cut (Ctrl+X) inside an archive is greyed out for the same reason.
+
 Copy in, delete, rename and new folder inside an archive are offered where the shell allows them for that archive
 (the shell item's attributes: can rename, can delete, drop target; CompressedFolder allows them for zip [not yet
 checked for ArchiveFolder and CABFolder]). Where it does not, and for every type read by the second reader, the
@@ -164,6 +168,8 @@ reader, read-only. Candidates in question 1. A type neither reader opens stays a
 - Listing inside: a zip with a folder and two files lists the folder and the files; a path to the folder inside lists
   that folder's file; not through the folder cache (its read count stays the same).
 - Read-only: a 7z's listing says read-only; a zip's does not.
+- Copy only: a drag from inside a zip offers copy alone (its allowed effects), also with Shift held; the zip is the
+  same afterwards.
 - Preview size: a file below the size is extracted at once; one above it shows the button and extracts nothing until
   it is clicked; with 0 every file shows the button.
 - Password: a protected zip's listing reports that it wants a password; with the right one it lists.
