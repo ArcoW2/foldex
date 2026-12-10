@@ -22,7 +22,7 @@ and Enter open it, a tree shows it with an expander, its right-click menu stays 
 still there). Types Windows' shell opens as folders are listed and changed through the shell, as far as the shell
 allows; other types are read by a second reader, read-only. A pane showing an archive it cannot change shows a
 read-only mark in its head. Previews and copies out extract on a worker thread, never stalling the window; a second
-setting makes a preview extract at once or only on a button in the preview. A password
+setting sets the size up to which a preview extracts at once; a larger file waits for a button in the preview. A password
 is asked in the pane, as a network log-on is.
 
 ## Status
@@ -43,7 +43,7 @@ is asked in the pane, as a network log-on is.
 | Open and walk | Double-click, Enter, Backspace, Up, address bar, history, reveal into and out of an archive | Listing inside | 3.5 |
 | Changes and read-only | Copy out; copy in, delete, rename where the shell allows; else the read-only mark | Listing inside | 3.6 |
 | Preview | A file inside an archive extracted on a worker thread and previewed | Listing inside | 3.7 |
-| Preview setting | Preview in archives: Automatic, or Manual with a button in the preview | Preview | 3.7 |
+| Preview size | Automatic preview up to a size; above it a button in the preview | Preview; question 2 | 3.7 |
 | Password | Asked in the pane like a network log-on, kept for the session | Listing inside | 3.8 |
 | Other types | The second reader for types the shell does not open, read-only | question 1 | 3.9 |
 | Tests | Automated and by hand | the parts above | 3.10 |
@@ -132,11 +132,13 @@ extracted to a temp folder under the data folder on a worker thread, and preview
 says "Extracting...". Moving the focus on cancels an extraction still running. The window never waits on it. The temp
 files are cleared when the preview moves on and on exit.
 
-When it is extracted is a second setting, Preview in archives: Automatic (default) or Manual. Automatic extracts as
-soon as the file has the focus. Manual shows, in the preview (docked or floating), the file's name and size and a
-"Show preview" button; a click on it (or Enter while the preview has the keyboard) extracts and previews. The choice
-holds for the focused file only: the next file asks again. `archivePreview` in `src/defaults/settings.json`
-(`auto` or `manual`), its row in the settings window under Archives as folders, enabled only while that is on.
+When it is extracted follows a second setting, Automatic preview in archives up to (a size). A file below that size
+(its unpacked size, as the listing gives it) is extracted as soon as it has the focus. A larger one shows, in the
+preview (docked or floating), the file's name and size and a "Show preview" button; a click on it (or Enter while the
+preview has the keyboard) extracts and previews. The click holds for the focused file only: the next large file asks
+again. 0 means every file asks first. `archivePreviewMax` in `src/defaults/settings.json` (bytes; default per question
+2), its row in the settings window under Archives as folders, enabled only while that is on, entered as a size with a
+unit (KB, MB, GB).
 
 ### 3.8 Password
 
@@ -162,7 +164,8 @@ reader, read-only. Candidates in question 1. A type neither reader opens stays a
 - Listing inside: a zip with a folder and two files lists the folder and the files; a path to the folder inside lists
   that folder's file; not through the folder cache (its read count stays the same).
 - Read-only: a 7z's listing says read-only; a zip's does not.
-- Preview setting: Manual shows the button and extracts nothing until it is clicked; Automatic extracts at once.
+- Preview size: a file below the size is extracted at once; one above it shows the button and extracts nothing until
+  it is clicked; with 0 every file shows the button.
 - Password: a protected zip's listing reports that it wants a password; with the right one it lists.
 - Open and walk: layout tests (`PanesTests`) for executing an archive entry, as for a folder.
 - By hand: a rar, a 7z and an lzh opened, walked, previewed and copied out; a tree expanded into a zip; a big archive
@@ -174,6 +177,8 @@ reader, read-only. Candidates in question 1. A type neither reader opens stays a
    `C:\Program Files\7-Zip`; reads most formats, including lzh, arj, iso; needs its COM-style interface by hand), a
    managed library shipped with Foldex (works without 7-Zip, fewer formats [not yet checked which]), or Total
    Commander WCX plugins? Suggestion: `7z.dll` when installed, nothing otherwise.
+2. The default of Automatic preview in archives up to: which size? No measurement behind any value yet; how long an
+   extraction of a given size takes here is [not yet measured].
 
 ## 5. Not used
 
