@@ -26,7 +26,6 @@ sealed class DragBadge : Form
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
-        TopMost = true;
         DoubleBuffered = true;
         Opacity = 0.95;   // layered, so the mouse passes through with WS_EX_TRANSPARENT
     }
@@ -57,15 +56,40 @@ sealed class DragBadge : Form
             Invalidate();
         }
         Location = new Point(x + (int)(16 * scale), y - Height - (int)(4 * scale));
-        if (!shown) { base.Show(); shown = true; }
+        if (shown) return;
+        // Shown without ever being activated: Form.Show (with TopMost) activated it, which took the activation from the
+        // window dragged over, whose page then took no drop, which hid the badge, which gave the activation back: the
+        // window and the badge flickered (plan 48 6.5; the drag record's activation notes).
+        if (!IsHandleCreated) CreateHandle();
+        SetWindowPos(Handle, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
+        ShowWindow(Handle, SwShowNa);
+        shown = true;
     }
 
     public new void Hide()
     {
         if (!shown) return;
-        base.Hide();
+        ShowWindow(Handle, SwHide);
         shown = false;
     }
+
+    // A click on it (the mouse passes through, but to be sure) never activates it.
+    protected override void WndProc(ref Message m)
+    {
+        const int WmMouseActivate = 0x0021, MaNoActivate = 3;
+        if (m.Msg == WmMouseActivate) { m.Result = MaNoActivate; return; }
+        base.WndProc(ref m);
+    }
+
+    static readonly IntPtr HwndTopmost = new(-1);
+    const uint SwpNoSize = 0x0001, SwpNoMove = 0x0002, SwpNoActivate = 0x0010;
+    const int SwHide = 0, SwShowNa = 8;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool ShowWindow(IntPtr hwnd, int how);
 
     string Verb => kind switch { Kind.Move => "Move", Kind.Scrap => "Add to scrap", _ => "Copy" };
 

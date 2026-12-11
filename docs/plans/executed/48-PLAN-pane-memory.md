@@ -221,6 +221,12 @@ Tests: `DropMoveTests`; the suite (381) passes. The badge not checked in the app
 Over a scrap the badge says Add to scrap (blue), Shift or not: a scrap tells the drag link (`app.js` dropTarget), so
 nothing is copied or moved there, its items are added (`ShellDrag.DropSource.GiveFeedback`, `DragBadge.Kind`).
 
+A drag over a pane made the window and the badge flicker: the snapshot of 20:52 (`4ab935d`, with the activation
+notes) shows the badge taking the activation each time it was shown (`Form.Show` with `TopMost`), the window then
+inactive and its page inert, so the target said no drop, the badge hidden, the activation back, and again about ten
+times a second. The badge is now shown and hidden with `ShowWindow(SW_SHOWNA)` and `SetWindowPos(SWP_NOACTIVATE)`
+and refuses activation by the mouse (`WM_MOUSEACTIVATE`). Not checked in the app by hand yet.
+
 ### 6.6 Checks by hand
 
 The user checked in the app (2026-12-12): a drag onto another pane brought the files, with the files dragged
