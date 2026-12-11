@@ -9,9 +9,12 @@ into the plan (one colour with a theme palette and intensity; whole row or name 
 with attribute Z; bold and italic); added: archive sort. One open question left: archive sort per pane too?
 
 Plan 47 (`docs/plans/47-PLAN-tree-trust-investigation.md`, partly executed): the means are built (event record,
-Ctrl+Alt+Shift+D snapshot, self checks, Ctrl+Alt+Shift+L/O log), debug builds only. Next for it: run a debug build,
-catch the problems (half-read folders, trees to their top, the history step lost after a drive clicked from the bar),
-then fix from the snapshots. Not yet checked in the app by hand: the keys, the LOG mark, a self check firing.
+Ctrl+Alt+Shift+D snapshot, self checks, Ctrl+Alt+Shift+L/O log), debug builds only. First fix built: a paged pane's
+state merged by revision (6.7; the history step lost after a drive clicked from the bar). Not yet checked in the app.
+
+Plan 48 (`docs/plans/48-PLAN-pane-memory.md`, draft): focus per folder per pane, new tab as an exact copy, copy
+defects (Ctrl+C/V copies only the focused file; a drag between panes copies nothing). Five open questions; the copy
+defects wait for a snapshot of each (the record notes file operations now).
 
 Done this session, all on `main`:
 

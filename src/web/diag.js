@@ -173,6 +173,36 @@ diagWrap(ListView, 'reveal', (v, [path]) => note('list.reveal', { pane: v.id, pa
   };
 }
 
+// File operations (plan 48 3.6): what is sent to the host to copy, cut, paste, drag or drop (with the selection this
+// page has of the active pane: a paged pane's as its last sync told it), how each ended, and what a list selected after.
+{
+  const FileOpsSent = new Set(['clipboard', 'paste', 'dragOut', 'drop', 'scrapPaste', 'fileOp']);
+  const postHere = post;
+  post = msg => {
+    if (diagOn() && FileOpsSent.has(msg?.op)) {
+      const v = activeView?.();
+      note('fileop.send', { op: msg.op, kind: msg.kind ?? null, ids: msg.ids?.length ?? null, first: (msg.ids ?? []).slice(0, 20), target: msg.target ?? null,
+        active: activePane, selected: v?.selected?.size ?? null, focus: v && layout.pane(v.id) ? layout.state(v.id).focus ?? null : null });
+    }
+    return postHere(msg);
+  };
+  const fileOpHere = events.fileOp;
+  events.fileOp = m => {
+    if (m.op?.finished) note('fileop.done', { kind: m.op.kind, items: m.op.items ?? null, ids: m.op.ids?.length ?? null, made: m.op.made?.length ?? null,
+      firstMade: (m.op.made ?? []).slice(0, 20), error: m.op.error ?? null, aborted: !!m.op.aborted });
+    return fileOpHere(m);
+  };
+  for (const name of ['clipboardDone', 'dragDone']) {
+    const here = events[name];
+    events[name] = m => {
+      note(`fileop.${name}`, { error: m.error ?? null, effect: m.effect ?? null });
+      return here?.(m);
+    };
+  }
+}
+diagWrap(ListView, 'reread', (v, [op]) => note('list.reread', { pane: v.id, location: v.location ?? null, op: op?.kind ?? null, made: op?.made?.length ?? null }),
+  null);
+
 // The history (window's page: it keeps the layout's histories).
 if (!PanePage) {
   const recordHere = Layout.prototype.record;
