@@ -4,7 +4,7 @@ Where the work stands, for the next session to pick up. Replaced, not added to, 
 
 ## 2026-12-11
 
-Next: plan 46, colour rules (`docs/plans/46-PLAN-colour-rules.md`, draft). Its four questions answered and written
+Next: plan 46, colouring sets (`docs/plans/46-PLAN-colouring-sets.md`, draft). Its four questions answered and written
 into the plan (one colour with a theme palette and intensity; whole row or name as a setting; archives tested as files
 with attribute Z; bold and italic); added: archive sort. One open question left: archive sort per pane too?
 

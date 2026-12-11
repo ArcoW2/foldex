@@ -1,0 +1,210 @@
+# Plan 46: Colouring sets
+
+Status: not started; see Status.
+
+- 2026-12-10: draft.
+- 2026-12-11: revised: three levels, a colouring set, its colourings, each colouring's filter (lines); a set per pane.
+
+Builds on the filter sets (`docs/plans/executed/32-PLAN-filter-sets.md`: lines on name, extension, size, dates,
+attributes and more, kept by name, used per pane; the engine `src/web/filters.js`; the window Manage filters,
+`src/web/filterspane.js`), the themes (`src/defaults/themes`) and archives as folders
+(`docs/plans/executed/45-PLAN-archives-as-folders.md`). It is xplorer2's colour coding (`docs/xplorer2-features.md`,
+Colour coding by rule, which names hyperfilters as the rules). LexPen has no colouring of files, so there is no model
+to follow; Manage filters is the model for the window.
+
+## 1. What this is about
+
+Every item in a tree, list or icon view looks alike apart from its icon. An archive shown as a folder (plan 45) passes
+for a folder on disk; hidden, system, read-only or large files, or files of a kind (`*.cs`, `*.log`), cannot be told
+apart at a glance. The user wants items coloured by filter: text and background, bold and italic, depending on
+extension, attributes and the like. Colouring can grow large, so the colourings come in sets: kept by name, each pane
+using one, colourings copied from one set to another. With archives shown as folders, the user also wants to choose where they
+sort: among the folders, after them, or among the files.
+
+## 2. The solution, in brief
+
+Three levels, where a filter set has two (the set, its filter of lines): a colouring set, kept by name; its
+colourings in order, each a look (text colour, background colour, each with an intensity, bold, italic, each
+optional); and each colouring's filter, lines as a filter set has them (and, or, brackets, not). The first colouring
+of the set whose filter an item passes that sets a property sets it. Each pane uses a set or none, as it uses a filter. A window Manage colouring, laid out as Manage filters: the sets
+at the left, the set chosen at the right, its colourings, the colouring chosen with its look and its filter's lines;
+colourings copied to another set. Colours from the theme's colouring palette or of their own, mixed with the row's own colours. An archive is
+tested as a file with an attribute of its own; a setting and each pane say where archives sort.
+
+## Status
+
+### Built
+
+| Part | What | Reference |
+|---|---|---|
+
+### Not yet built
+
+| Part | What | Waits for | Reference |
+|---|---|---|---|
+| Colouring file | `colouring.json`: the sets, each its ordered colourings, read and written whole | -- | 3.1 |
+| Colouring palette | Each theme's colours for the picker: like the theme, and contrasting | -- | 3.3 |
+| Archive attribute | An archive is a file to a filter, with an attribute of its own | -- | 3.4 |
+| Set per pane | A pane uses a set or none; a default for new panes; a key per set | Colouring file | 3.5 |
+| Testing | Each item drawn tested against its pane's set on the page, first match per property | Colouring file; Archive attribute | 3.6 |
+| Drawing | Colours, bold, italic in trees, lists and icon views; whole row or name; selection stays readable | Testing; Colouring palette | 3.7 |
+| Manage colouring | The window (docked or floating): sets, colourings, a colouring's look and filter; copying colourings | Colouring file; Colouring palette | 3.8 |
+| Shipped set | Archives, hidden, system, compressed, encrypted | Colouring file; Archive attribute | 3.9 |
+| Archive sort | Archives as folders sorted among the folders, after them, or among the files; a setting and per pane | Archive attribute | 3.10 |
+| Tests | Automated and by hand | the parts above | 3.11 |
+
+## 3. Details
+
+### 3.1 The three levels
+
+A filter set has two levels: the set, and its filter of lines (each line one test: a field and its condition, joined
+by and / or, brackets, not). Colouring has three:
+
+1. The colouring set: a name, an optional key (as a filter set's), and its colourings in order; the order is the
+   priority.
+2. A colouring: a name, on/off, and its look: a text colour, a background colour, bold, italic. Each may be unset:
+   the colouring leaves it to a later colouring or the theme. Bold and italic are on, off or unset. A colour is a slot
+   of the theme's colouring palette (3.3) or a colour of its own (`#rrggbb`), with an intensity (3.2).
+3. The colouring's filter: lines in the filter set format (`filters.js`), edited as in Manage filters. `*.sql` that
+   are read-only: Name matches `*.sql`, And Attributes R has. No lines: the colouring matches nothing, so a new one
+   colours nothing by accident.
+
+In code and docs the three are named so: set, colouring, filter (its lines); "rule" is not used for any of them.
+
+Kept in `colouring.json` in the data folder, defaults in `src/defaults/colouring.json` (as `bars.json` and
+`keys.json`: the user's file holds the whole list once changed). Per profile, as the other files. Each pane names the
+set it uses (3.5); a pane whose set was deleted uses none.
+
+### 3.2 Intensity and the row's colours
+
+100% is the colour itself; lower mixes it with what the row would have without the colouring (its text colour for the
+text, its background for the background), down to 0%: no change. One colour serves every theme: a palette slot
+follows the theme, a colour of its own stays the same in each.
+
+What the row would have differs per pane and per moment: a pane's background is its own (`--pane-bg`, `app.css`),
+made darker or lighter by the settings for a pane of another branch, of the active branch and the focused pane
+(`paneBgOther`, `paneBgBranch`, `paneBgFocused`; `look.js` applyPaneBackgrounds), and rows have their own states on
+it. So the mix is not computed once on the page: the row gets the colouring's colour and intensity as CSS variables and
+the mix is a `color-mix` with the row's own background and text (`var(--pane-bg)` and the row states on it), so a
+coloured row follows the pane as it becomes focused, joins or leaves the active branch, or a theme or those settings
+change, without the filters being tested again.
+
+### 3.3 The colouring palette
+
+Each theme gets a list of colours for the picker, `colouringPalette`, beside `branches` in the theme file: some in the
+theme's own tone (for a quiet mark), some that stand out against its background (for a loud one). The base themes
+(`dark.json`, `light.json`) set the whole list; a theme built on them lists it only when it changes it, as with
+`colors`. A colouring refers to a slot by its place in the list, so a theme switch recolours every colouring that uses the
+palette, and each theme can pick slots that read on its own background.
+
+How many slots, and which colours per theme: [not yet chosen]. Every theme has the same number of slots, so a slot
+means the same kind of colour in each.
+
+### 3.4 Archives to a filter
+
+An archive is tested by a filter as a file: a line for files applies to it, a line for folders does not; its
+extension and size are a file's. It also has an attribute of its own, so a filter line can take only archives or
+everything but archives: a letter in the Attributes column and in the filter's attribute list. Not `A`: that is
+Windows' archive bit, already in the list (`filters.js` FilterAttributes). `Z`, named Archive file.
+
+An archive is an archive file whether or not archives are shown as folders (`archivesAsFolders`): the attribute is
+set by its type (`Archives.Types`). [not yet checked whether the listing marks an archive when `archivesAsFolders` is
+off; `Archives.Is` and `Archives.Mark` in `ShellListing.ListFolder`.]
+
+This changes every filter, not only colouring: the filter bar and searches test an archive as a file too.
+
+### 3.5 A set per pane
+
+As a filter set: each pane uses one colouring set or none, a field on the pane kept with the layout (so with the
+project), chosen from View > Colouring (a list of the sets, None, Manage colouring...) and the pane's menu; a set's
+key sets it in the active pane. A setting names the set new panes get (`colouringDefault`), as the filter's defaults.
+A new tab copies its pane's set with the rest (plan 48 3.4).
+
+### 3.6 Testing
+
+On the page, when an item is drawn: `filterTestOf(lines, kindOf)` (`filters.js`) for each colouring of the pane's set in
+order (its filter's lines), the result kept on the entry until it changes (a changed entry from the host, a changed set, another set for
+the pane). Each property (text colour, background, bold, italic) is set by the first colouring whose filter matches and that sets it.
+Lines that need what the listing does not give are left out of colouring: Contents (it reads the file) [not yet
+checked which other fields are not in a listing's entry; those that are asked for as column values may be].
+
+### 3.7 Drawing
+
+A setting, `colouringText`: the text colour paints the whole row (every column) or the name only; default the whole
+row, because a background colour can make the theme's text unreadable where a colouring's text colour reads. In an icon
+view and a tree there is only the name. Bold and italic go with the text colour: the whole row or the name.
+
+The background covers the row (the tile in an icon view), under the row's own states. Selected and focused rows keep
+the theme's selection background, so a selection always shows; the text colour stays unless it is too close to the
+selection background [not yet checked how to measure that; a contrast ratio per theme is the candidate].
+
+### 3.8 Manage colouring
+
+A window, docked or floating (both, as every Manage... window, `docs/plans/executed/14-PLAN-floating-panes.md` 3.7),
+laid out as Manage filters (`filterspane.js`):
+
+- At the left the sets: each with its key and whether it is the default; add, copy, delete, as the filter sets.
+- At the right the set chosen: its name (editable), its colourings in order (on/off box, name, a sample in its
+  colours and font); move up and down, add, delete.
+- Below the colourings the colouring chosen: its name; its look (text colour, background colour, each with the picker
+  and intensity; bold, italic: on, off, unset); its filter's lines (And / Or, brackets, Not, what each tests) and under them the
+  line chosen with its field and conditions: the Manage filters editor, the same code.
+
+Copying colourings: one or more chosen (Ctrl and Shift clicks), Copy to set... puts copies of them, each with its
+filter, at the end of the set picked, in their order; dragging them onto a set at the left does the same. A filter
+set's filter can be taken as a colouring's (Lines from filter...: a copy of its lines, not a link to it).
+
+The colour picker: the theme's colouring palette as swatches, a colour of its own (a picker), none (unset), and the
+intensity (a slider, 0 to 100%), with a sample row showing the result on the current theme.
+
+Every change is written and the panes using that set follow at once, as with Manage filters. Opened for a pane (from
+its menu or View), the set it uses is chosen, with Use in pane / None in pane at the bottom, as Manage filters has.
+
+### 3.9 Shipped set
+
+One set, Standard: archives (the attribute of 3.4), hidden, system, compressed, encrypted (attribute lines). Colours
+from the colouring palette, so they read in every theme; which slots: [not yet chosen]. New panes get no set until the
+user picks one as default.
+
+### 3.10 Archive sort
+
+A setting, `archivesSort`, with archives shown as folders: among the folders (as now), after the folders (a group of
+their own between folders and files), or among the files. Among the files an archive still opens as a folder; only
+its place in the sort changes. With folders mixed with the files (`foldersFirst`, `foldersFirstByName`: mixed), the
+setting changes nothing: everything sorts together. In `sortComparer` (`columns.js`) beside the folders-first test.
+
+Within their place archives sort as any other item, on the pane's sort columns; the setting only says where they
+belong. As Grouping folders: the setting is the default, and a pane can choose its own in its column header's menu
+(a field on the pane beside `grouping`, kept with the layout; `foldersFirstIn` in `columns.js` is the model).
+
+### 3.11 Tests
+
+- Colouring file: read, written; a pane whose set is gone uses none.
+- Set per pane: a pane's set kept with the layout; the default for a new pane; a new tab copies it; a key sets it.
+- Colourings: a filter without lines matches nothing; the first colouring wins per property; text, background, bold
+  and italic from different colourings; Contents lines left out; a colouring switched off is skipped.
+- Copying colourings: copies at the end of the other set, in their order; the source unchanged; lines from a filter set are
+  a copy.
+- Colours: a palette slot resolves per theme; an intensity mixes with the row's text and background; 0% changes
+  nothing.
+- Archive attribute: a line for files matches an archive, one for folders does not; `Z` takes only archives, Not `Z`
+  leaves them out; with `archivesAsFolders` off and on.
+- Drawing: a matched row has the colour, whole row and name only; selected, the selection background shows.
+- Archive sort: each of the three, with folders first and mixed, sorted on name and on another column.
+- By hand: Manage colouring docked and floating; a change shows at once in a tree and a list using the set; two panes
+  with different sets; a theme switch recolours palette colours; a coloured row at a low intensity in a pane of
+  another branch, of the active branch and the focused pane, with each of `paneBgOther`, `paneBgBranch`,
+  `paneBgFocused` set darker and lighter: the mix follows each.
+
+## 4. Open questions
+
+None.
+
+## 5. Not used
+
+- A text field per colouring (`*.sql +readonly`: names separated by `;`, attributes with `+` or `-`, all joined with and):
+  its filter's lines say the same (Name matches, And Attributes), so there is one way to write a filter, as the
+  filter sets have.
+- One list of colourings for everything (the first draft): colouring can grow large; sets let a pane use what fits it
+  and colourings be copied between them.
+- One set for the window or for all: a set per pane, as filters are, lets two panes side by side colour differently.
