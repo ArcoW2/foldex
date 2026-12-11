@@ -751,6 +751,14 @@ sealed class MainForm : Form
                     Post(new JsonObject { ["event"] = "settingFailed", ["error"] = $"{FiltersFile.Name}: {ex.Message}" });
                 }
                 break;
+            case "colouringSave":
+                // The colouring sets changed (plan 46 3.1): colouring.json, and every window gets them again.
+                try { app.SaveColouring(msg["colouring"]!); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    Post(new JsonObject { ["event"] = "settingFailed", ["error"] = $"{ColouringFile.Name}: {ex.Message}" });
+                }
+                break;
             case "macroHelp":
             {
                 // The guide to the macro language (plan 34 3.9): shipped with the defaults, opened as Windows opens a .md.
@@ -1603,6 +1611,7 @@ sealed class MainForm : Form
             ["ops"] = new JsonArray(app.FileOps.All.Select(o => (JsonNode)o.ToJson()).ToArray()),
             ["searches"] = SearchesFile.Load(AppHost.DataDir),
             ["filters"] = FiltersFile.Load(AppHost.DataDir),
+            ["colouring"] = AppHost.Colouring(),
             ["macros"] = MacrosFile.Load(AppHost.DataDir),
             ["renames"] = RenamesFile.Load(AppHost.DataDir),
             ["bookmarks"] = app.BookmarksJson(),

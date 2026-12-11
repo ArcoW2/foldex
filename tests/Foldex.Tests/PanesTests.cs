@@ -580,4 +580,21 @@ public class PanesTests
             """, "[t.view, s.location, s.focus, s.selection, !!s.keepSelection, t.focusIn.x.focus, !!t.histories, JSON.stringify(l.pane(A).histories[t.colour]) === JSON.stringify(l.pane(A).histories[l.pane(B).colour]), t.source === A, t.colour !== l.pane(B).colour]");
         Assert.Equal("""["icons","X","X/b",["X/a","X/b"],true,"X/b",true,true,true,true]""", r.GetRawText());
     }
+
+    // A new tab has its pane's colouring set, or none as its pane, not the default the new pane got (plan 46 3.5).
+    [Fact]
+    public void ANewTabHasItsPanesColouringSet()
+    {
+        var r = Run(Example + """
+            const T = l.add({ source: A, colour: l.newColour(), kind: 'list' });
+            l.pane(T).colouring = 'Default';
+            l.copyPane(B, T);
+            const none = l.pane(T).colouring ?? null;
+            l.pane(B).colouring = 'Mine';
+            const U = l.add({ source: A, colour: l.newColour(), kind: 'list' });
+            l.pane(U).colouring = 'Default';
+            l.copyPane(B, U);
+            """, "[none, l.pane(U).colouring]");
+        Assert.Equal("""[null,"Mine"]""", r.GetRawText());
+    }
 }

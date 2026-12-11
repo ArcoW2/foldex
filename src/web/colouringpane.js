@@ -1,0 +1,421 @@
+'use strict';
+// Manage colouring, the page of its pane (docs/plans/46-PLAN-colouring-sets.md 3.8): docked in a frame of its window's
+// page, or floating, laid out as Manage filters (filterspane.js). Its window's page sends the colouring sets, the fields
+// there are, the kept filter sets (Lines from filter...) and, opened for a pane, that pane with the set it uses
+// (`colouring`). At the left the sets, each with its key and whether new panes get it. At the right the set chosen: its
+// name, its colourings in order (on/off, name, a sample in its look); under them the colouring chosen: its name and look
+// (text colour, background, each with the palette or a colour of its own and an intensity; bold, italic) and its
+// filter's lines, the line chosen edited with Manage filters' own code (filterlines.js). Every change is written
+// (`save`), and the panes using that set follow at once.
+
+let colouring = { sets: [], default: null };
+let fields = [];         // [{ id, title, kind (filters.js filterKind), slow }]: for the lines
+let filterKept = [];     // the kept filter sets, [{ name, lines }]: Lines from filter...
+let nameOnly = false;    // the setting colouringText: the sample's text colour on the name only
+let pane = null;         // { id, title, set, before }: the pane it was opened for, the set it uses now and when it opened
+let chosen = null;       // the set chosen: its name
+let chosenC = 0;         // the colouring chosen (its editor shows); picked: the colourings chosen for Copy to set
+let picked = new Set([0]);
+let chosenLine = 0;
+let keyNote = '';
+
+const manageEl = document.getElementById('manage');
+const fieldOf = id => fields.find(f => f.id === id) ?? { id, title: id.split('.').pop(), kind: 'text', slow: slowField(id) };
+const titleOf = id => fieldOf(id).title;
+const clone = x => JSON.parse(JSON.stringify(x));
+const setNamed = name => colouring.sets.find(s => s.name.toLowerCase() === String(name ?? '').toLowerCase());
+const saveColouring = (next, renamed = null) => toWindow({ kind: 'save', colouring: next, renamed });
+
+paneHandlers.colouring = m => {
+  colouring = m.colouring ?? colouring;
+  colouring.sets ??= [];
+  fields = m.fields ?? fields;
+  filterKept = m.filters ?? filterKept;
+  nameOnly = !!m.nameOnly;
+  if (m.pane !== undefined) {
+    pane = m.pane;
+    // Opened for a pane: the set it uses chosen.
+    if (m.pane && m.paneFirst && setNamed(pane.set)) { chosen = setNamed(pane.set).name; choose(0); }
+  }
+  if (m.split) manageEl.style.setProperty('--cs-left', `${m.split}px`);
+  if (!setNamed(chosen)) { chosen = colouring.sets[0]?.name ?? null; choose(0); }
+  draw();
+};
+paneHandlers.keyRefused = m => { keyNote = m.text ?? ''; draw(); };
+
+// A name or a Yes asked of the window's page: its answer.
+let asks = 0;
+const asked = new Map();
+function askWindowPage(m) {
+  const req = ++asks;
+  toWindow({ kind: 'ask', req, ...m });
+  return new Promise(resolve => asked.set(req, resolve));
+}
+paneHandlers.answer = m => { asked.get(m.req)?.(m.value ?? null); asked.delete(m.req); };
+const askText = (title, value) => askWindowPage({ what: 'text', title, value });
+const askYes = async title => !!await askWindowPage({ what: 'yes', title });
+
+const chosenSet = () => setNamed(chosen);
+const chosenColouring = () => chosenSet()?.colourings?.[chosenC] ?? null;
+function choose(k) {
+  chosenC = k;
+  picked = new Set([k]);
+  chosenLine = 0;
+}
+
+// A change of the set chosen, written; the panes using it follow.
+function changeSet(edit) {
+  const set = clone(chosenSet());
+  if (!set) return;
+  edit(set);
+  chosenC = Math.max(0, Math.min(chosenC, set.colourings.length - 1));
+  saveColouring({ ...colouring, sets: colouring.sets.map(s => s.name === chosen ? set : s) });
+}
+// The colouring chosen changed (filterlines.js calls `change` for its lines, `changeLine` for the line chosen).
+function change(edit) {
+  changeSet(set => {
+    const c = set.colourings[chosenC];
+    if (!c) return;
+    edit(c);
+    chosenLine = Math.max(0, Math.min(chosenLine, c.lines.length - 1));
+  });
+}
+const changeLine = edit => change(c => { if (c.lines[chosenLine]) edit(c.lines[chosenLine]); });
+
+function draw() {
+  drawSets();
+  drawColourings();
+  drawLook();
+  drawLines();
+  drawEditor();
+  drawBottom();
+}
+
+// ---------- The sets ----------
+
+function drawSets() {
+  const list = manageEl.querySelector('.cs-setlist');
+  list.replaceChildren(...colouring.sets.map((s, k) => {
+    const row = el('div', { className: 'cs-row cs-setrow' + (s.name === chosen ? ' selected' : '') },
+      el('span', { className: 'cs-name', textContent: s.name }),
+      s.key ? el('span', { className: 'fl-key', textContent: s.key }) : null,
+      s.name === colouring.default ? el('span', { className: 'fl-marks', textContent: 'default' }) : null);
+    row.dataset.i = k;
+    row.addEventListener('click', () => { chosen = s.name; choose(0); keyNote = ''; draw(); });
+    // Colourings dragged onto a set: copied to its end (as Copy to set).
+    row.addEventListener('dragover', e => { if (dragging && s.name !== chosen) { e.preventDefault(); row.classList.add('co-drop'); } });
+    row.addEventListener('dragleave', () => row.classList.remove('co-drop'));
+    row.addEventListener('drop', e => { e.preventDefault(); row.classList.remove('co-drop'); if (dragging) copyTo(s.name); });
+    return row;
+  }));
+  const at = colouring.sets.findIndex(s => s.name === chosen);
+  manageEl.querySelector('.cs-sets .up').disabled = at <= 0;
+  manageEl.querySelector('.cs-sets .down').disabled = at < 0 || at >= colouring.sets.length - 1;
+  const set = chosenSet();
+  const others = name => colouring.sets.filter(s => s.name.toLowerCase() !== name.toLowerCase());
+  manageEl.querySelector('.cs-setbuttons').replaceChildren(
+    button('New...', async () => {
+      const name = (await askText('Name of the new colouring set', ''))?.trim();
+      if (!name || setNamed(name)) return;
+      chosen = name;
+      choose(0);
+      saveColouring({ ...colouring, sets: [...colouring.sets, { name, colourings: [] }] });
+    }, true, 'A new colouring set, empty'),
+    button('Duplicate...', async () => {
+      const name = (await askText('Name of the copy', `${set.name} (2)`))?.trim();
+      if (!name || setNamed(name)) return;
+      chosen = name;
+      saveColouring({ ...colouring, sets: [...colouring.sets, { ...clone(set), name, key: undefined }] });
+    }, !!set),
+    button('Delete...', async () => {
+      if (!await askYes(`Delete the colouring set ${set.name}? Panes coloured by it are coloured by none.`)) return;
+      chosen = null;
+      saveColouring({ ...colouring, default: colouring.default === set.name ? null : colouring.default, sets: others(set.name) });
+    }, !!set));
+  const extra = manageEl.querySelector('.fl-setextra');
+  if (!set) return void extra.replaceChildren();
+  extra.replaceChildren(
+    el('div', { className: 'fl-row' }, el('span', { className: 'cs-caption', textContent: 'Key' }), keyField(set), keyNote ? el('span', { className: 'fl-note', textContent: keyNote }) : null),
+    el('div', { className: 'fl-row' }, check('Default for new panes', colouring.default === set.name,
+      on => saveColouring({ ...colouring, default: on ? set.name : null }), 'A new pane or tab starts coloured by this set')));
+}
+
+// A set's key: focused, it takes the next key pressed (keys.js strokeOf); Backspace or Del takes the key away. The window
+// refuses a key that keys.json, a bookmark or a filter set has (keyRefused).
+function keyField(set) {
+  const box = el('input', { className: 'key-field', readOnly: true, spellcheck: false, value: set.key ?? '', placeholder: 'press a key' });
+  box.addEventListener('keydown', e => {
+    if (['Control', 'Shift', 'Alt', 'Meta', 'Tab'].includes(e.key)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    keyNote = '';
+    if ((e.key === 'Backspace' || e.key === 'Delete') && !e.ctrlKey && !e.altKey) return toWindow({ kind: 'setKey', name: set.name, key: null });
+    const stroke = strokeOf(e);
+    if (stroke) toWindow({ kind: 'setKey', name: set.name, key: stroke });
+  }, true);
+  return box;
+}
+
+function moveSet(from, to) {
+  const sets = [...colouring.sets];
+  sets.splice(to, 0, ...sets.splice(from, 1));
+  saveColouring({ ...colouring, sets });
+}
+
+// The set's name, at the top of the right part: a name typed renames it (the panes using it keep it, by its new name);
+// empty, or one another set has: as it was.
+function nameField() {
+  const set = chosenSet();
+  const box = el('input', { className: 'fl-name', value: set?.name ?? '', spellcheck: false, disabled: !set, title: 'The name of this colouring set' });
+  let done = false;
+  const commit = () => {
+    if (done || !set) return;
+    done = true;
+    const name = box.value.trim();
+    if (!name || name === set.name || setNamed(name) && setNamed(name) !== set) { box.value = set.name; done = false; return; }
+    chosen = name;
+    saveColouring({ ...colouring, default: colouring.default === set.name ? name : colouring.default,
+      sets: colouring.sets.map(s => s === set ? { ...s, name } : s) }, [set.name, name]);
+  };
+  box.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); commit(); }
+    else if (e.key === 'Escape') { e.preventDefault(); box.value = set?.name ?? ''; box.blur(); }
+  });
+  box.addEventListener('blur', commit);
+  return box;
+}
+
+// ---------- The colourings of the set chosen ----------
+
+let dragging = null;   // the colourings dragged onto a set at the left: their places
+
+function drawColourings() {
+  const set = chosenSet(), list = manageEl.querySelector('.co-colourings');
+  const label = manageEl.querySelector('.cs-setname');
+  const name = nameField();
+  label.replaceChildren(el('span', { className: 'cs-caption', textContent: 'Name' }), name);
+  const all = set?.colourings ?? [];
+  list.replaceChildren(...all.map((c, k) => {
+    const on = el('input', { type: 'checkbox', checked: !c.off, title: 'On: this colouring colours; off: skipped' });
+    on.addEventListener('click', e => e.stopPropagation());
+    on.addEventListener('change', () => changeSet(s => { if (on.checked) delete s.colourings[k].off; else s.colourings[k].off = true; }));
+    const row = el('div', { className: 'cs-row co-row' + (picked.has(k) ? ' selected' : '') + (c.off ? ' co-off' : ''), draggable: true },
+      on, el('span', { className: 'cs-name', textContent: c.name || '(no name)' }), sample(c));
+    // A click chooses it; Ctrl adds it to the ones chosen or takes it out; Shift: all from the one chosen to it.
+    row.addEventListener('click', e => {
+      if (e.ctrlKey) {
+        if (picked.has(k) && picked.size > 1) picked.delete(k);
+        else picked.add(k);
+        chosenC = k;
+      } else if (e.shiftKey) {
+        const [a, b] = [Math.min(chosenC, k), Math.max(chosenC, k)];
+        picked = new Set(Array.from({ length: b - a + 1 }, (_, i) => a + i));
+      } else choose(k);
+      chosenLine = 0;
+      draw();
+    });
+    row.addEventListener('dragstart', e => {
+      if (!picked.has(k)) choose(k);
+      dragging = [...picked].sort((a, b) => a - b);
+      e.dataTransfer.effectAllowed = 'copy';
+      e.dataTransfer.setData('text/plain', 'colourings');
+    });
+    row.addEventListener('dragend', () => { dragging = null; });
+    return row;
+  }));
+  manageEl.querySelector('.co-colouring-arrows .up').disabled = !set || chosenC <= 0;
+  manageEl.querySelector('.co-colouring-arrows .down').disabled = !set || chosenC >= all.length - 1;
+  const targets = colouring.sets.filter(s => s.name !== chosen);
+  const to = select(targets.map(s => [s.name, s.name]), targets[0]?.name ?? '', () => {}, 'The set the colourings chosen are copied to');
+  manageEl.querySelector('.co-colouringbuttons').replaceChildren(
+    button('Add', () => changeSet(s => {
+      const at = Math.min(chosenC + 1, s.colourings.length);
+      s.colourings.splice(at, 0, { name: 'New colouring', text: { slot: 0, intensity: 100 }, lines: [newFilterLine()] });
+      choose(at);
+    }), !!set, 'A new colouring after the one chosen'),
+    button('Duplicate', () => changeSet(s => {
+      s.colourings.splice(chosenC + 1, 0, { ...clone(s.colourings[chosenC]), name: `${s.colourings[chosenC].name} (2)` });
+      choose(chosenC + 1);
+    }), !!all.length),
+    button('Remove', () => changeSet(s => {
+      s.colourings = s.colourings.filter((_, k) => !picked.has(k));
+      choose(Math.min(chosenC, s.colourings.length - 1));
+    }), !!all.length, 'The colourings chosen out of the set'),
+    el('span', { className: 'co-copy' }, button('Copy to', () => { dragging = [...picked].sort((a, b) => a - b); copyTo(to.value); },
+      !!all.length && targets.length > 0, 'Copies of the colourings chosen (Ctrl and Shift clicks), each with its filter, at the end of the set picked'), to));
+}
+
+// The colourings chosen copied to the end of another set, in their order (dragged onto it, or Copy to).
+function copyTo(name) {
+  const from = chosenSet(), target = setNamed(name), at = dragging ?? [];
+  dragging = null;
+  if (!from || !target || target === from || !at.length) return;
+  const copies = at.map(k => clone(from.colourings[k])).filter(Boolean);
+  saveColouring({ ...colouring, sets: colouring.sets.map(s => s === target ? { ...s, colourings: [...s.colourings, ...copies] } : s) });
+}
+
+// A sample in a colouring's look, as a row draws it (colouring.js colouringOn; app.css).
+function sample(c, look = { text: c.text, back: c.back, bold: c.bold, italic: c.italic }) {
+  const row = el('div', { className: 'row co-sample' },
+    el('span', { className: 'cell has-name', textContent: 'name.ext' }), el('span', { className: 'cell', textContent: '12 KB' }));
+  colouringOn(row, look, nameOnly);
+  return row;
+}
+
+// ---------- The colouring chosen: its name and look ----------
+
+function drawLook() {
+  const c = chosenColouring(), box = manageEl.querySelector('.co-look');
+  manageEl.querySelector('.co-colouring').hidden = !c;
+  if (!c) return box.replaceChildren();
+  const nameBox = el('input', { className: 'fl-name', value: c.name ?? '', spellcheck: false, title: 'The name of this colouring' });
+  nameBox.addEventListener('change', () => change(x => { x.name = nameBox.value.trim(); }));
+  const state = (value, set) => select([['', 'as the theme'], ['on', 'on'], ['off', 'off']], value === true ? 'on' : value === false ? 'off' : '',
+    v => change(x => set(x, v === '' ? undefined : v === 'on')));
+  const lines = [
+    el('div', { className: 'fl-row' }, el('span', { className: 'cs-caption', textContent: 'Name' }), nameBox),
+    el('div', { className: 'fl-row' }, el('span', { className: 'cs-caption', textContent: 'Text' }), picker(c.text, v => change(x => { if (v) x.text = v; else delete x.text; }))),
+    el('div', { className: 'fl-row' }, el('span', { className: 'cs-caption', textContent: 'Background' }), picker(c.back, v => change(x => { if (v) x.back = v; else delete x.back; }))),
+    el('div', { className: 'fl-row' }, el('span', { className: 'cs-caption', textContent: 'Bold' }),
+      state(c.bold, (x, v) => { if (v === undefined) delete x.bold; else x.bold = v; }),
+      el('span', { className: 'cs-caption', textContent: 'Italic' }),
+      state(c.italic, (x, v) => { if (v === undefined) delete x.italic; else x.italic = v; })),
+    el('div', { className: 'fl-row' }, el('span', { className: 'cs-caption', textContent: 'Sample' }), sample(c)),
+  ];
+  box.replaceChildren(...lines);
+}
+
+// A colour: none (unset), a slot of the theme's palette (it follows the theme), or a colour of its own; with its
+// intensity, 0 to 100 %: lower mixes it with what the row has without it.
+function picker(value, set) {
+  const wrap = el('span', { className: 'co-picker' });
+  const kind = !value ? '' : value.slot != null ? String(value.slot) : 'own';
+  const which = select([['', 'none'], ...ColouringSlots.map((name, k) => [String(k), name]), ['own', 'its own...']], kind, v => {
+    const intensity = value?.intensity ?? 100;
+    set(v === '' ? null : v === 'own' ? { colour: value?.colour ?? '#808080', intensity } : { slot: Number(v), intensity });
+  }, 'A colour of the theme (it follows the theme) or one of its own');
+  wrap.append(which);
+  if (value) {
+    const swatch = el('span', { className: 'co-swatch', title: 'The colour at 100 %' });
+    swatch.style.background = colouringCss(value);
+    wrap.append(swatch);
+    if (value.colour) {
+      const own = el('input', { type: 'color', value: value.colour, title: 'The colour of its own' });
+      own.addEventListener('change', () => set({ ...value, colour: own.value }));
+      wrap.append(own);
+    }
+    const range = el('input', { type: 'range', min: 0, max: 100, step: 5, value: value.intensity ?? 100, title: 'Intensity: 100 % the colour itself, lower mixed with the row\'s own' });
+    const shown = el('span', { className: 'co-intensity', textContent: `${value.intensity ?? 100} %` });
+    range.addEventListener('input', () => { shown.textContent = `${range.value} %`; });
+    range.addEventListener('change', () => set({ ...value, intensity: Number(range.value) }));
+    wrap.append(range, shown);
+  }
+  return wrap;
+}
+
+// ---------- The filter of the colouring chosen ----------
+
+function drawLines() {
+  const c = chosenColouring(), list = manageEl.querySelector('.fl-lines');
+  const lines = c?.lines ?? [];
+  drawLineRows(list, lines, chosenLine, k => { chosenLine = k; drawLines(); drawEditor(); });
+  const problem = c ? filterProblem({ lines }) : null, p = manageEl.querySelector('.fl-problem');
+  p.hidden = !problem && !(c && lines.some(l => l.field === 'contents'));
+  p.textContent = problem ? `${problem} Until it is right, this colouring colours nothing.`
+    : c && lines.some(l => l.field === 'contents') ? 'A Contents line reads every file: a colouring with one colours nothing.' : '';
+  manageEl.querySelector('.co-line-arrows .up').disabled = !c || chosenLine <= 0;
+  manageEl.querySelector('.co-line-arrows .down').disabled = !c || chosenLine >= lines.length - 1;
+  const fromFilter = select([['', 'Lines from filter...'], ...filterKept.map(s => [s.name, s.name])], '', v => {
+    const kept = filterKept.find(s => s.name === v);
+    if (kept) change(x => { x.lines = clone(kept.lines); chosenLine = 0; });
+  }, 'A copy of a kept filter set\'s lines in place of these (not a link to it)');
+  manageEl.querySelector('.fl-linebuttons').replaceChildren(
+    button('Add', () => change(x => { x.lines.splice(Math.min(chosenLine + 1, x.lines.length), 0, newFilterLine()); chosenLine = Math.min(chosenLine + 1, x.lines.length - 1); }),
+      !!c, 'A new line after the one chosen, joined with And'),
+    button('Remove', () => change(x => { x.lines.splice(chosenLine, 1); }), !!lines.length, 'The line chosen out of the filter'),
+    ...(filterKept.length && c ? [fromFilter] : []));
+}
+
+function drawEditor() {
+  const c = chosenColouring(), line = c?.lines?.[chosenLine], box = manageEl.querySelector('.fl-editor');
+  drawLineEditor(box, line, c ? 'No lines: this colouring colours nothing. Add makes one.' : '');
+}
+
+// ---------- The buttons at the bottom ----------
+
+// Opened for a pane: the set chosen used there, none there, or what it had when Manage colouring opened for it.
+function drawBottom() {
+  const set = chosenSet();
+  manageEl.querySelector('.fl-bottom').replaceChildren(
+    ...(pane ? [
+      button(`Use in ${pane.title}`, () => toWindow({ kind: 'apply', id: pane.id, name: set.name }),
+        !!set && pane.set !== set.name, `The pane ${pane.title} coloured by this set`),
+      button('None', () => toWindow({ kind: 'apply', id: pane.id, name: null }), !!pane.set, `The pane ${pane.title} not coloured`),
+      button('Cancel', () => toWindow({ kind: 'apply', id: pane.id, name: pane.before ?? null }), true,
+        `What the pane ${pane.title} had when Manage colouring opened for it, back`),
+    ] : []),
+    button('Close', () => toWindow({ kind: 'close' })));
+}
+
+// ---------- The arrows, the keys, the line between the parts ----------
+
+manageEl.querySelector('.cs-sets .up').addEventListener('click', () => {
+  const at = colouring.sets.findIndex(s => s.name === chosen);
+  if (at > 0) moveSet(at, at - 1);
+});
+manageEl.querySelector('.cs-sets .down').addEventListener('click', () => {
+  const at = colouring.sets.findIndex(s => s.name === chosen);
+  if (at >= 0 && at < colouring.sets.length - 1) moveSet(at, at + 1);
+});
+manageEl.querySelector('.co-colouring-arrows .up').addEventListener('click', () => changeSet(s => {
+  if (chosenC > 0) { s.colourings.splice(chosenC - 1, 0, ...s.colourings.splice(chosenC, 1)); choose(chosenC - 1); }
+}));
+manageEl.querySelector('.co-colouring-arrows .down').addEventListener('click', () => changeSet(s => {
+  if (chosenC < s.colourings.length - 1) { s.colourings.splice(chosenC + 1, 0, ...s.colourings.splice(chosenC, 1)); choose(chosenC + 1); }
+}));
+manageEl.querySelector('.co-line-arrows .up').addEventListener('click', () => {
+  if (chosenLine > 0) change(x => { x.lines.splice(chosenLine - 1, 0, ...x.lines.splice(chosenLine, 1)); chosenLine--; });
+});
+manageEl.querySelector('.co-line-arrows .down').addEventListener('click', () => change(x => {
+  if (chosenLine < x.lines.length - 1) { x.lines.splice(chosenLine + 1, 0, ...x.lines.splice(chosenLine, 1)); chosenLine++; }
+}));
+for (const bar of manageEl.querySelectorAll('.bm-arrows')) bar.addEventListener('mousedown', e => e.preventDefault());
+
+manageEl.querySelector('.cs-setlist').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+  e.preventDefault();
+  const at = colouring.sets.findIndex(s => s.name === chosen) + (e.key === 'ArrowUp' ? -1 : 1);
+  if (at < 0 || at >= colouring.sets.length) return;
+  chosen = colouring.sets[at].name;
+  choose(0);
+  draw();
+});
+manageEl.querySelector('.co-colourings').addEventListener('keydown', e => {
+  if (e.target !== e.currentTarget || e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+  e.preventDefault();
+  const count = chosenSet()?.colourings.length ?? 0;
+  choose(Math.max(0, Math.min(count - 1, chosenC + (e.key === 'ArrowUp' ? -1 : 1))));
+  draw();
+});
+manageEl.querySelector('.fl-lines').addEventListener('keydown', e => {
+  if (e.target !== e.currentTarget || e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+  e.preventDefault();
+  const count = chosenColouring()?.lines.length ?? 0;
+  chosenLine = Math.max(0, Math.min(count - 1, chosenLine + (e.key === 'ArrowUp' ? -1 : 1)));
+  drawLines();
+  drawEditor();
+});
+
+manageEl.querySelector('.cs-split').addEventListener('mousedown', e => {
+  e.preventDefault();
+  const left = manageEl.querySelector('.cs-sets'), x0 = e.clientX, w0 = left.getBoundingClientRect().width;
+  const width = x => Math.round(Math.max(160, Math.min(manageEl.clientWidth - 320, w0 + x - x0)));
+  const move = m => manageEl.style.setProperty('--cs-left', `${width(m.clientX)}px`);
+  const up = m => {
+    removeEventListener('mousemove', move);
+    removeEventListener('mouseup', up);
+    toWindow({ kind: 'split', at: width(m.clientX) });
+  };
+  addEventListener('mousemove', move);
+  addEventListener('mouseup', up);
+});

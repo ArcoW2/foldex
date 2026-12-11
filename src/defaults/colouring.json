@@ -1,0 +1,134 @@
+// The shipped colouring sets (docs/plans/46-PLAN-colouring-sets.md 3.9): a colouring.json in your data folder replaces
+// this one whole; Manage colouring writes that one. Colours: a slot of the theme's colouring palette (0 blue, 1 green,
+// 2 orange, 3 red, 4 purple, 5 teal, 6 gold, 7 grey) or a colour of its own, with an intensity 0 to 100.
+{
+  "sets": [
+    {
+      "name": "Standard",
+      "colourings": [
+        {
+          "name": "Archive files",
+          "text": {
+            "slot": 6,
+            "intensity": 100
+          },
+          "lines": [
+            {
+              "join": "and",
+              "open": 0,
+              "close": 0,
+              "not": false,
+              "folders": true,
+              "files": true,
+              "field": "attributes",
+              "cond": {
+                "op": "attrs",
+                "attrs": {
+                  "Z": "has"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hidden",
+          "text": {
+            "slot": 7,
+            "intensity": 100
+          },
+          "italic": true,
+          "lines": [
+            {
+              "join": "and",
+              "open": 0,
+              "close": 0,
+              "not": false,
+              "folders": true,
+              "files": true,
+              "field": "attributes",
+              "cond": {
+                "op": "attrs",
+                "attrs": {
+                  "H": "has"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "System",
+          "text": {
+            "slot": 3,
+            "intensity": 80
+          },
+          "lines": [
+            {
+              "join": "and",
+              "open": 0,
+              "close": 0,
+              "not": false,
+              "folders": true,
+              "files": true,
+              "field": "attributes",
+              "cond": {
+                "op": "attrs",
+                "attrs": {
+                  "S": "has"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Compressed",
+          "text": {
+            "slot": 0,
+            "intensity": 100
+          },
+          "lines": [
+            {
+              "join": "and",
+              "open": 0,
+              "close": 0,
+              "not": false,
+              "folders": true,
+              "files": true,
+              "field": "attributes",
+              "cond": {
+                "op": "attrs",
+                "attrs": {
+                  "C": "has"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Encrypted",
+          "text": {
+            "slot": 1,
+            "intensity": 100
+          },
+          "lines": [
+            {
+              "join": "and",
+              "open": 0,
+              "close": 0,
+              "not": false,
+              "folders": true,
+              "files": true,
+              "field": "attributes",
+              "cond": {
+                "op": "attrs",
+                "attrs": {
+                  "E": "has"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "default": null
+}

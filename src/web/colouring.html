@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Colouring</title>
+  <!-- Manage colouring as a pane's page (docs/plans/46-PLAN-colouring-sets.md 3.8; plan 14 3.7): docked in a frame of
+       its window's page, or floating; laid out as Manage filters (filters.html): the colouring sets at the left, the set
+       chosen at the right: its colourings, and under them the colouring chosen: its look and its filter's lines, with
+       the line chosen edited by Manage filters' own code (filterlines.js). -->
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="pane.css">
+  <script src="menu.js" defer></script>
+  <script src="pane.js" defer></script>
+  <script src="keys.js" defer></script>
+  <script src="filters.js" defer></script>
+  <script src="colouring.js" defer></script>
+  <script src="filterlines.js" defer></script>
+  <script src="colouringpane.js" defer></script>
+</head>
+<body>
+  <div id="manage" class="manage-sets cs-page filters-page colouring-page">
+    <div class="cs-parts">
+      <section class="cs-sets">
+        <div class="cs-label">Colouring sets</div>
+        <div class="bm-body">
+          <div class="bm-arrows"><button class="up" title="Move the set chosen up"><svg viewBox="0 0 10 10"><path d="M1 7l4-4 4 4"/></svg></button>
+            <button class="down" title="Move the set chosen down"><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4"/></svg></button></div>
+          <div class="cs-list cs-setlist" tabindex="0"></div>
+        </div>
+        <div class="ask-buttons cs-setbuttons"></div>
+        <div class="fl-setextra"></div>
+      </section>
+      <div class="cs-split" title="Drag to give one part more room"></div>
+      <section class="cs-set">
+        <div class="cs-label cs-setname"></div>
+        <div class="bm-body co-colourings-body">
+          <div class="bm-arrows co-colouring-arrows"><button class="up" title="Move the colouring chosen up"><svg viewBox="0 0 10 10"><path d="M1 7l4-4 4 4"/></svg></button>
+            <button class="down" title="Move the colouring chosen down"><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4"/></svg></button></div>
+          <div class="cs-list co-colourings" tabindex="0"></div>
+        </div>
+        <div class="ask-buttons co-colouringbuttons"></div>
+        <div class="co-colouring">
+          <div class="co-look"></div>
+          <div class="cs-label co-filterlabel">Filter</div>
+          <div class="bm-body">
+            <div class="bm-arrows co-line-arrows"><button class="up" title="Move the line chosen up"><svg viewBox="0 0 10 10"><path d="M1 7l4-4 4 4"/></svg></button>
+              <button class="down" title="Move the line chosen down"><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4"/></svg></button></div>
+            <div class="cs-list fl-lines" tabindex="0"></div>
+          </div>
+          <div class="fl-problem" hidden></div>
+          <div class="ask-buttons fl-linebuttons"></div>
+          <div class="fl-editor"></div>
+        </div>
+      </section>
+    </div>
+    <div class="ask-buttons fl-bottom"></div>
+  </div>
+</body>
+</html>

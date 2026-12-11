@@ -420,6 +420,7 @@ class Layout {
     const NotCopied = new Set(['id', 'source', 'colour', 'activeKey', 'lastKey', 'lastChild', 'away', 'floating', 'floatBounds', 'recall',
       'name', 'pinned', 'states', 'histories']);
     for (const [k, v] of Object.entries(a)) if (!NotCopied.has(k) && v !== undefined) b[k] = copy(v);
+    if (a.colouring === undefined) delete b.colouring;   // none, as the pane: not the default for new panes (plan 46 3.5)
     Object.assign(this.state(to), copy(this.state(from)), { keepSelection: true });
     b.histories = { [this.keyOf(to)]: copy(this.history(from)) };
     const parent = a.source !== null && b.source === a.source && this.ownWay(a.source) ? this.pane(a.source) : null;

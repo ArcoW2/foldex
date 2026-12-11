@@ -60,6 +60,8 @@ function buildKeys() {
   }
   // Then the kept filter sets' keys (plan 32 3.8), as the bookmarks'.
   const filterKeys = typeof filterSets !== 'undefined' ? filterSets.sets.filter(s => s.key).map(s => [s.key, ['filters.apply', s.name]]) : [];
+  // And the colouring sets' (plan 46 3.5).
+  if (typeof colouringSets !== 'undefined') filterKeys.push(...colouringSets.sets.filter(s => s.key).map(s => [s.key, ['colouring.apply', s.name]]));
   // And the macros' (plan 34 3.5), as the bookmarks'.
   const macroKeys = typeof macroBindings === 'function' ? macroBindings() : [];
   for (const [key, call] of [...(typeof bookmarkBindings === 'function' ? bookmarkBindings() : []), ...filterKeys, ...macroKeys]) {

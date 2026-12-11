@@ -316,6 +316,22 @@ action('filters.toggle', { title: 'Filter on or off', hint: 'the active pane\'s 
 // A kept set's key (Manage filters): that set on the active pane.
 action('filters.apply', { title: 'Filter by a kept set', group: 'view', enabled: params => filterable() && !!keptFilter(params[0]),
   variantTitles: {}, run: params => { const s = keptFilter(params[0]); if (s) setPaneFilter(activePane, { name: s.name, lines: s.lines }); } });
+// Colouring sets (docs/plans/46-PLAN-colouring-sets.md 3.5, 3.8): the active pane's set, Manage colouring, a set's key.
+const colouringMenu = id => [
+  { label: 'None', checked: !paneColouring(id), enabled: colourable(id), run: () => setPaneColouring(id, null) },
+  ...colouringSets.sets.map(s => ({ label: s.name, key: s.key ?? '', checked: paneColouring(id)?.name === s.name, enabled: colourable(id),
+    run: () => setPaneColouring(id, s.name) })),
+  '-', { label: 'Manage colouring...', run: () => openManageColouring(colourable(id) ? id : null) }];
+action('colouring.list', { title: 'Colouring', hint: 'the colouring sets: one chosen colours the items of the active pane', group: 'view',
+  dropDownOnly: true, dropDown: () => colouringMenu(activePane), run: () => {
+    const r = (views.get(activePane)?.body ?? document.body).getBoundingClientRect();
+    openMenu(r.left, r.top, colouringMenu(activePane));
+  } });
+action('colouring.manage', { title: 'Manage colouring', hint: 'the colouring sets: their colourings, each a look and a filter; a key, the default for new panes', group: 'view',
+  run: () => openManageColouring(colourable(activePane) ? activePane : null) });
+// A set's key (Manage colouring): that set on the active pane.
+action('colouring.apply', { title: 'Colour by a set', group: 'view', enabled: params => colourable(activePane) && !!colouringNamed(params[0]),
+  variantTitles: {}, run: params => { const s = colouringNamed(params[0]); if (s) setPaneColouring(activePane, s.name); } });
 
 // ---------- Foldex ----------
 

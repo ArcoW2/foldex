@@ -371,6 +371,123 @@ function filterSetsCame(m) {
   if (!PanePage) { drawHeads(); paneOfKind('filters')?.render(); }
 }
 
+// ---------- Colouring sets (docs/plans/46-PLAN-colouring-sets.md; the matching: colouring.js) ----------
+
+// A pane's set (3.5): its name on the pane (`colouring`), kept with the layout; null: none, or a set that is gone.
+const paneColouring = id => colouringNamed(layout.pane(id)?.colouring) ?? null;
+const colourable = id => !!id && ['tree', 'list', 'scrap'].includes(layout.pane(id)?.kind);
+
+// A pane coloured by the set named (null: none), drawn again at once (in its page for a pane of a page of its own: the
+// call carries the pane).
+function setPaneColouring(id, name) {
+  const pane = layout.pane(id);
+  if (!pane || !colourable(id)) return;
+  if (name) pane.colouring = name;
+  else delete pane.colouring;
+  views.get(id)?.render?.();
+  tellLayout();
+  ribbonRefresh();
+  if (!PanePage) paneOfKind('colouring')?.render();
+}
+
+// A new pane gets the set new panes get (3.5), once, when it is made.
+function defaultColouringFor(id) {
+  const pane = layout.pane(id);
+  if (pane && colourable(id) && colouringNamed(colouringSets.default)) pane.colouring = colouringNamed(colouringSets.default).name;
+}
+
+// An item's look in a pane (3.6): its set's tests made once per set and version, the look kept per entry until the
+// sets change or the pane uses another set (an entry the host sends again is a new object: worked out again); not kept
+// while a filter waits for a value.
+const colouringTestsOf = new Map(), colouringMemo = new WeakMap();
+function colouringLookOf(id, x) {
+  const set = paneColouring(id);
+  if (!set || x.up || x.qa || x.bm || x.bmGroup) return null;
+  let t = colouringTestsOf.get(id);
+  if (t?.v !== colouringVersion || t.name !== set.name)
+    colouringTestsOf.set(id, t = { v: colouringVersion, name: set.name, tests: colouringTests(set, filterKindOf) });
+  const memo = colouringMemo.get(x);
+  if (memo?.v === t.v && memo.name === t.name) return memo.look;
+  const { look, wait } = colouringLook(t.tests, x);
+  if (!wait) colouringMemo.set(x, { v: t.v, name: t.name, look });
+  return look;
+}
+const colouringNameOnly = () => settings.colouringText === 'name';
+// A drawn row, tile or thumbnail of item `x` in pane `id` coloured.
+const colourRow = (el, id, x) => colouringOn(el, colouringLookOf(id, x), colouringNameOnly());
+
+// The sets came or changed: every pane drawn again; a pane using a set that is gone uses none.
+function colouringCame(m) {
+  colouringSets = m ?? colouringSets;
+  colouringSets.sets ??= [];
+  colouringVersion++;
+  if (!PanePage) for (const pane of layout.panes.values()) if (pane.colouring && !colouringNamed(pane.colouring)) delete pane.colouring;
+  buildKeys();   // their keys (keys.js)
+  for (const v of views.values()) if ((v instanceof TreeView || v instanceof ListView) && !isPaged(v)) v.render();
+  if (!PanePage) { ribbonRefresh(); paneOfKind('colouring')?.render(); }
+}
+
+// Manage colouring (ColouringView; its page colouringpane.js; 3.8), opened for a pane (Colouring..., the pane menu):
+// that pane's set chosen; Cancel there puts back what it had now.
+let colouringFor = null;   // { id, before }: the pane it was opened for, the set it used then
+function openManageColouring(paneId = null) {
+  colouringFor = paneId && colourable(paneId) ? { id: paneId, before: layout.pane(paneId).colouring ?? null } : null;
+  askPropList().then(() => paneOfKind('colouring')?.render());
+  openOnePane('colouring');
+  paneOfKind('colouring')?.render(true);
+}
+
+// What its page is sent: the sets, the fields a line can test (as Manage filters has them, without Contents: it reads
+// the file, left out of colouring), the kept filter sets (Lines from filter...), the setting colouringText (its
+// samples), and the pane it is for with the set it uses.
+function colouringForPage(view, paneFirst = false) {
+  const p = colouringFor && layout.pane(colouringFor.id) ? colouringFor : null;
+  return { kind: 'colouring', colouring: colouringSets, fields: filtersForPage(view).fields.filter(f => f.id !== 'contents'),
+    filters: filterSets.sets.map(s => ({ name: s.name, lines: s.lines })), nameOnly: colouringNameOnly(), split: layout.pane(view.id)?.split,
+    pane: p ? { id: p.id, title: views.get(p.id)?.tabTitle() ?? p.id, set: paneColouring(p.id)?.name ?? null, before: p.before } : null, paneFirst };
+}
+
+// What its page asks.
+async function colouringPageAsks(view, m) {
+  switch (m.kind) {
+    case 'apply': return setPaneColouring(m.id, m.name);
+    case 'save':
+      // A set renamed: the panes using it keep using it, by its new name (a pane of a page of its own told with the call).
+      if (m.renamed) for (const [id, pane] of layout.panes) if (pane.colouring?.toLowerCase() === m.renamed[0].toLowerCase()) {
+        pane.colouring = m.renamed[1];
+        views.get(id)?.render?.();
+      }
+      return post({ op: 'colouringSave', colouring: m.colouring });
+    case 'setKey': {
+      const clash = m.key && colouringKeyClash(m.key, m.name);
+      if (clash) return view.send({ kind: 'keyRefused', key: 'keyRefused', text: clash });
+      view.send({ kind: 'keyRefused', key: 'keyRefused', text: '' });
+      return post({ op: 'colouringSave', colouring: { ...colouringSets, sets: colouringSets.sets.map(s => s.name === m.name ? { ...s, key: m.key ?? undefined } : s) } });
+    }
+    case 'split':
+      layout.pane(view.id).split = m.at;
+      return tellLayout();
+    case 'close': return closePane(view.id);
+    case 'ask': {
+      const value = m.what === 'yes' ? await askYes(m.title) : await askText(m.title, m.value ?? '');
+      return view.send({ kind: 'answer', key: `answer:${m.req}`, req: m.req, value });
+    }
+  }
+}
+
+// What already has a key a set is to get (keys.json, a bookmark, a filter set, another colouring set): a line saying
+// so, or ''.
+function colouringKeyClash(key, name) {
+  const first = key.includes(', ') ? key.split(', ')[0] : null;
+  for (const [k, call] of keys.bindings) {
+    if (call[0] === 'colouring.apply' && String(call[1]).toLowerCase() === name.toLowerCase()) continue;
+    const what = call[0] === 'colouring.apply' ? `the colouring set ${call[1]}` : call[0] === 'filters.apply' ? `the filter set ${call[1]}`
+      : call[0].startsWith('bookmarks.open') ? 'a bookmark' : actionTitle(call[0], call.slice(1));
+    if (k === key || first && k === first || !first && k.startsWith(key + ', ')) return `${k} is ${what}: not taken.`;
+  }
+  return '';
+}
+
 // What each kind of pane can be (docs/plans/executed/14-PLAN-floating-panes.md 3.7): docked, floating, or both. A pane of a page
 // of its own (a PreviewView: the previews, Info, and every PageView; a tree, a list or a scrap of pagedviews.js) can
 // float; the others are docked until they are pages (plan 14 3.0, the stages).
@@ -386,7 +503,7 @@ function makeView(id) {
   const kind = layout.pane(id).kind;
   if (!PanePage && PagedKinds.has(kind)) return pagedView(id);
   return kind === 'tree' ? new TreeView(id) : kind === 'log' ? new LogView(id) : kind === 'bookmarks' ? new BookmarksView(id)
-    : kind === 'columnsets' ? new ColumnSetsView(id) : kind === 'filters' ? new FiltersView(id) : kind === 'palette' ? new PaletteView(id)
+    : kind === 'columnsets' ? new ColumnSetsView(id) : kind === 'filters' ? new FiltersView(id) : kind === 'colouring' ? new ColouringView(id) : kind === 'palette' ? new PaletteView(id)
     : kind === 'macros' ? new MacrosView(id)
     : kind === 'settings' ? new SettingsView(id) : kind === 'projects' ? new ProjectsView(id) : kind === 'profiles' ? new ProfilesView(id)
     : kind === 'preview' ? (layout.pane(id).info ? new InfoView(id) : new PreviewView(id))
@@ -1354,6 +1471,7 @@ class TreeView {
         + (isCompanion(this, n.id) ? ' companion' : '') + (n.qa ? ` qa-${n.qa}` : '') + (n.inQa ? ' qa' : '')
         + (n.missing || n.bm && !n.bmGroup && bookmarkMissing(n.id) ? ' missing' : '')
         + (n.filterUnknown ? ' filter-unknown' : '');   // the host not yet knows whether something under it passes (plan 36 3.7)
+      colourRow(row, this.id, n);   // its colouring set's look (plan 46)
       // An entry of the area can be dragged; where a drag would go: a line before or after a row, a quick access folder
       // lit (plan 27 3.3).
       if (n.bm) row.draggable = true;
@@ -2036,6 +2154,7 @@ class ListView {
       const tile = document.createElement('div');
       tile.className = 'tile' + (this.selected.has(x.id) ? ' selected' : '') + (same(x.id, focus) ? ' focused' : '') + (x.hidden ? ' hidden' : '')
         + (isCompanion(this, x.id) ? ' companion' : '');
+      colourRow(tile, this.id, x);
       Object.assign(tile.style, { left: `${(i % perRow) * width}px`, top: `${Math.floor(i / perRow) * height}px`,
         width: `${width}px`, height: `${height}px` });
       tile.dataset.index = i;
@@ -2077,6 +2196,7 @@ class ListView {
       const t = thumbStore.get(`${bucket}:${x.id.toLowerCase()}`);
       el.className = `thumb thumb-${kind}` + (this.selected.has(x.id) ? ' selected' : '') + (same(x.id, focus) ? ' focused' : '') + (x.hidden ? ' hidden' : '')
         + (t?.url ? '' : ' no-image');   // its icon instead of an image (a folder, a file without a thumbnail)
+      colourRow(el, this.id, x);
       Object.assign(el.style, { left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px` });
       el.dataset.index = i;
       el.draggable = true;
@@ -2471,6 +2591,7 @@ class ListView {
       const row = document.createElement('div');
       row.className = 'row cols' + (this.selected.has(x.id) ? ' selected' : '') + (same(x.id, focus) ? ' focused' : '')
         + (x.hidden ? ' hidden' : '') + (i % 2 ? ' odd' : '') + (isCompanion(this, x.id) ? ' companion' : '');
+      colourRow(row, this.id, x);   // its colouring set's look (plan 46)
       row.style.top = `${i * RowHeight}px`;
       row.dataset.index = i;
       row.draggable = true;
@@ -3429,6 +3550,13 @@ class MacrosView extends PageView {
   receive(m) { return macrosPageAsks(this, m); }
 }
 
+class ColouringView extends PageView {
+  constructor(id) { super(id, 'colouring', 'colouring.html', 'Colouring'); }
+  state() { return new Map([['colouring', colouringForPage(this, true)]]); }
+  render(paneFirst = false) { this.send(colouringForPage(this, paneFirst)); }
+  receive(m) { return colouringPageAsks(this, m); }
+}
+
 class FiltersView extends PageView {
   constructor(id) { super(id, 'filters', 'filters.html', 'Filters'); }
   state() { return new Map([['filters', filtersForPage(this, true)]]); }
@@ -3440,9 +3568,9 @@ class FiltersView extends PageView {
 
 // Opened again it comes forward; opened after it was closed, where it was last (docked at its place, or floating where
 // its window was, kept with the window's layout); the first time floating beside the window.
-const OnePanes = new Set(['bookmarks', 'columnsets', 'filters', 'palette', 'settings', 'projects', 'profiles', 'macros']);
+const OnePanes = new Set(['bookmarks', 'columnsets', 'filters', 'colouring', 'palette', 'settings', 'projects', 'profiles', 'macros']);
 // The first size of a floating one, when the default (narrow, beside the window) is too small for it: CSS px.
-const FirstSizes = { columnsets: [980, 620], filters: [1000, 640], settings: [760, 620], projects: [900, 600], profiles: [820, 420], macros: [1000, 640] };
+const FirstSizes = { columnsets: [980, 620], filters: [1000, 640], colouring: [1100, 720], settings: [760, 620], projects: [900, 600], profiles: [820, 420], macros: [1000, 640] };
 const paneHomes = {};   // kind -> where it was when last closed: { floating, place, bounds }
 const paneOfKind = kind => [...views.values()].find(v => layout.pane(v.id)?.kind === kind) ?? null;
 function openOnePane(kind) {
@@ -3908,6 +4036,8 @@ function paneMenu(id) {
         ...filterSets.sets.map(s => ({ label: s.name, key: s.key ?? '', checked: paneFilterSet(id)?.name === s.name,
           run: () => setPaneFilter(id, { name: s.name, lines: s.lines }) })),
         '-', { label: 'Manage filters...', run: () => openManageFilters(id) }] },
+      // Its colouring set (plan 46 3.5).
+      { label: 'Colouring', items: colouringMenu(id) },
       { label: 'Filter on', enabled: !!paneFilterSet(id), checked: !!paneFilterSet(id) && !paneFilterSet(id).off, key: keyText('filters.toggle'),
         run: () => togglePaneFilter(id) }] : []),
     '-',
@@ -4226,6 +4356,7 @@ function newRootPane(path, place = { area: 'left' }, top = null, asTree = false)
   const id = layout.add({ ...show, columns: (tree && top && folderColumns(top)) || newPaneColumns(true) });
   layout.pane(id).colour = layout.newColour(drawn);
   defaultFilterFor(id);   // the default for a new root (plan 32 3.5)
+  defaultColouringFor(id);   // and its colouring set (plan 46 3.5)
   if (top) layout.pane(id).top = tree ? top : true;   // a list: ".." above its folder (setPaneTop)
   const view = placeView(makeView(id), place);
   activate(id);
@@ -4252,6 +4383,7 @@ function newChildPane(parentId, where = 'right', place = null) {
   const first = !layout.followers(parentId, layout.keyOf(parentId)).some(f => f.kind !== 'preview');
   const id = layout.add({ source: parentId, ...(first ? { ...newPaneShow(false), columns: newPaneColumns(false) } : layout.childSettings(parentId)) });
   defaultFilterFor(id);   // the default for a new child (plan 32 3.5)
+  defaultColouringFor(id);
   const view = placeView(makeView(id), place ?? { pane: parentId, side: where === 'below' ? 'bottom' : 'right' });
   // Its branch active first (a new one starts from a copy of the parent's state), then it shows the parent's focused
   // item when that is a folder (3.3); the other branches' children stay as they are.
@@ -5049,7 +5181,7 @@ function settingsChanged(before) {
   } else if (before.showHidden !== settings.showHidden) {
     for (const v of views.values()) if (layout.pane(v.id)?.hidden === undefined && !isPaged(v)) if (v instanceof TreeView) v.flatten(); else v.refresh();
   } else if (before.treeExpanders !== settings.treeExpanders || before.showExtensions !== settings.showExtensions
-    || before.sizeFormat !== settings.sizeFormat || before.dateFormat !== settings.dateFormat) {
+    || before.sizeFormat !== settings.sizeFormat || before.dateFormat !== settings.dateFormat || before.colouringText !== settings.colouringText) {
     for (const v of views.values()) if ((v instanceof TreeView || v instanceof ListView) && !isPaged(v)) v.render();
   }
   // The previews show their dates so too (they got the format with the look, applyTheme).
@@ -5162,6 +5294,7 @@ const events = {
     searches = m.searches;
     renames = m.renames ?? renames;
     filterSetsCame(m.filters);
+    colouringCame(m.colouring);
     bookmarksCame(m.bookmarks);
     if (typeof macrosCame === 'function') macrosCame(m.macros);   // the window's page (macros.js)
     clipboardLink = m.linkSource ?? null;   // plan 31
@@ -5316,6 +5449,7 @@ const events = {
   searches(m) { searches = m.searches; },
   // The kept filter sets changed (plan 32 3.4): panes using one follow it, its keys bound again.
   filters(m) { filterSetsCame(m.filters); },
+  colouring(m) { colouringCame(m.colouring); },
   // The macros changed in a window (plan 34 3.5).
   macros(m) { macrosCame(m.macros); },
   // The bookmarks changed (in any window; plan 26 3.1); Edit asked from Windows' menu (3.8); answers to plain questions.

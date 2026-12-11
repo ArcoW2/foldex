@@ -4,6 +4,7 @@ Status: partly executed; see Status and 6. As built.
 
 - 2026-12-10: draft.
 - 2026-12-11: partly executed: the archive attribute, the archive sort.
+- 2026-12-11: partly executed: the colouring file, the palette, a set per pane, testing, drawing, Manage colouring, the shipped set.
 
 Builds on the filter sets (`docs/plans/executed/32-PLAN-filter-sets.md`: lines on name, extension, size, dates,
 attributes and more, kept by name, used per pane; the engine `src/web/filters.js`; the window Manage filters,
@@ -39,19 +40,20 @@ tested as a file with an attribute of its own; a setting and each pane say where
 |---|---|---|
 | Archive attribute | An archive is a file to a filter, with an attribute of its own | 3.4; 6.1 |
 | Archive sort | Archives as folders sorted among the folders, after them, or among the files; a setting and per pane | 3.10; 6.2 |
+| Colouring file | `colouring.json`: the sets, each its ordered colourings, read and written whole | 3.1; 6.3 |
+| Colouring palette | Each theme's colours for the picker, eight slots | 3.3; 6.3 |
+| Set per pane | A pane uses a set or none; a default for new panes; a key per set | 3.5; 6.4 |
+| Testing | Each item drawn tested against its pane's set on the page, first match per property | 3.6; 6.4 |
+| Drawing | Colours, bold, italic in trees, lists, icons and thumbnails; whole row or name | 3.7; 6.4 |
+| Manage colouring | The window (docked or floating): sets, colourings, a colouring's look and filter; copying colourings | 3.8; 6.5 |
+| Shipped set | Standard: archive files, hidden, system, compressed, encrypted | 3.9; 6.3 |
 
 ### Not yet built
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
-| Colouring file | `colouring.json`: the sets, each its ordered colourings, read and written whole | -- | 3.1 |
-| Colouring palette | Each theme's colours for the picker: like the theme, and contrasting | -- | 3.3 |
-| Set per pane | A pane uses a set or none; a default for new panes; a key per set | Colouring file | 3.5 |
-| Testing | Each item drawn tested against its pane's set on the page, first match per property | Colouring file; Archive attribute | 3.6 |
-| Drawing | Colours, bold, italic in trees, lists and icon views; whole row or name; selection stays readable | Testing; Colouring palette | 3.7 |
-| Manage colouring | The window (docked or floating): sets, colourings, a colouring's look and filter; copying colourings | Colouring file; Colouring palette | 3.8 |
-| Shipped set | Archives, hidden, system, compressed, encrypted | Colouring file; Archive attribute | 3.9 |
-| Tests | Automated and by hand | the parts above | 3.11 |
+| Selection contrast | A colouring's text colour dropped on a selected row where it is too close to the selection background | -- | 3.7 |
+| Checks by hand | Manage colouring docked and floating, the drawing, the palette per theme | a build | 3.11 |
 
 ## 3. Details
 
@@ -97,8 +99,9 @@ theme's own tone (for a quiet mark), some that stand out against its background 
 `colors`. A colouring refers to a slot by its place in the list, so a theme switch recolours every colouring that uses the
 palette, and each theme can pick slots that read on its own background.
 
-How many slots, and which colours per theme: [not yet chosen]. Every theme has the same number of slots, so a slot
-means the same kind of colour in each.
+Eight slots, in this order in every theme, so a slot means the same kind of colour in each: blue, green, orange, red,
+purple, teal, gold, grey (`ThemeFile.PaletteCount`; the picker's names, `colouring.js` ColouringSlots). Dark and Light
+set them for a dark and a light background; the other themes take their base's.
 
 ### 3.4 Archives to a filter
 
@@ -126,8 +129,9 @@ A new tab copies its pane's set with the rest (plan 48 3.4).
 On the page, when an item is drawn: `filterTestOf(lines, kindOf)` (`filters.js`) for each colouring of the pane's set in
 order (its filter's lines), the result kept on the entry until it changes (a changed entry from the host, a changed set, another set for
 the pane). Each property (text colour, background, bold, italic) is set by the first colouring whose filter matches and that sets it.
-Lines that need what the listing does not give are left out of colouring: Contents (it reads the file) [not yet
-checked which other fields are not in a listing's entry; those that are asked for as column values may be].
+Lines that need what the listing does not give are left out of colouring: Contents (it reads the file). Fields read
+per item after the listing (Windows' properties, the Git status, GPS) are not asked for colouring: such a line waits
+(the look is not kept) until the value is there, as it is when the pane shows that column.
 
 ### 3.7 Drawing
 
@@ -164,8 +168,9 @@ its menu or View), the set it uses is chosen, with Use in pane / None in pane at
 ### 3.9 Shipped set
 
 One set, Standard: archives (the attribute of 3.4), hidden, system, compressed, encrypted (attribute lines). Colours
-from the colouring palette, so they read in every theme; which slots: [not yet chosen]. New panes get no set until the
-user picks one as default.
+from the colouring palette, so they read in every theme: archive files gold, hidden grey and italic, system red at 80 %,
+compressed blue, encrypted green (blue and green as Explorer has them). New panes get no set until the user picks one
+as default.
 
 ### 3.10 Archive sort
 
@@ -224,3 +229,39 @@ change of the setting sorts every pane again. A pane's value that is not one of 
 
 Tests: `ColumnsTests.ArchivesAmongTheFoldersAfterThemOrAmongTheFiles`; the suite (383) passes. Not checked in the app
 by hand yet.
+
+### 6.3 The colouring file, the palette, the shipped set
+
+`ColouringFile` (`src/ColouringFile.cs`): Load (yours, else `src/defaults/colouring.json`), Clean, Save; `AppHost`
+SaveColouring broadcasts the event `colouring`; `MainForm` op `colouringSave`, and `colouring` in hello. The palette:
+`colouringPalette` in `dark.json` and `light.json`, read by `ThemeFile` as the branches are (inherited from the base, a
+wrong list reported), the CSS variables `--colouring-0` to `--colouring-7`, also in app.css's first blocks for before a
+theme is applied; `ThemeFile.Names` leaves them out of the theme colour names.
+
+### 6.4 A set per pane, testing, drawing
+
+`colouring.js`: the sets on the page (`colouringSets`, `colouringVersion`), `colouringTests` (a colouring switched off,
+without lines, with a problem or a Contents line left out), `colouringLook`, `colouringOn` (classes `c-text`, `c-back`,
+`c-bold` / `c-unbold`, `c-italic` / `c-upright`, `c-name-only`, and the variables `--c-text`, `--c-text-i`, `--c-back`,
+`--c-back-i`). `app.js`: `pane.colouring` (a set's name), `setPaneColouring`, `defaultColouringFor` (with the filter's
+default, for a new root and a new child), `colouringLookOf` (the tests per pane and version, the look per entry in a
+WeakMap), `colourRow` in the tree's, the list's, the icons' and the thumbnails' drawing, `colouringCame` (hello, the
+event; every pane's page too: `PageEvents`). `Layout.copyPane` leaves a tab without a set when its pane has none.
+`app.css`: the background mixed with `--pane-bg` before hover and the selection; the text mixed with each cell's own
+colour (`--column-text`, `--sort-column-text`), every cell or the name's (`has-name`). Choosing: View > Colouring
+(`colouring.list`, a ribbon group of its own on the View tab), the pane menu's Colouring, a set's key
+(`colouring.apply`, keys.js); Tools > Manage > Colouring. The setting `colouringText` (Settings, Contents, Columns).
+
+### 6.5 Manage colouring
+
+`colouring.html`, `colouringpane.js`; `ColouringView`, `openManageColouring`, `colouringForPage`, `colouringPageAsks`
+(`app.js`); one of its kind (`OnePanes`), docked or floating. The lines and the line chosen are Manage filters' own
+code, moved out of `filterspane.js` into `filterlines.js` unchanged (`drawLineRows`, `drawLineEditor`, the field
+picker and the conditions), which both pages load; each page has its own `change` and `changeLine`. Colourings chosen
+with Ctrl and Shift clicks; Copy to (a set picked in a list) or dragged onto a set at the left. Lines from filter...: a
+copy of a kept filter set's lines. The fields for a line are Manage filters' without Contents.
+
+Tests: `ColouringTests` (the file cleaned, yours over the shipped one, the shipped set, the palette in every theme,
+the first colouring per property, a waiting filter), `PanesTests.ANewTabHasItsPanesColouringSet`,
+`WebFilesTests.NoTopLevelNameIsDeclaredTwiceOnAPage` for filters.html and colouring.html; the suite (392) passes. Not
+checked in the app by hand yet.

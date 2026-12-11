@@ -19,6 +19,9 @@ static partial class ThemeFile
 {
     public const string FolderName = "themes";
     public const int BranchCount = 6;
+    /// <summary>The colouring palette's slots (docs/plans/46-PLAN-colouring-sets.md 3.3), the same kind of colour in every
+    /// theme: blue, green, orange, red, purple, teal, gold, grey.</summary>
+    public const int PaletteCount = 8;
 
     /// <summary>The colours a pane theme may set besides "base", with the CSS name after "--branch-N-".</summary>
     public static readonly Dictionary<string, string> PaneColours = new(StringComparer.Ordinal)
@@ -37,7 +40,7 @@ static partial class ThemeFile
         var end = start < 0 ? -1 : css.IndexOf('}', start);
         if (end < 0) return names;
         foreach (Match m in CssVar().Matches(css[start..end]))
-            if (!m.Groups[1].Value.StartsWith("branch-", StringComparison.Ordinal))
+            if (!m.Groups[1].Value.StartsWith("branch-", StringComparison.Ordinal) && !m.Groups[1].Value.StartsWith("colouring-", StringComparison.Ordinal))
                 names[KeyOf(m.Groups[1].Value)] = "--" + m.Groups[1].Value;
         return names;
     }
@@ -55,7 +58,8 @@ static partial class ThemeFile
     [GeneratedRegex(@"^(#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|rgba|hsl|hsla)\([0-9.,%\s/]+\))$", RegexOptions.IgnoreCase)]
     private static partial Regex Colour();
 
-    sealed record Parsed(string Name, string? Description, string? Base, Dictionary<string, string> Colours, Dictionary<string, string>[]? Branches, bool Mine);
+    sealed record Parsed(string Name, string? Description, string? Base, Dictionary<string, string> Colours, Dictionary<string, string>[]? Branches,
+        string[]? Palette, bool Mine);
 
     /// <summary>Every theme resolved: { themes: { id: { name, description, mine, vars: { "--bg": ..., "--branch-0": ...,
     /// "--branch-0-select": ... } } },
@@ -72,6 +76,7 @@ static partial class ThemeFile
         {
             var vars = new JsonObject();
             Dictionary<string, string>[]? branches = null;
+            string[]? palette = null;
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (var cur = id; cur is not null;)
             {
@@ -88,11 +93,13 @@ static partial class ThemeFile
                 foreach (var (name, value) in t.Colours)
                     if (!vars.ContainsKey(names[name])) vars[names[name]] = value;
                 branches ??= t.Branches;
+                palette ??= t.Palette;
                 cur = t.Base;
             }
             for (var i = 0; i < (branches?.Length ?? 0); i++)
                 foreach (var (name, value) in branches![i])
                     vars[name == "base" ? $"--branch-{i}" : $"--branch-{i}-{PaneColours[name]}"] = value;
+            for (var i = 0; i < (palette?.Length ?? 0); i++) vars[$"--colouring-{i}"] = palette![i];
             themes[id] = new JsonObject
             {
                 ["name"] = theme.Name, ["description"] = theme.Description, ["mine"] = theme.Mine, ["vars"] = vars,
@@ -140,7 +147,18 @@ static partial class ThemeFile
         }
         else if (o["branches"] is not null) problems.Add($"{source}: \"branches\" needs a list of {BranchCount} colours.");
 
-        return new Parsed(Text("name") ?? id, Text("description"), Text("base"), colours, branches, mine);
+        // The colouring palette (plan 46 3.3): PaletteCount colours, else the base's.
+        string[]? palette = null;
+        if (o["colouringPalette"] is JsonArray slots)
+        {
+            var given = slots.Select(n => n is JsonValue v && v.TryGetValue<string>(out var s) && Colour().IsMatch(s.Trim()) ? s.Trim() : null).ToList();
+            if (given.Count != PaletteCount || given.Any(c => c is null))
+                problems.Add($"{source}: \"colouringPalette\" needs {PaletteCount} colours; its base's are used.");
+            else palette = given.ToArray()!;
+        }
+        else if (o["colouringPalette"] is not null) problems.Add($"{source}: \"colouringPalette\" needs a list of {PaletteCount} colours.");
+
+        return new Parsed(Text("name") ?? id, Text("description"), Text("base"), colours, branches, palette, mine);
     }
 
     // A branch entry: "#0969da", or { "base": "#0969da", "bg": ..., "select": ... }; null when not right (no base, a

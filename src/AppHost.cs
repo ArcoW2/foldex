@@ -361,6 +361,16 @@ sealed class AppHost : ApplicationContext
         foreach (var w in windows) w.Tell((JsonObject)message.DeepClone());
     }
 
+    /// <summary>The colouring sets' colouring.json written (docs/plans/46-PLAN-colouring-sets.md 3.1); every window gets
+    /// them again.</summary>
+    public void SaveColouring(JsonNode colouring)
+    {
+        var message = new JsonObject { ["event"] = "colouring", ["colouring"] = ColouringFile.Save(DataDir, colouring) };
+        foreach (var w in windows) w.Tell((JsonObject)message.DeepClone());
+    }
+
+    public static JsonObject Colouring() => ColouringFile.Load(DataDir, Path.Combine(DefaultsDir, ColouringFile.Name));
+
     /// <summary>The macros' macros\macros.json written (docs/plans/executed/34-PLAN-macros.md 3.5); every window gets them again.</summary>
     public void SaveMacros(JsonNode? macros)
     {

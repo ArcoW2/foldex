@@ -68,6 +68,8 @@ const RIBBON_ICONS = (() => {
     'filters.list': ['Filters', p('M1.5 3h8.5l-3.2 4V11l-2 1V7z') + p('M11.5 6.5h3M11.5 9.5h3M11.5 12.5h3')],
     'filters.toggle': ['Filter on or off', p('M2 3h12l-4.5 5.5V13l-3 1.5V8.5z') + p('M1.5 14.5l13-13')],
     'filters.apply': ['Filter by a kept set', p('M2 3h12l-4.5 5.5V13l-3 1.5V8.5z')],
+    'colouring.list': ['Colouring', p('M2 3.5h5M2 7h5M2 10.5h5M2 14h5') + '<circle cx="11.5" cy="4.5" r="2.5"/><circle cx="11.5" cy="11.5" r="2.5"/>'],
+    'colouring.apply': ['Colour by a set', p('M2 4h6M2 8h6M2 12h6') + '<circle cx="12" cy="8" r="2.5"/>'],
     'scrap.new': ['New scrap', p(tray) + p('M8 .5v4M6 2.5h4')],
     'scrap.add': ['Add to scrap', p(tray) + p('M8 .8v5M6 3.8l2 2 2-2')],
     'scrap.clear': ['Clear scrap', p(tray) + p('M5.5 1.5l5 5M10.5 1.5l-5 5')],
@@ -161,6 +163,8 @@ const RIBBON_ICONS = (() => {
       '<circle cx="8" cy="7.6" r="1.6"/>' + p('M5 12.8c0-1.9 1.3-3.2 3-3.2s3 1.3 3 3.2')],
     macros: ['Manage macros', p('M2 3.5h8M2 7h8M2 10.5h5M10.5 9.5l4 2.5-4 2.5z'), p('M3.6 6.2h5.6M3.6 9.2h5.6M3.6 12.2h3M9.4 10l3 1.6-3 1.6z')],
     filters: ['Manage filters', p('M2 3h12l-4.5 5.5V13l-3 1.5V8.5z'), p('M3.6 6h8.8l-3.3 3.6v2.6l-2.2 1V9.6z')],
+    colouring: ['Manage colouring', p('M2 4h6M2 8h6M2 12h6') + '<circle cx="12" cy="5" r="2"/><circle cx="12" cy="11" r="2"/>',
+      p('M3.6 6.2h5M3.6 9.2h5M3.6 12.2h5') + '<circle cx="11.6" cy="7.4" r="1.4"/><circle cx="11.6" cy="11" r="1.4"/>'],
   };
   return { buttons, panels };
 })();
@@ -168,7 +172,7 @@ const RIBBON_ICONS = (() => {
 // The actions that show a pane or open a window: its icon (plan 14 3.7's list of panes and windows).
 const RIBBON_PANEL_ACTIONS = { 'preview.toggle': 'preview', 'info.toggle': 'info', 'log.toggle': 'log', palette: 'commands',
   'settings.open': 'settings', 'projects.manage': 'projects', 'columns.manage': 'cols', 'bookmarks.manage': 'bm', 'filters.manage': 'filters',
-  'macros.manage': 'macros', 'profiles.manage': 'profiles' };
+  'colouring.manage': 'colouring', 'macros.manage': 'macros', 'profiles.manage': 'profiles' };
 
 function ribbonIconSvg(body, size, panel, small) {
   const px = size === 'large' ? 32 : 16, w = size === 'large' ? 1 : 1.4;

@@ -15,5 +15,7 @@
     "select": "#b6d7ff",
     "warning": "#9a6700"
   },
-  "branches": ["#0969da", "#cf222e", "#1a7f37", "#bc4c00", "#8250df", "#0f7b7b"]
+  "branches": ["#0969da", "#cf222e", "#1a7f37", "#bc4c00", "#8250df", "#0f7b7b"],
+  // The colouring palette (docs/plans/46-PLAN-colouring-sets.md 3.3): blue, green, orange, red, purple, teal, gold, grey.
+  "colouringPalette": ["#0a5fc2", "#1a7f37", "#b35900", "#c62828", "#7a3fd0", "#0f7b7b", "#8a6d00", "#6e7781"]
 }

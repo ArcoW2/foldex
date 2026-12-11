@@ -99,6 +99,8 @@
         { "action": "ribbon.change", "label": "Change the ribbon" },
         { "action": "ribbon.customize", "label": "Customize...", "stack": true },
         { "action": "ribbon.reset", "label": "Reset the ribbon", "stack": true } ] },
+      { "name": "Colouring", "corners": { "left": "colouring.manage", "right": "colouring.list" }, "items": [
+        { "action": "colouring.list", "size": "large", "label": "Colouring" } ] },
       { "name": "Layout", "items": [
         { "action": "layout.saveDefault", "label": "Save layout as default" },
         { "action": "layout.resetDefault", "label": "Reset layout", "stack": true } ] } ] },
@@ -108,6 +110,7 @@
         { "action": "macros.menu", "size": "large", "label": "Macros" } ] },
       { "name": "Manage", "items": [
         { "action": "bookmarks.manage", "label": "Bookmarks" }, { "action": "filters.manage", "label": "Filters", "stack": true },
+        { "action": "colouring.manage", "label": "Colouring", "stack": true },
         { "action": "projects.manage", "label": "Projects" }, { "action": "macros.manage", "label": "Macros", "stack": true },
         { "action": "profiles.manage", "label": "Profiles", "stack": true } ] },
       { "name": "Foldex", "items": [

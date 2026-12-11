@@ -18,6 +18,14 @@
   --branch-3: #bc4c00;
   --branch-4: #8250df;
   --branch-5: #0f7b7b;
+  --colouring-0: #0a5fc2;
+  --colouring-1: #1a7f37;
+  --colouring-2: #b35900;
+  --colouring-3: #c62828;
+  --colouring-4: #7a3fd0;
+  --colouring-5: #0f7b7b;
+  --colouring-6: #8a6d00;
+  --colouring-7: #6e7781;
   color-scheme: light;
 }
 
@@ -38,6 +46,14 @@
   --branch-3: #f0883e;
   --branch-4: #b392f0;
   --branch-5: #39c5bb;
+  --colouring-0: #6cb6ff;
+  --colouring-1: #6bd68a;
+  --colouring-2: #f0a050;
+  --colouring-3: #ff7b72;
+  --colouring-4: #c39bf5;
+  --colouring-5: #4fd1c5;
+  --colouring-6: #e3c35a;
+  --colouring-7: #9aa3ad;
   color-scheme: dark;
 }
 
@@ -996,6 +1012,27 @@ html[data-pane-page]:not([data-floating]) .pane.active::after { display: none; }
   white-space: nowrap;
   cursor: default;
 }
+
+/* Colouring sets (docs/plans/46-PLAN-colouring-sets.md 3.2, 3.7; colouring.js colouringOn): a colouring's background
+   mixed with the pane's own (so it follows the pane's state colours), before hover and the selection, which come after
+   and keep theirs; its text colour mixed with each cell's own (the column intensities), on every cell or the name's
+   only (c-name-only, the setting colouringText); bold and italic the same way. */
+:is(.row, .tile, .thumb).c-back {
+  background: color-mix(in srgb, var(--c-back) var(--c-back-i, 100%), var(--pane-bg, var(--bg)));
+}
+.row.c-text:not(.c-name-only) .cell, .row.c-text.c-name-only .cell.has-name {
+  color: color-mix(in srgb, var(--c-text) var(--c-text-i, 100%), var(--column-text, var(--fg-dim)));
+}
+.row.c-text:not(.c-name-only) .cell.sorted, .row.c-text.c-name-only .cell.has-name.sorted {
+  color: color-mix(in srgb, var(--c-text) var(--c-text-i, 100%), var(--sort-column-text, var(--fg-dim)));
+}
+:is(.tile, .thumb).c-text :is(.name, .thumb-name) {
+  color: color-mix(in srgb, var(--c-text) var(--c-text-i, 100%), var(--fg));
+}
+.row.c-bold:not(.c-name-only) .cell, .row.c-bold.c-name-only .cell.has-name, :is(.tile, .thumb).c-bold :is(.name, .thumb-name) { font-weight: 600; }
+.row.c-unbold:not(.c-name-only) .cell, .row.c-unbold.c-name-only .cell.has-name, :is(.tile, .thumb).c-unbold :is(.name, .thumb-name) { font-weight: normal; }
+.row.c-italic:not(.c-name-only) .cell, .row.c-italic.c-name-only .cell.has-name, :is(.tile, .thumb).c-italic :is(.name, .thumb-name) { font-style: italic; }
+.row.c-upright:not(.c-name-only) .cell, .row.c-upright.c-name-only .cell.has-name, :is(.tile, .thumb).c-upright :is(.name, .thumb-name) { font-style: normal; }
 
 /* The highlights (look.js applyHighlights): hover, the selected items, and the focused one stronger, each the accent
    by --X-up into its colour by --X-keep into the pane's background; the text inverted where it would not stand out
@@ -2528,3 +2565,18 @@ body[data-pane-inert-child] .pane:is(.tree, .list).child:not(.active) > .body * 
 
 /* A log for investigation being written (diag.js, plan 47 3.8). */
 #diag-log { align-self: center; margin: 0 6px; color: var(--warning); font-weight: 600; }
+
+/* Manage colouring (colouring.html, colouringpane.js; docs/plans/46-PLAN-colouring-sets.md 3.8): as Manage filters; the
+   colourings in a list above the colouring chosen, each with a sample in its look (a row as a pane draws it). */
+.colouring-page .co-colourings { max-height: 12em; }
+.colouring-page .co-row { display: flex; align-items: center; gap: 6px; }
+.colouring-page .co-row.co-off .cs-name { opacity: .55; }
+.colouring-page .co-row .cs-name { flex: 1; }
+.colouring-page .co-sample { position: relative; display: inline-flex; height: auto; padding: 0 4px; border: 1px solid var(--border); border-radius: 3px; }
+.colouring-page .co-sample .cell { width: auto; line-height: 1.6; }
+.colouring-page .co-picker { display: inline-flex; align-items: center; gap: 6px; }
+.colouring-page .co-swatch { display: inline-block; width: 1.4em; height: 1.1em; border: 1px solid var(--border); border-radius: 2px; }
+.colouring-page .co-intensity { min-width: 3.5em; color: var(--fg-dim); }
+.colouring-page .co-copy { display: inline-flex; gap: 4px; align-items: center; }
+.colouring-page .cs-setrow.co-drop { outline: 1px dashed var(--accent); outline-offset: -1px; }
+.colouring-page .co-filterlabel { margin-top: 8px; }
