@@ -1288,6 +1288,10 @@ class TreeView {
       const next = shown.filter(c => !ids.has(c.id.toLowerCase()) || came.has(c.id.toLowerCase()));
       for (const e of m.entries) if (!shown.some(c => same(c.id, e.id))) next.push(this.add(e, n ?? null));
       if (!this.put(n, next.sort(this.comparer()))) this.render();
+      // Something changed in that folder: its Git status read again.
+      if (n) n.gitAsked = false;
+      else this.gitRootAsked = null;
+      this.askColumnValues();
     });
   }
 
@@ -2384,6 +2388,9 @@ class ListView {
       const was = this.entries.findIndex(x => same(x.id, s.focus));
       const offset = was >= 0 && !this.iconsView() && !this.thumbsView() ? was * RowHeight - top : null;
       const out = x => !ids.has(x.id.toLowerCase());
+      // Their Git status as it was until it is read again (below), so it does not blink.
+      const gitWas = new Map(this.all.filter(x => !out(x) && x.git !== undefined).map(x => [x.id.toLowerCase(), x.git]));
+      for (const e of m.entries) if (gitWas.has(e.id.toLowerCase())) e.git = gitWas.get(e.id.toLowerCase());
       this.all = this.all.filter(out).concat(m.entries);
       this.entries = this.entries.filter(out);
       const passes = this.passes(), compare = this.comparer();
@@ -2407,6 +2414,9 @@ class ListView {
       }
       if (focus && offset !== null) this.body.scrollTop = this.entries.indexOf(focus) * RowHeight - offset;
       this.render();
+      // Something changed here: its Git status (and the folder's others) read again.
+      this.gitAsked = false;
+      this.askColumnValues(paneFilterFields(this.id).includes('git'));
       this.autoFit();   // an item come in or changed: an auto column follows (plan 28 3.6)
       if (settings.folderSizesAuto && m.entries.some(x => x.folder)) this.countSizes(true);   // a folder come in (plan 37 3.2)
       if (activePane === this.id && $('status').textContent.startsWith(`${this.name}: `))

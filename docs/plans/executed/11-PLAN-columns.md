@@ -204,3 +204,6 @@ None.
 - A folder's Git status (`GitStatus.Of`, `FolderStatus`): ignored files under it no longer make it Ignored (only a
   folder git names as ignored is), and a folder with only added files under it is Added. Test:
   `ColumnsTests.TheGitStatusOfAFoldersItems`.
+- The Git status read again when something in the folder changes (`ListView.patch`, `TreeView.patch`: the asked mark
+  cleared, `askColumnValues`), the changed items keeping their status until it comes; before, it was read once per
+  visit, so a file changed or added there showed no status until the folder was entered again.
