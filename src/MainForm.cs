@@ -1721,6 +1721,12 @@ sealed class MainForm : Form
         // (web/app.js, the setting ignoreActivationClick): how (a click, or the keys / the start), and whether the window
         // it went to or came from is one of Foldex's own (a floating pane, a dialog's window): then it was not away.
         const int WmActivate = 0x0006;
+        // During a drag of Foldex's own: its activation and focus messages noted (plan 47's record), to find what takes
+        // the focus when the drag goes over another pane.
+        const int WmSetFocus = 0x0007, WmKillFocus = 0x0008, WmActivateApp = 0x001C, WmNcActivate = 0x0086;
+        if (Shell.ShellDrag.Active && m.Msg is WmActivate or WmSetFocus or WmKillFocus or WmActivateApp or WmNcActivate)
+            Diagnostics.Note("drag.activation", "msg", m.Msg switch { WmActivate => "activate", WmSetFocus => "setfocus", WmKillFocus => "killfocus",
+                WmActivateApp => "activateapp", _ => "ncactivate" }, "w", m.WParam.ToInt64(), "other", m.LParam.ToString("X"));
         if (m.Msg == WmActivate)
         {
             var state = m.WParam.ToInt64() & 0xFFFF;

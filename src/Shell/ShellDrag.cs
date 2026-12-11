@@ -9,6 +9,10 @@ namespace Foldex.Shell;
 /// </summary>
 static class ShellDrag
 {
+    /// <summary>Whether a drag of Foldex's own is going on (SHDoDragDrop): the main window notes its activation messages
+    /// meanwhile (plan 47's record; a drag over another pane made the window flicker as if it took the focus).</summary>
+    public static bool Active { get; private set; }
+
     /// <summary>The drop effect the target chose (copy 1, move 2, link 4; 0: none), or an error.</summary>
     public static (uint Effect, string? Error, string Source) Start(IWin32Window owner, IReadOnlyList<string> ids, bool copyOnly = false)
     {
@@ -28,8 +32,15 @@ static class ShellDrag
             try
             {
                 Foldex.Diagnostics.Note("drag.start", "items", ids.Count, "source", source);
-                var hr = Native.SHDoDragDrop(owner.Handle, data, dropSource,
-                    inArchive ? Native.DropEffectCopy : Native.DropEffectCopy | Native.DropEffectMove | Native.DropEffectLink, out var effect);
+                Active = true;
+                int hr;
+                uint effect;
+                try
+                {
+                    hr = Native.SHDoDragDrop(owner.Handle, data, dropSource,
+                        inArchive ? Native.DropEffectCopy : Native.DropEffectCopy | Native.DropEffectMove | Native.DropEffectLink, out effect);
+                }
+                finally { Active = false; }
                 Foldex.Diagnostics.Note("drag.end", "hr", hr, "effect", effect);
                 return hr < 0 ? (0, $"the drag failed (0x{hr:X8})", source) : (effect, null, source);
             }
@@ -94,10 +105,18 @@ static class ShellDrag
         // The effect the target under the mouse reports, noted when it changes (plan 47; a drag onto Foldex itself
         // flickered between none and copy, docs/plans/executed/48-PLAN-pane-memory.md 3.6), with the window under the mouse.
         uint lastEffect = uint.MaxValue;
+        IntPtr lastForeground = IntPtr.MaxValue;
         public int GiveFeedback(uint dwEffect)
         {
             GetCursorPos(out var at);
             var window = WindowFromPoint(at);
+            // The window in front, noted when it changes during the drag (which window took the focus, and when).
+            var front = GetForegroundWindow();
+            if (front != lastForeground)
+            {
+                Foldex.Diagnostics.Note("drag.foreground", "window", front.ToString("X"), "under", window.ToString("X"), "x", at.X, "y", at.Y);
+                lastForeground = front;
+            }
             if (dwEffect != lastEffect)
             {
                 Foldex.Diagnostics.Note("drag.feedback", "effect", dwEffect, "x", at.X, "y", at.Y, "window", window.ToString("X"));
@@ -148,5 +167,8 @@ static class ShellDrag
 
         [DllImport("user32.dll")]
         static extern short GetAsyncKeyState(int vKey);
+
+        [DllImport("user32.dll")]
+        static extern IntPtr GetForegroundWindow();
     }
 }
