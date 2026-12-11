@@ -12,11 +12,23 @@ let colouringVersion = 0;
 
 const colouringNamed = name => colouringSets.sets.find(s => s.name.toLowerCase() === String(name ?? '').toLowerCase());
 
-// The palette's slots, in the order every theme has them (3.3; ThemeFile.PaletteCount).
-const ColouringSlots = ['Blue', 'Green', 'Orange', 'Red', 'Purple', 'Teal', 'Gold', 'Grey'];
+// The named colours (3.3), by group: Theme, the theme's own (ColouringFile.ThemeColours); Contrast, a value per theme
+// that reads on its background (ThemeFile.ContrastNames, in their order: a slot kept before is its place here).
+// [id, name, CSS variable].
+const ColouringNames = [
+  ['Theme', [['text', 'Text', '--fg'], ['dimText', 'Dim text', '--fg-dim'], ['accent', 'Accent', '--accent'], ['warning', 'Warning', '--warning'],
+    ['background', 'Background', '--bg'], ['sideBackground', 'Side background', '--bg-side'], ['bar', 'Bar', '--bg-bar'], ['selection', 'Selection', '--select']]],
+  ['Contrast', ['blue', 'green', 'orange', 'red', 'purple', 'teal', 'gold', 'grey'].map(id => [id, id[0].toUpperCase() + id.slice(1), `--colouring-${id}`])],
+];
+const colouringNameOf = id => ColouringNames.flatMap(([, names]) => names).find(n => n[0] === id);
 
-// A colour of a colouring as CSS: a slot of the theme's palette (it follows the theme) or a colour of its own.
-const colouringCss = c => c?.slot != null ? `var(--colouring-${c.slot})` : c?.colour ?? null;
+// A colour of a colouring as CSS: a named colour (it follows the theme), a slot kept before (its Contrast colour), or a
+// colour of its own.
+function colouringCss(c) {
+  const id = c?.named ?? (c?.slot != null ? ColouringNames[1][1][c.slot]?.[0] : null);
+  if (id) return colouringNameOf(id) ? `var(${colouringNameOf(id)[2]})` : null;
+  return c?.colour ?? null;
+}
 
 // The tests of a set: per colouring switched on, with lines, without a problem (brackets that do not match, a regex
 // that is no regex: it colours nothing) and without a Contents line (it reads the file: left out, 3.6).

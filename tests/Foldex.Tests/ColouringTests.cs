@@ -17,9 +17,9 @@ public class ColouringTests : IDisposable
         try { Directory.Delete(dir, true); } catch (IOException) { }
     }
 
-    // A file cleaned: a set without a name or a second of a name left out; a colour that is no slot or #rrggbb left
-    // out, an intensity kept between 0 and 100 (none: 100); bold and italic only when true or false; a default that
-    // names no set: none.
+    // A file cleaned: a set without a name or a second of a name left out; a colour that is no known name, slot or
+    // #rrggbb left out, a slot kept before read as its Contrast name, an intensity kept between 0 and 100 (none: 100);
+    // bold and italic only when true or false; a default that names no set: none.
     [Fact]
     public void TheFileIsCleaned()
     {
@@ -29,6 +29,7 @@ public class ColouringTests : IDisposable
                   { "name": "x", "off": true, "text": { "slot": 2, "intensity": 140 }, "back": { "colour": "#AABBCC" },
                     "bold": true, "italic": "yes", "lines": [{ "field": "name" }] },
                   { "name": "y", "text": { "slot": 8 }, "back": { "colour": "red" } },
+                  { "name": "z", "text": { "named": "dimText", "intensity": 40 }, "back": { "named": "pink" } },
                   "not a colouring" ] },
                 { "name": "a", "colourings": [] },
                 { "colourings": [] } ],
@@ -38,8 +39,8 @@ public class ColouringTests : IDisposable
         Assert.Single(sets);
         Assert.Equal("A", sets[0]!["name"]!.GetValue<string>());
         var c = sets[0]!["colourings"]!.AsArray();
-        Assert.Equal(2, c.Count);
-        Assert.Equal("""{"slot":2,"intensity":100}""", c[0]!["text"]!.ToJsonString());
+        Assert.Equal(3, c.Count);
+        Assert.Equal("""{"named":"orange","intensity":100}""", c[0]!["text"]!.ToJsonString());
         Assert.Equal("""{"colour":"#aabbcc","intensity":100}""", c[0]!["back"]!.ToJsonString());
         Assert.True(c[0]!["bold"]!.GetValue<bool>());
         Assert.Null(c[0]!["italic"]);
@@ -47,6 +48,8 @@ public class ColouringTests : IDisposable
         Assert.Null(c[1]!["text"]);
         Assert.Null(c[1]!["back"]);
         Assert.Empty(c[1]!["lines"]!.AsArray());
+        Assert.Equal("""{"named":"dimText","intensity":40}""", c[2]!["text"]!.ToJsonString());
+        Assert.Null(c[2]!["back"]);
         Assert.Null(clean["default"]);
     }
 
@@ -62,28 +65,68 @@ public class ColouringTests : IDisposable
         Assert.Equal("Mine", loaded["default"]!.GetValue<string>());
     }
 
-    // The shipped set: archive files, hidden, system, compressed, encrypted, each by its attribute, from the palette.
+    // The shipped set (3.9): Standard, the default for new panes; every colouring with lines and a named text colour,
+    // so it reads in every theme; the attribute ones as they were.
     [Fact]
-    public void TheShippedSetColoursByAttribute()
+    public void TheShippedSetIsStandardWithNamedColours()
     {
-        var set = ColouringFile.Load(dir, Path.Combine(Defaults, ColouringFile.Name))["sets"]![0]!;
-        var attrs = set["colourings"]!.AsArray().Select(c => string.Concat(c!["lines"]![0]!["cond"]!["attrs"]!.AsObject().Select(a => a.Key))).ToList();
-        Assert.Equal(["Z", "H", "S", "C", "E"], attrs);
-        Assert.All(set["colourings"]!.AsArray(), c => Assert.NotNull(c!["text"]!["slot"]));
+        var file = ColouringFile.Load(dir, Path.Combine(Defaults, ColouringFile.Name));
+        var set = file["sets"]![0]!;
+        Assert.Equal("Standard", file["default"]!.GetValue<string>());
+        Assert.All(set["colourings"]!.AsArray(), c =>
+        {
+            Assert.NotEmpty(c!["lines"]!.AsArray());
+            Assert.NotNull(c["text"]!["named"]);
+        });
+        var names = set["colourings"]!.AsArray().Select(c => c!["name"]!.GetValue<string>()).ToList();
+        Assert.Contains("Archive files", names);
+        Assert.Contains("Hidden", names);
     }
 
-    // Every theme has the palette (the base themes set it, the others build on them); a wrong one is reported.
+    // Every theme has every Contrast colour (the base themes set them, the others build on them), and each reads as
+    // text on the theme's background: a contrast ratio of at least 4.5:1 (WCAG's for normal text); a wrong name or
+    // colour is reported, a name a theme changes is its own and the rest its base's.
     [Fact]
-    public void EveryThemeHasThePalette()
+    public void EveryThemeHasTheContrastColoursAndTheyRead()
     {
-        var themes = ThemeFile.Load(dir)["themes"]!.AsObject();
+        var loaded = ThemeFile.Load(dir);
+        var themes = loaded["themes"]!.AsObject();
         Assert.NotEmpty(themes);
+        Assert.Empty(loaded["problems"]!.AsArray());
+        var poor = new List<string>();
         foreach (var (id, theme) in themes)
-            for (var i = 0; i < ThemeFile.PaletteCount; i++) Assert.NotNull(theme!["vars"]![$"--colouring-{i}"]);
+        {
+            var bg = theme!["vars"]!["--bg"]!.GetValue<string>();
+            foreach (var name in ThemeFile.ContrastNames)
+            {
+                var colour = theme["vars"]![$"--colouring-{name}"]!.GetValue<string>();
+                if (Contrast(colour, bg) < 4.5) poor.Add($"{id} {name} {colour} on {bg}: {Contrast(colour, bg):0.0}");
+            }
+        }
+        Assert.Empty(poor);
         var names = ThemeFile.Names(File.ReadAllText(Path.Combine(Web, "app.css")));
         Assert.DoesNotContain(names.Keys, n => n.StartsWith("colouring", StringComparison.Ordinal));
-        var r = ThemeFile.Resolve(new Dictionary<string, (string, bool)> { ["t"] = ("""{ "name": "T", "colouringPalette": ["#000000"] }""", false) }, names);
-        Assert.Contains(r["problems"]!.AsArray(), p => p!.GetValue<string>().Contains("colouringPalette"));
+        var r = ThemeFile.Resolve(new Dictionary<string, (string, bool)>
+        {
+            ["b"] = ("""{ "name": "B", "colouringColours": { "blue": "#000001", "green": "#000002", "orange": "#000003", "red": "#000004", "purple": "#000005", "teal": "#000006", "gold": "#000007", "grey": "#000008" } }""", false),
+            ["t"] = ("""{ "name": "T", "base": "b", "colouringColours": { "gold": "#112233", "pink": "#ff00ff", "red": "nope" } }""", false),
+        }, names);
+        Assert.Equal(2, r["problems"]!.AsArray().Count);
+        var t = r["themes"]!["t"]!["vars"]!;
+        Assert.Equal("#112233", t["--colouring-gold"]!.GetValue<string>());
+        Assert.Equal("#000004", t["--colouring-red"]!.GetValue<string>());
+    }
+
+    // The WCAG contrast ratio of two #rrggbb colours.
+    static double Contrast(string a, string b)
+    {
+        static double Lum(string h)
+        {
+            double C(int i) { var c = Convert.ToInt32(h.Substring(1 + 2 * i, 2), 16) / 255.0; return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4); }
+            return 0.2126 * C(0) + 0.7152 * C(1) + 0.0722 * C(2);
+        }
+        var (x, y) = (Lum(a), Lum(b));
+        return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
     }
 
     static JsonElement Run(string expr)
@@ -131,8 +174,8 @@ public class ColouringTests : IDisposable
     {
         var r = Run("""
             [look([{ name: 't', text: { slot: 0 }, lines: [L({ field: 'System.Title', cond: { op: 'has' } })] }], { name: 'a.doc', folder: false, attributes: '' }),
-             colouringCss({ slot: 2 }), colouringCss({ colour: '#123456' })]
+             colouringCss({ slot: 2 }), colouringCss({ named: 'gold' }), colouringCss({ named: 'dimText' }), colouringCss({ named: 'pink' }), colouringCss({ colour: '#123456' })]
             """);
-        Assert.Equal("""[{"look":{},"wait":true},"var(--colouring-2)","#123456"]""", r.GetRawText());
+        Assert.Equal("""[{"look":{},"wait":true},"var(--colouring-orange)","var(--colouring-gold)","var(--fg-dim)",null,"#123456"]""", r.GetRawText());
     }
 }

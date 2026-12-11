@@ -80,10 +80,13 @@ function tortoise(title = 'Read per item: slow in a large folder') {
 }
 
 // The line chosen in `box`, its field and only the conditions of that field's kind; none: `empty` as a note.
-function drawLineEditor(box, line, empty) {
+// `at`: the line's place, for the head that says whose fields these are (docs/plans/46-PLAN-colouring-sets.md 3.8).
+function drawLineEditor(box, line, empty, at = 0) {
+  box.classList.toggle('fl-framed', !!line);
   if (!line) return box.replaceChildren(empty ? el('div', { className: 'fl-note', textContent: empty }) : '');
   const f = fieldOf(line.field), kind = f.kind, c = line.cond ?? {};
   const rows = [
+    el('div', { className: 'fl-edhead', textContent: `Line ${at + 1}: ${filterLineText(line, titleOf)}` }),
     el('div', { className: 'fl-row' },
       check('Folders', line.folders !== false, on => changeLine(l => { l.folders = on; }), 'The line is for folders'),
       check('Files', line.files !== false, on => changeLine(l => { l.files = on; }), 'The line is for files')),

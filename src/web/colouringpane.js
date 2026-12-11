@@ -38,6 +38,7 @@ paneHandlers.colouring = m => {
     if (m.pane && m.paneFirst && setNamed(pane.set)) { chosen = setNamed(pane.set).name; choose(0); }
   }
   if (m.split) manageEl.style.setProperty('--cs-left', `${m.split}px`);
+  if (m.splitTop) manageEl.style.setProperty('--co-top', `${m.splitTop}px`);
   if (!setNamed(chosen)) { chosen = colouring.sets[0]?.name ?? null; choose(0); }
   draw();
 };
@@ -230,7 +231,7 @@ function drawColourings() {
   manageEl.querySelector('.co-colouringbuttons').replaceChildren(
     button('Add', () => changeSet(s => {
       const at = Math.min(chosenC + 1, s.colourings.length);
-      s.colourings.splice(at, 0, { name: 'New colouring', text: { slot: 0, intensity: 100 }, lines: [newFilterLine()] });
+      s.colourings.splice(at, 0, { name: 'New colouring', text: { named: 'blue', intensity: 100 }, lines: [newFilterLine()] });
       choose(at);
     }), !!set, 'A new colouring after the one chosen'),
     button('Duplicate', () => changeSet(s => {
@@ -285,15 +286,22 @@ function drawLook() {
   box.replaceChildren(...lines);
 }
 
-// A colour: none (unset), a slot of the theme's palette (it follows the theme), or a colour of its own; with its
-// intensity, 0 to 100 %: lower mixes it with what the row has without it.
+// A colour: none (unset), a named colour of the theme (it follows the theme: Theme, its own colours; Contrast, colours
+// that read on its background), or a colour of its own; with its intensity, 0 to 100 %: lower mixes it with what the
+// row has without it.
 function picker(value, set) {
   const wrap = el('span', { className: 'co-picker' });
-  const kind = !value ? '' : value.slot != null ? String(value.slot) : 'own';
-  const which = select([['', 'none'], ...ColouringSlots.map((name, k) => [String(k), name]), ['own', 'its own...']], kind, v => {
-    const intensity = value?.intensity ?? 100;
-    set(v === '' ? null : v === 'own' ? { colour: value?.colour ?? '#808080', intensity } : { slot: Number(v), intensity });
-  }, 'A colour of the theme (it follows the theme) or one of its own');
+  const named = value?.named ?? (value?.slot != null ? ColouringNames[1][1][value.slot]?.[0] : null);
+  const kind = !value ? '' : named ?? 'own';
+  const which = el('select', { title: 'A colour of the theme (it follows the theme) or one of its own' });
+  which.append(el('option', { value: '', textContent: 'none' }),
+    ...ColouringNames.map(([group, names]) => el('optgroup', { label: group }, ...names.map(([id, name]) => el('option', { value: id, textContent: name })))),
+    el('option', { value: 'own', textContent: 'its own...' }));
+  which.value = kind;
+  which.addEventListener('change', () => {
+    const v = which.value, intensity = value?.intensity ?? 100;
+    set(v === '' ? null : v === 'own' ? { colour: value?.colour ?? '#808080', intensity } : { named: v, intensity });
+  });
   wrap.append(which);
   if (value) {
     const swatch = el('span', { className: 'co-swatch', title: 'The colour at 100 %' });
@@ -338,7 +346,7 @@ function drawLines() {
 
 function drawEditor() {
   const c = chosenColouring(), line = c?.lines?.[chosenLine], box = manageEl.querySelector('.fl-editor');
-  drawLineEditor(box, line, c ? 'No lines: this colouring colours nothing. Add makes one.' : '');
+  drawLineEditor(box, line, c ? 'No lines: this colouring colours nothing. Add makes one.' : '', chosenLine);
 }
 
 // ---------- The buttons at the bottom ----------
@@ -415,6 +423,20 @@ manageEl.querySelector('.cs-split').addEventListener('mousedown', e => {
     removeEventListener('mousemove', move);
     removeEventListener('mouseup', up);
     toWindow({ kind: 'split', at: width(m.clientX) });
+  };
+  addEventListener('mousemove', move);
+  addEventListener('mouseup', up);
+});
+// The line between the colourings and the colouring chosen (plan 46 3.8): the colourings' list as high as dragged.
+manageEl.querySelector('.co-split').addEventListener('mousedown', e => {
+  e.preventDefault();
+  const body = manageEl.querySelector('.co-colourings-body'), y0 = e.clientY, h0 = body.getBoundingClientRect().height;
+  const height = y => Math.round(Math.max(48, Math.min(manageEl.clientHeight - 200, h0 + y - y0)));
+  const move = m => manageEl.style.setProperty('--co-top', `${height(m.clientY)}px`);
+  const up = m => {
+    removeEventListener('mousemove', move);
+    removeEventListener('mouseup', up);
+    toWindow({ kind: 'split', top: height(m.clientY) });
   };
   addEventListener('mousemove', move);
   addEventListener('mouseup', up);

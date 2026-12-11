@@ -7,7 +7,8 @@ namespace Foldex;
 /// <summary>
 /// colouring.json (docs/plans/46-PLAN-colouring-sets.md 3.1): the colouring sets, in the order Manage colouring gives
 /// them, each { name, key, colourings }; a colouring { name, off, text, back, bold, italic, lines }: a colour is
-/// { slot } (the theme's colouring palette, 0 to PaletteCount - 1) or { colour: "#rrggbb" }, with an intensity 0 to 100;
+/// { named } (one of the theme's colours, ThemeColours, or a Contrast colour, ThemeFile.ContrastNames; a { slot } kept
+/// before is the Contrast colour of that place) or { colour: "#rrggbb" }, with an intensity 0 to 100;
 /// bold and italic true, false or absent (unset); lines in the filter set format (web/filters.js), kept as they come.
 /// And the set new panes get (default: a set's name, or null). The one in defaults is shipped; a colouring.json in the
 /// data folder replaces it whole, written by Foldex through a temporary file. A file that cannot be read counts as
@@ -70,14 +71,20 @@ static partial class ColouringFile
         return kept;
     }
 
-    // { slot, intensity } or { colour, intensity }; the intensity 0 to 100, 100 when not given.
+    /// <summary>The theme's own colours a colouring can take (plan 46 3.3, the Theme group; web/colouring.js
+    /// ColouringNames has their CSS variables).</summary>
+    public static readonly string[] ThemeColours = ["text", "dimText", "accent", "warning", "background", "sideBackground", "bar", "selection"];
+
+    // { named, intensity } or { colour, intensity }; the intensity 0 to 100, 100 when not given.
     static JsonObject? Colour(JsonNode? n)
     {
         if (n is not JsonObject o) return null;
         var intensity = o["intensity"]?.GetValueKind() == JsonValueKind.Number ? Math.Clamp((int)Math.Round(o["intensity"]!.GetValue<double>()), 0, 100) : 100;
+        if (Text(o["named"]) is { } name && (ThemeColours.Contains(name) || ThemeFile.ContrastNames.Contains(name)))
+            return new JsonObject { ["named"] = name, ["intensity"] = intensity };
         if (o["slot"]?.GetValueKind() == JsonValueKind.Number && o["slot"]!.GetValue<double>() is var slot
-            && slot == Math.Floor(slot) && slot >= 0 && slot < ThemeFile.PaletteCount)
-            return new JsonObject { ["slot"] = (int)slot, ["intensity"] = intensity };
+            && slot == Math.Floor(slot) && slot >= 0 && slot < ThemeFile.ContrastNames.Length)
+            return new JsonObject { ["named"] = ThemeFile.ContrastNames[(int)slot], ["intensity"] = intensity };
         if (Text(o["colour"]) is { } hex && Hex().IsMatch(hex))
             return new JsonObject { ["colour"] = hex.ToLowerInvariant(), ["intensity"] = intensity };
         return null;

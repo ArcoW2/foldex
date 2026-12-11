@@ -444,6 +444,7 @@ function colouringForPage(view, paneFirst = false) {
   const p = colouringFor && layout.pane(colouringFor.id) ? colouringFor : null;
   return { kind: 'colouring', colouring: colouringSets, fields: filtersForPage(view).fields.filter(f => f.id !== 'contents'),
     filters: filterSets.sets.map(s => ({ name: s.name, lines: s.lines })), nameOnly: colouringNameOnly(), split: layout.pane(view.id)?.split,
+    splitTop: layout.pane(view.id)?.splitTop,
     pane: p ? { id: p.id, title: views.get(p.id)?.tabTitle() ?? p.id, set: paneColouring(p.id)?.name ?? null, before: p.before } : null, paneFirst };
 }
 
@@ -465,7 +466,8 @@ async function colouringPageAsks(view, m) {
       return post({ op: 'colouringSave', colouring: { ...colouringSets, sets: colouringSets.sets.map(s => s.name === m.name ? { ...s, key: m.key ?? undefined } : s) } });
     }
     case 'split':
-      layout.pane(view.id).split = m.at;
+      if (m.top != null) layout.pane(view.id).splitTop = m.top;   // the line under the colourings
+      else layout.pane(view.id).split = m.at;
       return tellLayout();
     case 'close': return closePane(view.id);
     case 'ask': {

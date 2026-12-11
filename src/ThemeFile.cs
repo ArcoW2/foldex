@@ -19,9 +19,9 @@ static partial class ThemeFile
 {
     public const string FolderName = "themes";
     public const int BranchCount = 6;
-    /// <summary>The colouring palette's slots (docs/plans/46-PLAN-colouring-sets.md 3.3), the same kind of colour in every
-    /// theme: blue, green, orange, red, purple, teal, gold, grey.</summary>
-    public const int PaletteCount = 8;
+    /// <summary>The Contrast colours of colouring (docs/plans/46-PLAN-colouring-sets.md 3.3), by name, in every theme with
+    /// a value that reads on its background; once kept by place (a slot), so the order stays.</summary>
+    public static readonly string[] ContrastNames = ["blue", "green", "orange", "red", "purple", "teal", "gold", "grey"];
 
     /// <summary>The colours a pane theme may set besides "base", with the CSS name after "--branch-N-".</summary>
     public static readonly Dictionary<string, string> PaneColours = new(StringComparer.Ordinal)
@@ -59,7 +59,7 @@ static partial class ThemeFile
     private static partial Regex Colour();
 
     sealed record Parsed(string Name, string? Description, string? Base, Dictionary<string, string> Colours, Dictionary<string, string>[]? Branches,
-        string[]? Palette, bool Mine);
+        Dictionary<string, string>? Palette, bool Mine);
 
     /// <summary>Every theme resolved: { themes: { id: { name, description, mine, vars: { "--bg": ..., "--branch-0": ...,
     /// "--branch-0-select": ... } } },
@@ -76,7 +76,7 @@ static partial class ThemeFile
         {
             var vars = new JsonObject();
             Dictionary<string, string>[]? branches = null;
-            string[]? palette = null;
+            var palette = new Dictionary<string, string>(StringComparer.Ordinal);
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (var cur = id; cur is not null;)
             {
@@ -93,13 +93,15 @@ static partial class ThemeFile
                 foreach (var (name, value) in t.Colours)
                     if (!vars.ContainsKey(names[name])) vars[names[name]] = value;
                 branches ??= t.Branches;
-                palette ??= t.Palette;
+                foreach (var (name, value) in t.Palette ?? []) palette.TryAdd(name, value);
                 cur = t.Base;
             }
             for (var i = 0; i < (branches?.Length ?? 0); i++)
                 foreach (var (name, value) in branches![i])
                     vars[name == "base" ? $"--branch-{i}" : $"--branch-{i}-{PaneColours[name]}"] = value;
-            for (var i = 0; i < (palette?.Length ?? 0); i++) vars[$"--colouring-{i}"] = palette![i];
+            // A name no theme in the chain sets keeps app.css's value.
+            foreach (var name in ContrastNames)
+                if (palette.TryGetValue(name, out var value)) vars[$"--colouring-{name}"] = value;
             themes[id] = new JsonObject
             {
                 ["name"] = theme.Name, ["description"] = theme.Description, ["mine"] = theme.Mine, ["vars"] = vars,
@@ -147,16 +149,17 @@ static partial class ThemeFile
         }
         else if (o["branches"] is not null) problems.Add($"{source}: \"branches\" needs a list of {BranchCount} colours.");
 
-        // The colouring palette (plan 46 3.3): PaletteCount colours, else the base's.
-        string[]? palette = null;
-        if (o["colouringPalette"] is JsonArray slots)
+        // The colouring colours (plan 46 3.3): { name: colour } for the names it changes; the others its base's.
+        Dictionary<string, string>? palette = null;
+        if (o["colouringColours"] is JsonObject named)
         {
-            var given = slots.Select(n => n is JsonValue v && v.TryGetValue<string>(out var s) && Colour().IsMatch(s.Trim()) ? s.Trim() : null).ToList();
-            if (given.Count != PaletteCount || given.Any(c => c is null))
-                problems.Add($"{source}: \"colouringPalette\" needs {PaletteCount} colours; its base's are used.");
-            else palette = given.ToArray()!;
+            palette = new(StringComparer.Ordinal);
+            foreach (var (name, value) in named)
+                if (!ContrastNames.Contains(name)) problems.Add($"{source}: \"colouringColours\" has no colour \"{name}\"; it has {string.Join(", ", ContrastNames)}.");
+                else if (value is JsonValue v && v.TryGetValue<string>(out var s) && Colour().IsMatch(s.Trim())) palette[name] = s.Trim();
+                else problems.Add($"{source}: \"colouringColours\" \"{name}\" is no colour; its base's is used.");
         }
-        else if (o["colouringPalette"] is not null) problems.Add($"{source}: \"colouringPalette\" needs a list of {PaletteCount} colours.");
+        else if (o["colouringColours"] is not null) problems.Add($"{source}: \"colouringColours\" needs {{ name: colour, ... }}.");
 
         return new Parsed(Text("name") ?? id, Text("description"), Text("base"), colours, branches, palette, mine);
     }

@@ -1,6 +1,7 @@
 // The shipped colouring sets (docs/plans/46-PLAN-colouring-sets.md 3.9): a colouring.json in your data folder replaces
-// this one whole; Manage colouring writes that one. Colours: a slot of the theme's colouring palette (0 blue, 1 green,
-// 2 orange, 3 red, 4 purple, 5 teal, 6 gold, 7 grey) or a colour of its own, with an intensity 0 to 100.
+// this one whole; Manage colouring writes that one. A colour: { named } (a theme colour: text, dimText, accent,
+// warning, background, sideBackground, bar, selection; or a Contrast colour: blue, green, orange, red, purple, teal,
+// gold, grey) or { colour: "#rrggbb" }, with an intensity 0 to 100.
 {
   "sets": [
     {
@@ -8,127 +9,189 @@
       "colourings": [
         {
           "name": "Archive files",
-          "text": {
-            "slot": 6,
-            "intensity": 100
-          },
           "lines": [
             {
-              "join": "and",
-              "open": 0,
               "close": 0,
-              "not": false,
-              "folders": true,
-              "files": true,
-              "field": "attributes",
               "cond": {
-                "op": "attrs",
                 "attrs": {
                   "Z": "has"
-                }
-              }
+                },
+                "op": "attrs"
+              },
+              "field": "attributes",
+              "files": true,
+              "folders": true,
+              "join": "and",
+              "not": false,
+              "open": 0
             }
-          ]
+          ],
+          "text": {
+            "named": "gold",
+            "intensity": 70
+          },
+          "bold": true
         },
         {
           "name": "Hidden",
-          "text": {
-            "slot": 7,
-            "intensity": 100
-          },
-          "italic": true,
           "lines": [
             {
-              "join": "and",
-              "open": 0,
               "close": 0,
-              "not": false,
-              "folders": true,
-              "files": true,
-              "field": "attributes",
               "cond": {
-                "op": "attrs",
                 "attrs": {
                   "H": "has"
-                }
-              }
+                },
+                "op": "attrs"
+              },
+              "field": "attributes",
+              "files": true,
+              "folders": true,
+              "join": "and",
+              "not": false,
+              "open": 0
+            },
+            {
+              "close": 0,
+              "cond": {
+                "op": "wild",
+                "text": ".*"
+              },
+              "field": "name",
+              "files": true,
+              "folders": true,
+              "join": "or",
+              "not": false,
+              "open": 0,
+              "orEmpty": false
             }
-          ]
+          ],
+          "text": {
+            "named": "grey",
+            "intensity": 100
+          },
+          "italic": true
         },
         {
           "name": "System",
-          "text": {
-            "slot": 3,
-            "intensity": 80
-          },
           "lines": [
             {
-              "join": "and",
-              "open": 0,
               "close": 0,
-              "not": false,
-              "folders": true,
-              "files": true,
-              "field": "attributes",
               "cond": {
-                "op": "attrs",
                 "attrs": {
                   "S": "has"
-                }
-              }
+                },
+                "op": "attrs"
+              },
+              "field": "attributes",
+              "files": true,
+              "folders": true,
+              "join": "and",
+              "not": false,
+              "open": 0
             }
-          ]
+          ],
+          "text": {
+            "named": "red",
+            "intensity": 80
+          }
+        },
+        {
+          "name": "Code",
+          "lines": [
+            {
+              "close": 0,
+              "cond": {
+                "op": "wild",
+                "text": "*.cs;*.pas;*.dfm;*.yml"
+              },
+              "field": "name",
+              "files": true,
+              "folders": true,
+              "join": "and",
+              "not": false,
+              "open": 0,
+              "orEmpty": false
+            }
+          ],
+          "text": {
+            "named": "teal",
+            "intensity": 100
+          }
+        },
+        {
+          "name": "Code main project",
+          "lines": [
+            {
+              "close": 0,
+              "cond": {
+                "op": "wild",
+                "text": "*.sln;*.slnx;*.proj;*.dproj;*.dpr"
+              },
+              "field": "name",
+              "files": true,
+              "folders": true,
+              "join": "and",
+              "not": false,
+              "open": 0,
+              "orEmpty": false
+            }
+          ],
+          "text": {
+            "named": "teal",
+            "intensity": 100
+          },
+          "bold": true
         },
         {
           "name": "Compressed",
-          "text": {
-            "slot": 0,
-            "intensity": 100
-          },
           "lines": [
             {
-              "join": "and",
-              "open": 0,
               "close": 0,
-              "not": false,
-              "folders": true,
-              "files": true,
-              "field": "attributes",
               "cond": {
-                "op": "attrs",
                 "attrs": {
                   "C": "has"
-                }
-              }
+                },
+                "op": "attrs"
+              },
+              "field": "attributes",
+              "files": true,
+              "folders": true,
+              "join": "and",
+              "not": false,
+              "open": 0
             }
-          ]
+          ],
+          "text": {
+            "named": "blue",
+            "intensity": 100
+          }
         },
         {
           "name": "Encrypted",
-          "text": {
-            "slot": 1,
-            "intensity": 100
-          },
           "lines": [
             {
-              "join": "and",
-              "open": 0,
               "close": 0,
-              "not": false,
-              "folders": true,
-              "files": true,
-              "field": "attributes",
               "cond": {
-                "op": "attrs",
                 "attrs": {
                   "E": "has"
-                }
-              }
+                },
+                "op": "attrs"
+              },
+              "field": "attributes",
+              "files": true,
+              "folders": true,
+              "join": "and",
+              "not": false,
+              "open": 0
             }
-          ]
+          ],
+          "text": {
+            "named": "green",
+            "intensity": 100
+          }
         }
       ]
     }
   ],
-  "default": null
+  "default": "Standard"
 }

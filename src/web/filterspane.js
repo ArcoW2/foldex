@@ -216,7 +216,7 @@ function drawLines() {
 
 function drawEditor() {
   const set = chosenSet(), line = set?.lines?.[chosenLine], box = manageEl.querySelector('.fl-editor');
-  drawLineEditor(box, line, set ? 'No lines: every item shows. Add makes one.' : '');
+  drawLineEditor(box, line, set ? 'No lines: every item shows. Add makes one.' : '', chosenLine);
 }
 
 // ---------- The buttons at the bottom ----------

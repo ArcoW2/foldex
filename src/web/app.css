@@ -18,14 +18,14 @@
   --branch-3: #bc4c00;
   --branch-4: #8250df;
   --branch-5: #0f7b7b;
-  --colouring-0: #0a5fc2;
-  --colouring-1: #1a7f37;
-  --colouring-2: #b35900;
-  --colouring-3: #c62828;
-  --colouring-4: #7a3fd0;
-  --colouring-5: #0f7b7b;
-  --colouring-6: #8a6d00;
-  --colouring-7: #6e7781;
+  --colouring-blue: #0550ae;
+  --colouring-green: #116329;
+  --colouring-orange: #a0410d;
+  --colouring-red: #b42318;
+  --colouring-purple: #6639ba;
+  --colouring-teal: #0b6262;
+  --colouring-gold: #6f5300;
+  --colouring-grey: #57606a;
   color-scheme: light;
 }
 
@@ -46,14 +46,14 @@
   --branch-3: #f0883e;
   --branch-4: #b392f0;
   --branch-5: #39c5bb;
-  --colouring-0: #6cb6ff;
-  --colouring-1: #6bd68a;
-  --colouring-2: #f0a050;
-  --colouring-3: #ff7b72;
-  --colouring-4: #c39bf5;
-  --colouring-5: #4fd1c5;
-  --colouring-6: #e3c35a;
-  --colouring-7: #9aa3ad;
+  --colouring-blue: #6cb6ff;
+  --colouring-green: #6bd68a;
+  --colouring-orange: #f0a050;
+  --colouring-red: #ff7b72;
+  --colouring-purple: #c39bf5;
+  --colouring-teal: #4fd1c5;
+  --colouring-gold: #e3c35a;
+  --colouring-grey: #9aa3ad;
   color-scheme: dark;
 }
 
@@ -1525,6 +1525,11 @@ dialog.pick-column { width: 26em; }
 .fl-not.on { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
 .fl-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; display: inline-flex; align-items: center; gap: 4px; }
 .fl-editor { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; padding: 6px 2px; border-top: 1px solid var(--border); }
+/* The line chosen's fields framed as its own (plan 46 3.8): an accent edge on the line in the list and on the box under
+   it, the box headed with the line. */
+.fl-editor.fl-framed { border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 4px; padding: 6px 8px; margin-top: 2px; }
+.fl-edhead { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fl-lines .fl-linerow.selected { box-shadow: inset 3px 0 var(--accent); }
 .fl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .fl-row .cs-caption { min-width: 5.5em; }
 .fl-check { white-space: nowrap; }
@@ -2574,7 +2579,15 @@ body[data-pane-inert-child] .pane:is(.tree, .list).child:not(.active) > .body * 
 
 /* Manage colouring (colouring.html, colouringpane.js; docs/plans/46-PLAN-colouring-sets.md 3.8): as Manage filters; the
    colourings in a list above the colouring chosen, each with a sample in its look (a row as a pane draws it). */
-.colouring-page .co-colourings { max-height: 12em; }
+.colouring-page .cs-set > .co-colourings-body { flex: none; height: var(--co-top, 9em); min-height: 48px; max-height: none; }
+/* The line between the colourings and the colouring chosen (colouringpane.js): dragged, the colourings' list higher or
+   lower; the colouring chosen takes the rest and scrolls. */
+.colouring-page .co-split { flex: none; height: 5px; margin: -2px 0; cursor: row-resize; border-top: 1px solid var(--border); }
+.colouring-page .co-split:hover { border-top-color: var(--accent); }
+.colouring-page .co-colouring { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
+.colouring-page .co-colouring[hidden] { display: none; }
+.colouring-page .co-colouring > .bm-body { flex: none; height: 7em; }
+.colouring-page .co-colouring > .fl-editor { flex: none; overflow: visible; }
 .colouring-page .co-row { display: flex; align-items: center; gap: 6px; }
 .colouring-page .co-row.co-off .cs-name { opacity: .55; }
 .colouring-page .co-row .cs-name { flex: 1; }
