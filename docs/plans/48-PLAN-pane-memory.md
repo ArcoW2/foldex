@@ -121,9 +121,19 @@ target).
 - Ctrl+C/Ctrl+V: works in the build with plan 47's merge of a pane's state (47 6.7): the snapshot of 2026-12-11
   13:52 shows 3 ids sent with 3 selected, and a copy that made 3. The selection reached the window through the same
   sync the merge now handles.
-- Drag between panes: the snapshot shows the drag going out with the 3 files (`dragOut`, `dragDone` with effect copy)
-  and no drop reaching the host. Whether the drop came with no files, or did not reach the page's handler, the drop's
-  notes (added after that snapshot) will show.
+- Drag between panes: the snapshot of 13:52 shows the drag going out with the 3 files and no drop reaching the host;
+  the one of 14:14 (with the drop's notes) shows no page getting a drop at all and the drag ending with effect 0
+  (nothing took it), while the cursor flickered between the no-drop sign and the drag image. Candidate, not
+  confirmed: WebView2 refuses a drag started by Foldex itself (the source page still holds the mouse press it cancelled
+  at the drag's start) as it comes back over Foldex. The record now notes per page the drag's enter, leave and over
+  (whether the page took it), and in the drag source each change of the effect the target reports with the window
+  under the mouse; one more drag and a snapshot confirm it or not.
+- The repair, once confirmed: a drop onto Foldex from Foldex itself not left to WebView2. When the drag ends with the
+  button released over a Foldex window (docked or floating) and nothing took it, the host asks that window's page for
+  the pane and folder under the mouse, and copies the files there (Shift held: moves), selected and focused as after a
+  paste. Over Foldex the drag shows clearly whether it copies or moves: a drag image of Foldex's own with a large
+  Copy or Move label, not the small sign Explorer draws [how: not yet designed]. Drags out to other programs and in
+  from them stay as they are.
 
 ### 3.7 Selected after a copy
 

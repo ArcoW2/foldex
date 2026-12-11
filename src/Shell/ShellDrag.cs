@@ -26,8 +26,10 @@ static class ShellDrag
             {
                 // Items inside an archive are only ever copied out, whatever keys are held (plan 45 3.6).
                 var inArchive = copyOnly || ids.Any(id => Archives.ArchiveOf(id) is { } a && !id.Equals(a, StringComparison.OrdinalIgnoreCase));
+                Foldex.Diagnostics.Note("drag.start", "items", ids.Count, "source", source);
                 var hr = Native.SHDoDragDrop(owner.Handle, data, dropSource,
                     inArchive ? Native.DropEffectCopy : Native.DropEffectCopy | Native.DropEffectMove | Native.DropEffectLink, out var effect);
+                Foldex.Diagnostics.Note("drag.end", "hr", hr, "effect", effect);
                 return hr < 0 ? (0, $"the drag failed (0x{hr:X8})", source) : (effect, null, source);
             }
             finally
@@ -73,10 +75,35 @@ static class ShellDrag
 
         public static bool ButtonDown() => (GetAsyncKeyState(VkLButton) & 0x8000) != 0 || (GetAsyncKeyState(VkRButton) & 0x8000) != 0;
 
-        public int QueryContinueDrag(bool fEscapePressed, uint grfKeyState) =>
-            fEscapePressed ? Cancel : ButtonDown() ? 0 : Drop;
+        public int QueryContinueDrag(bool fEscapePressed, uint grfKeyState)
+        {
+            var answer = fEscapePressed ? Cancel : ButtonDown() ? 0 : Drop;
+            if (answer != 0) Foldex.Diagnostics.Note("drag.continue", "escape", fEscapePressed, "answer", answer == Drop ? "drop" : "cancel");
+            return answer;
+        }
 
-        public int GiveFeedback(uint dwEffect) => UseDefaultCursors;
+        // The effect the target under the mouse reports, noted when it changes (plan 47; a drag onto Foldex itself
+        // flickered between none and copy, docs/plans/48-PLAN-pane-memory.md 3.6), with the window under the mouse.
+        uint lastEffect = uint.MaxValue;
+        public int GiveFeedback(uint dwEffect)
+        {
+            if (dwEffect != lastEffect)
+            {
+                GetCursorPos(out var at);
+                Foldex.Diagnostics.Note("drag.feedback", "effect", dwEffect, "x", at.X, "y", at.Y, "window", WindowFromPoint(at).ToString("X"));
+                lastEffect = dwEffect;
+            }
+            return UseDefaultCursors;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct Point { public int X, Y; }
+
+        [DllImport("user32.dll")]
+        static extern bool GetCursorPos(out Point point);
+
+        [DllImport("user32.dll")]
+        static extern IntPtr WindowFromPoint(Point point);
 
         [DllImport("user32.dll")]
         static extern short GetAsyncKeyState(int vKey);

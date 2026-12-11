@@ -192,6 +192,18 @@ diagWrap(ListView, 'reveal', (v, [path]) => note('list.reveal', { pane: v.id, pa
       firstMade: (m.op.made ?? []).slice(0, 20), error: m.op.error ?? null, aborted: !!m.op.aborted });
     return fileOpHere(m);
   };
+  // A drag over a page (plan 48 3.6): its enter and leave, and over it whether the page took it (its handler called
+  // preventDefault: a drop allowed) and what it said; noted when that or the element changes, at most every 250 ms.
+  let over = null;
+  addEventListener('dragenter', e => note('fileop.dragenter', { types: [...(e.dataTransfer?.types ?? [])], ...diagElement(e.target) }), true);
+  addEventListener('dragleave', e => { if (!e.relatedTarget) note('fileop.dragleave', diagElement(e.target)); }, true);
+  addEventListener('dragover', e => {
+    if (!diagOn()) return;
+    const now = { taken: e.defaultPrevented, effect: e.dataTransfer?.dropEffect ?? null, el: diagElement(e.target).el };
+    if (over && over.taken === now.taken && over.effect === now.effect && over.el === now.el && Date.now() - over.at < 250) return;
+    over = { ...now, at: Date.now() };
+    note('fileop.dragover', { ...now, files: e.dataTransfer?.files?.length ?? null, types: [...(e.dataTransfer?.types ?? [])] });
+  });
   // A drop on any page (its files and types, where), before the page's own handler; and what the host said of it.
   addEventListener('drop', e => note('fileop.drop', { files: e.dataTransfer?.files?.length ?? null, types: [...(e.dataTransfer?.types ?? [])],
     active: activePane, ...diagElement(e.target) }), true);

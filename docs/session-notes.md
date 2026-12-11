@@ -26,6 +26,7 @@ Done this session, all on `main`:
 Not yet checked in the app (plan 45): Windows' own password prompt for a zip, the Password... button for an archive
 read by 7-Zip, a drag out of such an archive, the lock and the greyed commands in a read-only archive.
 
-Seen once: the test suite failed one test of 374 and passed on four runs after; which test was not caught.
+Flaky: `ThumbnailTests.AThumbnailIsMadeOnceKeptAndMadeAgainWhenTheFileChanges` failed once (2026-12-11) and passed on three
+runs after; probably the one test seen failing once before.
 
 Untracked and not ours: `Examples/`.
