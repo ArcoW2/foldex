@@ -20,8 +20,9 @@ them, or among the files.
 
 ## 2. The solution, in brief
 
-An ordered list of colour rules, each a filter (a kept filter set, or lines of its own in the same editor) with a text
-colour, a background colour, bold and italic, each optional. The first rule an item passes that sets a property sets
+An ordered list of colour rules, each a filter with a text colour, a background colour, bold and italic, each optional.
+A rule's filter is a text field of names and attributes (`*.sql +readonly`), and/or a filter as the Filter has it (a
+kept set, or lines of its own with and, or, brackets): the same engine, which colours instead of hiding. The first rule an item passes that sets a property sets
 it. A colour is one for every theme: a colour of the theme's own rule palette (it follows the theme) or a colour of
 its own, with an intensity that mixes it with the row's normal text or background. Rules are tested on the page with
 the filter engine, on what the listing already gives. A setting says whether the text colour paints the whole row or
@@ -55,9 +56,29 @@ sorts archives shown as folders among the folders, after them, or among the file
 
 ### 3.1 The rules
 
-A rule: a name, a filter (the id of a kept filter set, or its own lines in the filter set format), a text colour, a
-background colour, bold, italic, and on/off. Each of the four may be unset: the rule leaves it to a later rule or the
-theme. Bold and italic are on, off or unset.
+A rule: a name, a filter (below), a text colour, a background colour, bold, italic, and on/off. Each of the four may
+be unset: the rule leaves it to a later rule or the theme. Bold and italic are on, off or unset.
+
+The filter of a rule has two parts, each optional, joined with and: an item matches when it passes both (an empty
+part passes everything; both empty, the rule matches nothing, so a new rule colours nothing by accident).
+
+- The text field. Names, separated by `;`: wildcards (`*`, `?`, as the Filter's Name matches line, `wildTest`) or an
+  extension (`.sql`) [open question 1: whether a bare word is an extension]; an item passes when it matches any of
+  them. Attributes, as words with `+` (must have) or `-` (must not have); an attribute not written: never mind. All
+  parts are joined with and. `*.sql +readonly`: items ending in `.sql` that are read-only. `+archive` (no names): every
+  archive file. `*.log;*.tmp -hidden`: log and tmp items that are not hidden. The words: `readonly`, `hidden`,
+  `system`, `compressed`, `encrypted`, `offline`, `link`, `archive` [open question 2: archive file or Windows'
+  archive bit], `folder` (`+folder`: only folders, `-folder`: only files); the Attributes column's letters too
+  (`+R`). Names and attributes are told apart by the `+` or `-` before a word after a space, so a name may hold
+  spaces. A word that is no attribute: the field marked wrong in Manage colours, the rule matches nothing until it is
+  fixed.
+- The filter as the Filter has it (`docs/plans/executed/32-PLAN-filter-sets.md`): a kept set by its id, or lines of
+  its own, edited in the Manage filters editor: any field, and/or, brackets, not.
+
+The text field is turned into lines of the same engine when the rules are read (a Name matches line of the names; an
+Attributes line, `has` and `not` per letter; an Or of the folders/files checks for `folder`), joined with and to the
+filter's lines, so one engine (`filters.js` filterEval) tests a rule as it filters a pane, only colouring instead of
+hiding. The text is kept as typed, not the lines made of it.
 
 A colour: either a slot of the theme's rule palette (3.2), or a colour of its own (`#rrggbb`); with an intensity, 0 to
 100%. 100% is the colour itself; lower mixes it with what the row would have without the rule (the theme's text
@@ -124,8 +145,8 @@ selection background [not yet checked how to measure that; a contrast ratio per 
 
 A pane, docked or floating (both, as every Manage... pane, `docs/plans/executed/14-PLAN-floating-panes.md` 3.7): the
 rules in their order on the left (on/off box, name, a sample in its colours and font), the chosen rule's editor on
-the right: name, filter (a kept set from a list, or Edit lines: the Manage filters editor), text colour, background
-colour, bold, italic. Move up/down, add, delete. Changes apply at once to every pane.
+the right: name, the filter's text field (names and attributes, 3.1), its filter (none, a kept set from a list, or
+Edit lines: the Manage filters editor), text colour, background colour, bold, italic. Move up/down, add, delete. Changes apply at once to every pane.
 
 The colour picker: the theme's rule palette as swatches, a colour of its own (a picker), none (unset), and the
 intensity (a slider, 0 to 100%), with a sample row showing the result on the current theme.
@@ -153,6 +174,9 @@ belong. As Grouping folders: the setting is the default, and a pane can choose i
 ### 3.10 Tests
 
 - Rules file: read, written, a missing set marked broken.
+- The text field: names with wildcards and extensions, any of them; `+` and `-` per attribute word and letter; names
+  and attributes joined with and; with the filter's lines joined with and; both empty matches nothing; an unknown
+  word marked wrong.
 - Colours: a palette slot resolves per theme; an intensity mixes with the row's text and background; 0% changes
   nothing.
 - By hand: a coloured row at a low intensity in a pane of another branch, of the active branch and the focused pane,
@@ -168,4 +192,9 @@ belong. As Grouping folders: the setting is the default, and a pane can choose i
 
 ## 4. Open questions
 
-None.
+1. The text field: is a bare word (`sql`, no dot, no wildcard) an extension (`*.sql`), or a whole name (so `Makefile`
+   matches the file Makefile)? Candidate: an extension, as "or just extensions" asks; a whole name without a dot then
+   needs a wildcard (`Makefile*`).
+2. `+archive`: the archive file of 3.3 (a zip, 7z, ...), as in "`+archive` with an empty filter field would mean all
+   archive files", or Windows' archive bit (`A` in the Attributes column)? Candidate: `archive` the archive file,
+   Windows' bit by its letter (`+A`) or `archivebit`.
