@@ -227,6 +227,13 @@ inactive and its page inert, so the target said no drop, the badge hidden, the a
 times a second. The badge is now shown and hidden with `ShowWindow(SW_SHOWNA)` and `SetWindowPos(SWP_NOACTIVATE)`
 and refuses activation by the mouse (`WM_MOUSEACTIVATE`). Not checked in the app by hand yet.
 
+The badge still blinked over a child pane: the snapshot of 20:55 (`71309f9`) shows no activation change any more,
+but the target answering no drop and copy in turn at the same place. With ignoreChildPaneActivationClick, the rows of
+a child pane that is not active answer no mouse (`data-pane-inert-child`); a drag lifts that on dragenter, and every
+dragleave without a related element put it back, also the ones that came from the rows starting or stopping to
+answer the mouse. Now only a dragleave that leaves the window does (`leavesWindow`, `app.js`), for the page's inert
+state too. Not checked in the app by hand yet.
+
 ### 6.6 Checks by hand
 
 The user checked in the app (2026-12-12): a drag onto another pane brought the files, with the files dragged

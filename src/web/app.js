@@ -4912,7 +4912,7 @@ const setInert = on => document.body.toggleAttribute('data-inert', on && setting
 // and Outlook); then only its dragover finds the page inert, which, inert, passes it by the panes.
 addEventListener('dragenter', () => setInert(false), true);
 addEventListener('dragover', () => { if (document.body.hasAttribute('data-inert')) setInert(false); }, true);
-addEventListener('dragleave', e => { if (!e.relatedTarget && activation.away) setInert(true); }, true);
+addEventListener('dragleave', e => { if (leavesWindow(e) && activation.away) setInert(true); }, true);   // leavesWindow: below
 // Files dragged where nothing of the page takes them: no drop (the browser would show the file in a window of its own).
 addEventListener('dragover', e => {
   if (e.defaultPrevented || !e.dataTransfer?.types.includes('Files')) return;
@@ -4975,9 +4975,13 @@ const setPaneInert = (on = true) => {
   document.body.toggleAttribute('data-pane-inert-root', on && !!settings.ignoreRootPaneActivationClick);
   document.body.toggleAttribute('data-pane-inert-child', on && !!settings.ignoreChildPaneActivationClick);
 };
-// A drag answers in every pane (a drop on a folder row of a pane that is not active).
+// A drag answers in every pane (a drop on a folder row of a pane that is not active), until it leaves the window: a
+// dragleave without a related element also comes when rows stop or start answering the mouse, which, taken as leaving,
+// made a child pane's rows go inert and back at every move, the drop there answered no and yes in turn and the drag's
+// badge blinked (docs/plans/executed/48-PLAN-pane-memory.md 6.5).
+const leavesWindow = e => !e.relatedTarget && (e.clientX <= 0 || e.clientY <= 0 || e.clientX >= innerWidth || e.clientY >= innerHeight);
 addEventListener('dragenter', () => setPaneInert(false), true);
-addEventListener('dragleave', e => { if (!e.relatedTarget) setPaneInert(); }, true);
+addEventListener('dragleave', e => { if (leavesWindow(e)) setPaneInert(); }, true);
 addEventListener('drop', () => setPaneInert(), true);
 addEventListener('dragend', () => setPaneInert(), true);
 addEventListener('pointerdown', e => {
