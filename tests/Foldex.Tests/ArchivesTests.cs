@@ -9,7 +9,7 @@ namespace Foldex.Tests;
 [CollectionDefinition("Archives", DisableParallelization = true)]
 public class ArchivesCollection;
 
-// Archives as folders (docs/plans/45-PLAN-archives-as-folders.md): which files are archives, an archive shown as a
+// Archives as folders (docs/plans/executed/45-PLAN-archives-as-folders.md): which files are archives, an archive shown as a
 // folder, and the inside listed past the folder cache. Zip and tar are made here; both are shell types on Windows 11.
 [Collection("Archives")]
 public class ArchivesTests : IDisposable

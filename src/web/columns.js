@@ -137,7 +137,7 @@ function naturalCompare(a, b) {
 const folderSizes = new Map();
 const sizeKey = p => (p.length > 3 ? p.replace(/\\+$/, '') : p).toLowerCase();
 // An entry keeps its key once worked out (`sizeK`): a sort on size asks for it in every comparison.
-// An archive shown as a folder (docs/plans/45-PLAN-archives-as-folders.md 3.3) keeps its file's size.
+// An archive shown as a folder (docs/plans/executed/45-PLAN-archives-as-folders.md 3.3) keeps its file's size.
 const folderSizeOf = x => x.folder && !x.archive && !x.up && x.id ? folderSizes.get(x.sizeK ??= sizeKey(x.id)) : undefined;
 
 // The value of an item's column to sort by: a number (sizes, dates, numbers, a property's raw value), a text, or null.
@@ -472,7 +472,7 @@ function columnValue(cell, k, text) {
 
 const linkMark = () => Object.assign(document.createElement('span'), { className: 'link', textContent: 'link' });
 
-// An archive shown as a folder (docs/plans/45-PLAN-archives-as-folders.md 3.3): a small box with a zip after its name,
+// An archive shown as a folder (docs/plans/executed/45-PLAN-archives-as-folders.md 3.3): a small box with a zip after its name,
 // in every view, so it is not taken for a folder on disk.
 const ArchiveMarkWidth = 16;
 function archiveMark() {

@@ -169,7 +169,7 @@ const VIEWERS = {
   properties: o => properties(o),
   locked: o => properties(o, `This file cannot be read: ${o.error}`),
   placeholder: o => properties(o, 'This file is in the cloud, not on this PC: previewing it would download it.', { label: 'Download and preview', kind: 'download' }),
-  // A file inside an archive larger than the size previewed at once (docs/plans/45-PLAN-archives-as-folders.md 3.7).
+  // A file inside an archive larger than the size previewed at once (docs/plans/executed/45-PLAN-archives-as-folders.md 3.7).
   archived: o => properties(o, 'This file is in an archive, and larger than the size set to preview at once.', { label: 'Show preview', kind: 'extract' }),
   // One that could not be extracted without asking: most likely protected by a password (plan 45 3.8).
   protected: o => properties(o, 'This file could not be extracted from the archive without asking: it may be protected by a password.',

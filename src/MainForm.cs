@@ -819,7 +819,7 @@ sealed class MainForm : Form
             }
             case "archivePassword":
             {
-                // An archive read by 7z.dll that wants a password (docs/plans/45-PLAN-archives-as-folders.md 3.8): asked
+                // An archive read by 7z.dll that wants a password (docs/plans/executed/45-PLAN-archives-as-folders.md 3.8): asked
                 // as a share's log-on is, kept for the session; the pane then lists or previews it again.
                 var path = msg["path"]!.GetValue<string>();
                 var ok = false;
@@ -1043,7 +1043,7 @@ sealed class MainForm : Form
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return null; }
                 }
                 var reachable = await NetworkGuard.Reachable(path);
-                // A file inside an archive (docs/plans/45-PLAN-archives-as-folders.md 3.7): read from a copy extracted to
+                // A file inside an archive (docs/plans/executed/45-PLAN-archives-as-folders.md 3.7): read from a copy extracted to
                 // Temp on a thread of its own, shown by its path in the archive. Up to the size set (`archiveKB`) at once;
                 // a larger one (or one whose size is not known) first says so, with Show preview (`extract`).
                 var file = path;

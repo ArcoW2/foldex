@@ -4,7 +4,7 @@ using Microsoft.Win32;
 
 namespace Foldex.Shell;
 
-/// <summary>Archives as folders (docs/plans/45-PLAN-archives-as-folders.md): with the setting archivesAsFolders on, an
+/// <summary>Archives as folders (docs/plans/executed/45-PLAN-archives-as-folders.md): with the setting archivesAsFolders on, an
 /// archive is a virtual folder in every pane and tree. An archive is a file of an archive type (Types); Windows' shell
 /// reads the types it has a folder handler for (3.2), the second reader the others (3.9). A path at or under an archive
 /// is listed past the folder cache (3.4).</summary>

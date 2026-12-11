@@ -30,7 +30,7 @@ static class ShellListing
         var batcher = new Batcher(batch);
         try
         {
-            // At or in an archive Windows' shell does not open: read by 7z.dll (docs/plans/45-PLAN-archives-as-folders.md 3.9).
+            // At or in an archive Windows' shell does not open: read by 7z.dll (docs/plans/executed/45-PLAN-archives-as-folders.md 3.9).
             if (Archives.ArchiveOf(location) is { } archive && !Archives.ByShell(archive))
             {
                 var (entries, error, password) = Archives.ListBySevenZip(location, foldersOnly, tree);

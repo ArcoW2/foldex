@@ -4,7 +4,7 @@ using Microsoft.Win32;
 
 namespace Foldex.Shell;
 
-/// <summary>The second reader (docs/plans/45-PLAN-archives-as-folders.md 3.9): 7-Zip's 7z.dll, when 7-Zip is installed,
+/// <summary>The second reader (docs/plans/executed/45-PLAN-archives-as-folders.md 3.9): 7-Zip's 7z.dll, when 7-Zip is installed,
 /// for the archive types Windows' shell does not open (lzh, arj, iso, ...). Read-only. 7z.dll has no registration: its
 /// classes are made through its CreateObject export, one class per format; the interfaces are COM-style (IUnknown, the
 /// vtable order of 7-Zip's IArchive.h and IStream.h). An archive is opened per call and closed again: nothing kept open,

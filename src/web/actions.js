@@ -43,7 +43,7 @@ function runAction(name, params = [], ctx = {}) {
 
 const anySelected = () => selectedIds().length > 0;
 const onDisk = () => selectedIds().length > 0 && selectedIds().every(id => /^[A-Za-z]:\\|^\\\\/.test(id));
-// Inside an archive (docs/plans/45-PLAN-archives-as-folders.md 3.6) only what the shell allows: an item it says cannot
+// Inside an archive (docs/plans/executed/45-PLAN-archives-as-folders.md 3.6) only what the shell allows: an item it says cannot
 // be deleted greys Delete, nothing in an archive is cut (a drag or a paste out of it copies), nothing is pasted or
 // made in a read-only one.
 const deletable = () => anySelected() && !selectedEntries().some(x => inArchiveItem(x) && x.canDelete === false);

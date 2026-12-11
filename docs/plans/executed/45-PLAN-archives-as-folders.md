@@ -1,6 +1,6 @@
 # Plan 45: Archives as folders
 
-Status: partly executed; see Status and 6. As built.
+Status: executed; see 6. As built.
 
 - 2026-12-10: draft.
 - 2026-12-10: partly executed: the setting, shell archive types found, shown as folders, listed inside.
@@ -8,6 +8,7 @@ Status: partly executed; see Status and 6. As built.
 - 2026-12-10: partly executed: changes and read-only, sizes and dates inside an archive.
 - 2026-12-10: partly executed: password for archives Windows opens.
 - 2026-12-11: partly executed: the second reader, 7z.dll, with its password.
+- 2026-12-11: executed.
 
 Builds on the shell listing (`src/Shell/ShellListing.cs` ListShell), the folder cache (plan 24), the own preview's
 zip listing (plan 04) and the network log-on (`src/Shell/NetLogon.cs`, the pane's "Log on..." in `src/web/app.js`).
@@ -25,7 +26,7 @@ out and previewed.
 A setting, Archives as folders (off by default). On, an archive is a virtual folder in every pane and tree: double-click
 and Enter open it, a tree shows it with an expander, its right-click menu stays the file's own (7-Zip and the like
 still there). Types Windows' shell opens as folders are listed and changed through the shell, as far as the shell
-allows; other types are read read-only by 7-Zip's `7z.dll` when installed, else by a managed library. A pane showing an archive it cannot change shows a
+allows; other types are read read-only by 7-Zip's `7z.dll` when it is installed, and stay files when it is not. A pane showing an archive it cannot change shows a
 read-only mark in its head. Previews and copies out extract on a worker thread, never stalling the window; a second
 setting sets the size up to which a preview extracts at once; a larger file waits for a button in the preview. A password
 is asked in the pane, as a network log-on is.
@@ -46,14 +47,10 @@ is asked in the pane, as a network log-on is.
 | Password, shell | A preview that cannot be extracted silently offers Extract with password..., which lets the shell ask | 3.8; 6.7 |
 | Other types, 7-Zip | Types the shell does not open read by 7z.dll when 7-Zip is installed: listed, previewed, copied and dragged out, read-only | 3.9; 6.8 |
 | Password, 7-Zip | An archive read by 7z.dll that wants a password: Password... in the pane, asked and kept for the session | 3.8; 6.8 |
+| Open and walk | Double-click, Enter, Backspace, Up, address bar, history, reveal into and out of an archive: the generic folder code, used as is | 3.5 |
+| Tests | Automated (`ArchivesTests`) and by hand in the app | 3.10; 6 |
 
 ### Not yet built
-
-| Part | What | Waits for | Reference |
-|---|---|---|---|
-| Open and walk | Double-click, Enter, Backspace, Up, address bar, history, reveal into and out of an archive: the generic folder code, to be checked in the app | -- | 3.5 |
-| Managed reader | A managed library read when 7-Zip is not installed | question 1 | 3.9 |
-| Tests | Automated and by hand | the parts above | 3.10 |
 
 ## 3. Details
 
@@ -173,18 +170,15 @@ the session, per archive, never written to disk.
 
 ### 3.9 Other types
 
-Types the shell does not open (lzh, lha, arj, iso and any type whose shell handler is gone) are read by a second
-reader, read-only:
+Types the shell does not open (lzh, lha, arj, iso, wim and any type whose shell handler is gone) are read by 7-Zip's
+`7z.dll` when 7-Zip is installed, read-only. It is found through its install folder in the registry
+(`HKLM\SOFTWARE\7-Zip` Path, here `C:\Program Files\7-Zip\`; a 32-bit install [not yet checked]). It reads most
+formats, lzh, arj and iso among them. Its interface (IInArchive and friends) is COM-style without registration:
+declared by hand in Foldex and loaded with its CreateObject export. Only a `7z.dll` of the same bitness as Foldex
+(x64) is used.
 
-- 7-Zip's `7z.dll` when 7-Zip is installed (found through its install folder in the registry,
-  `HKLM\SOFTWARE\7-Zip` Path, here `C:\Program Files\7-Zip\`; a 32-bit install [not yet checked]). It reads
-  most formats, lzh, arj and iso among them. Its interface (IInArchive and friends) is COM-style without registration:
-  declared by hand in Foldex and loaded with its CreateObject export. Only a `7z.dll` of the same bitness as Foldex
-  (x64) is used.
-- Otherwise a managed library shipped with Foldex. Candidate: SharpCompress [not yet checked which formats it reads,
-  whether it reads lzh, and that its licence fits]. With it fewer types open than with 7-Zip; the rest stay files.
-
-The reader for a type is chosen once per session. A type neither reader opens stays a file.
+Without 7-Zip those types stay files: Windows itself opens zip, cab, rar, 7z, tar, gz, bz2, xz and zst, so what is
+left is rare, and a library shipped with Foldex for it is not worth the dependency.
 
 ### 3.10 Tests
 
@@ -209,10 +203,7 @@ The reader for a type is chosen once per session. A type neither reader opens st
 
 ## 4. Open questions
 
-1. The managed reader for a PC without 7-Zip: still wanted? On Windows 11 the shell itself opens zip, cab,
-   rar, 7z, tar, gz, bz2, xz and zst, so without 7-Zip only lzh, arj, iso, wim, rpm and deb are left. Which of those
-   a managed library reads is [not yet checked] (the candidate, SharpCompress: its formats and licence too), and it is
-   a NuGet dependency shipped with Foldex. Suggestion: drop it; without 7-Zip those types stay files.
+None.
 
 ## 5. Not used
 
