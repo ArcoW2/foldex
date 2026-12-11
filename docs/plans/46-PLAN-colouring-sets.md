@@ -7,7 +7,7 @@ Status: partly executed; see Status and 6. As built.
 - 2026-12-11: partly executed: the colouring file, the palette, a set per pane, testing, drawing, Manage colouring, the shipped set.
 - 2026-12-11: partly executed: the attribute picker.
 - 2026-12-11: partly executed: the colouring window, named colours, the shipped set, columns per colouring, values asked for colouring, link kinds.
-- 2026-12-12: partly executed: shipped sets beside yours, hard links.
+- 2026-12-12: partly executed: shipped sets beside yours, hard links, selection contrast.
 
 Builds on the filter sets (`docs/plans/executed/32-PLAN-filter-sets.md`: lines on name, extension, size, dates,
 attributes and more, kept by name, used per pane; the engine `src/web/filters.js`; the window Manage filters,
@@ -61,13 +61,13 @@ link only when a filter or colouring asks for it.
 | Columns per colouring | All (the full line) or a selection of columns and the icon; the look per place; the setting `colouringText` gone | 3.1; 3.6; 3.7; 3.8; 6.9 |
 | Values asked for colouring | The Git status and Windows' properties a pane's set tests, read as if their column were shown | 3.6; 6.9 |
 | Link kinds | A reparse point's kind by its tag: symbolic link, junction, cloud file, other; each its own letter | 3.13; 6.10 |
+| Selection contrast | A colouring's text colour dropped on a selected item where it reads below 3:1 on the selection background | 3.7; 6.14 |
 | Hard links | K, a file with more than one name, read only for a line that tests it, as a Windows property is; a column Hard links | 3.13; 6.13 |
 
 ### Not yet built
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
-| Selection contrast | A colouring's text colour dropped on a selected row where it is too close to the selection background | -- | 3.7 |
 | Checks by hand | Manage colouring docked and floating, the drawing, the palette per theme | a build | 3.11 |
 
 ## 3. Details
@@ -181,8 +181,9 @@ there. In an icon view the name's look is Name's.
 The backgrounds lie under the row's own states. The stripes of odd rows (`rowLines` stripes) and the sort columns'
 tint lie over a colouring's background as over the pane's, so coloured odd and even rows still differ and a coloured
 sorted cell keeps its tint. Selected and focused rows keep
-the theme's selection background, so a selection always shows; the text colour stays unless it is too close to the
-selection background [not yet checked how to measure that; a contrast ratio per theme is the candidate].
+the theme's selection background, so a selection always shows; the text colour stays unless it reads below a contrast ratio of 3:1 (WCAG's for large text
+and interface parts) on the selection background: then that cell or name shows the theme's text; bold and italic
+stay. Measured on the colours drawn (the mixes resolved), when the items are drawn.
 
 ### 3.8 Manage colouring
 
@@ -443,4 +444,12 @@ or a colouring set's fields are asked (`paneFilterFields`, `colouringFields`, th
 `filterLine` waits for the value and adds K for a file with more than one name. The picker shows the tortoise after a
 slow attribute's name (`filterlines.js`). Tests: `LinksTests.AHardLinkedFileHasTwoNames`,
 `ColouringTests.AHardLinkIsASlowAttribute`; the suite (397) passes. Not checked in the app by hand yet.
+
+### 6.14 Selection contrast
+
+`keepSelectionReadable` (`app.js`), after each drawing of a tree, a list, icons and thumbnails: for every element with
+a colouring's text colour in a selected item in view, the computed colour against the item's computed background
+(`colouringContrast`, `colouring.js`: rgb(), rgba(), color(srgb)); below 3:1 its `c-text` taken off. A selection
+that changes colour without a drawing (the pane losing the focus) is not measured again until the next drawing.
+Tests: `ColouringTests.TheContrastOfComputedColours`; the suite (398) passes. Not checked in the app by hand yet.
 

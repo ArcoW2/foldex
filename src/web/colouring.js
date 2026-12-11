@@ -84,3 +84,23 @@ function colouringOn(el, look, parts = { text: true, back: true }) {
   if (parts.text && look.bold !== undefined) el.classList.add(look.bold ? 'c-bold' : 'c-unbold');
   if (parts.text && look.italic !== undefined) el.classList.add(look.italic ? 'c-italic' : 'c-upright');
 }
+
+// The contrast ratio (WCAG) of two computed CSS colours, as getComputedStyle gives them: rgb(), rgba() or
+// color(srgb r g b); null when one cannot be read (3.7: a colouring's text on a selected item).
+function colouringContrast(a, b) {
+  const rgb = s => {
+    let m = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/.exec(s ?? '');
+    if (m) return [m[1], m[2], m[3]].map(v => Number(v) / 255);
+    m = /^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/.exec(s ?? '');
+    return m ? [m[1], m[2], m[3]].map(Number) : null;
+  };
+  const lum = c => {
+    const [r, g, bl] = c.map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const x = rgb(a), y = rgb(b);
+  if (!x || !y) return null;
+  const [hi, lo] = [lum(x), lum(y)].sort((p, q) => q - p);
+  return (hi + 0.05) / (lo + 0.05);
+}
+

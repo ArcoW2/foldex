@@ -421,6 +421,16 @@ function colourRow(el, id, x, places) {
   if (parts) colouringOn(el, parts.line, { back: true });
   return parts;
 }
+// A selected item's coloured text that reads too poorly on the selection's background (3.7: below 3:1, WCAG's ratio
+// for large text and interface parts): the colouring's text colour dropped there, the theme's text instead; bold and
+// italic stay. Checked when drawn, for the selected items in view only.
+function keepSelectionReadable(box) {
+  for (const el of box.querySelectorAll('.selected .c-text')) {
+    const ratio = colouringContrast(getComputedStyle(el).color, getComputedStyle(el.closest('.selected')).backgroundColor);
+    if (ratio != null && ratio < 3) el.classList.remove('c-text');
+  }
+}
+
 // What a tile or a thumbnail shows, for its colouring.
 const TilePlaces = ['icon', 'name'];
 // A cell (`col` its column), a name ('name') or an icon ('icon') of a coloured item: its look; a background only where
@@ -1543,6 +1553,7 @@ class TreeView {
       nodes.push(row);
     }
     this.rows.replaceChildren(...nodes);
+    keepSelectionReadable(this.rows);
     askIcons(missing, []);
     if (noProps.length) this.askProps(noProps, propNames);
     // Folder sizes (plan 37): the folders drawn asked about once; with the setting on, counted.
@@ -2202,6 +2213,7 @@ class ListView {
       nodes.push(tile);
     }
     this.rows.replaceChildren(...nodes);
+    keepSelectionReadable(this.rows);
     askIcons(missing, own, 48);
   }
 
@@ -2268,6 +2280,7 @@ class ListView {
       nodes.push(el);
     });
     this.rows.replaceChildren(...nodes);
+    keepSelectionReadable(this.rows);
     for (const key of imgs.keys()) if (!used.has(key)) imgs.delete(key);
     askIcons(missing, [], 48);
     if (noProps.length) this.askProps(noProps, wanted);
@@ -2651,6 +2664,7 @@ class ListView {
       nodes.push(row);
     }
     this.rows.replaceChildren(...nodes);
+    keepSelectionReadable(this.rows);
     askIcons(missing, own);
     if (noProps.length) this.askProps(noProps, propNames);
   }

@@ -260,4 +260,16 @@ public class ColouringTests : IDisposable
             """);
         Assert.Equal("""["wait",true,false,true,false,["attributes","Foldex.HardLinks"],["attributes"]]""", r.GetRawText());
     }
+
+    // Selection contrast (3.7): the ratio of two computed colours, rgb() or color(srgb); black on white 21, a colour on
+    // itself 1, what cannot be read none.
+    [Fact]
+    public void TheContrastOfComputedColours()
+    {
+        var r = Run("""
+            [colouringContrast('rgb(0, 0, 0)', 'rgb(255, 255, 255)'), colouringContrast('color(srgb 0.5 0.5 0.5)', 'rgba(128, 128, 128, 0.5)') < 1.01,
+             colouringContrast('rgb(0, 0, 0)', 'transparent')]
+            """);
+        Assert.Equal("""[21,true,null]""", r.GetRawText());
+    }
 }
