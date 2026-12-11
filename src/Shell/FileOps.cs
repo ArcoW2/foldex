@@ -27,6 +27,9 @@ sealed class FileOps
         public List<string[]> Moved { get; } = [];
         /// <summary>The copies made (their parsing names), so a pane can select what was pasted or dropped.</summary>
         public List<string> Made { get; } = [];
+        /// <summary>The name of the item focused where the items came from (a paste, a drop): its copy gets the focus
+        /// (docs/plans/48-PLAN-pane-memory.md 3.7).</summary>
+        public string? Focus { get; set; }
         /// <summary>A new folder or file: its parsing name, so the page can rename it at once.</summary>
         public string? Created { get; set; }
         /// <summary>Done once it is finished (a macro's copy or move waits for it, plan 39 3.4).</summary>
@@ -40,6 +43,7 @@ sealed class FileOps
             ["moved"] = Finished ? new JsonArray(Moved.Select(m => (JsonNode?)new JsonArray(m[0], m[1])).ToArray()) : null,
             ["created"] = Finished ? Created : null,
             ["made"] = Finished ? new JsonArray(Made.Select(m => (JsonNode?)m).ToArray()) : null,
+            ["focus"] = Focus,
         };
     }
 

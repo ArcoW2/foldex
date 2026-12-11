@@ -11,7 +11,7 @@
 const PagedKinds = new Set(['tree', 'list', 'scrap']);
 // What of a pane this page decides (its connections, its place, its history, its name); the rest its page does.
 const WindowFields = ['id', 'source', 'colour', 'pinned', 'activeKey', 'lastKey', 'lastChild', 'away', 'floating', 'floatBounds',
-  'histories', 'recall', 'kind', 'fixed', 'info', 'path', 'name'];
+  'histories', 'recall', 'kind', 'fixed', 'info', 'path', 'name', 'focusIn'];
 // The actions that run in the page of the active pane: they work on its rows themselves.
 const PageActions = new Set(['item.rename', 'folder.new', 'file.new', 'file.merge']);
 // The methods of a stand-in answered here, from what its page told: they read the layout and that only.

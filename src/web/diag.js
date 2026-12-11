@@ -181,21 +181,24 @@ diagWrap(ListView, 'reveal', (v, [path]) => note('list.reveal', { pane: v.id, pa
   post = msg => {
     if (diagOn() && FileOpsSent.has(msg?.op)) {
       const v = activeView?.();
-      note('fileop.send', { op: msg.op, kind: msg.kind ?? null, ids: msg.ids?.length ?? null, first: (msg.ids ?? []).slice(0, 20), target: msg.target ?? null,
+      note('fileop.send', { op: msg.op, opKind: msg.kind ?? null, ids: msg.ids?.length ?? null, first: (msg.ids ?? []).slice(0, 20), target: msg.target ?? null,
         active: activePane, selected: v?.selected?.size ?? null, focus: v && layout.pane(v.id) ? layout.state(v.id).focus ?? null : null });
     }
     return postHere(msg);
   };
   const fileOpHere = events.fileOp;
   events.fileOp = m => {
-    if (m.op?.finished) note('fileop.done', { kind: m.op.kind, items: m.op.items ?? null, ids: m.op.ids?.length ?? null, made: m.op.made?.length ?? null,
+    if (m.op?.finished) note('fileop.done', { opKind: m.op.kind, items: m.op.items ?? null, ids: m.op.ids?.length ?? null, made: m.op.made?.length ?? null,
       firstMade: (m.op.made ?? []).slice(0, 20), error: m.op.error ?? null, aborted: !!m.op.aborted });
     return fileOpHere(m);
   };
-  for (const name of ['clipboardDone', 'dragDone']) {
+  // A drop on any page (its files and types, where), before the page's own handler; and what the host said of it.
+  addEventListener('drop', e => note('fileop.drop', { files: e.dataTransfer?.files?.length ?? null, types: [...(e.dataTransfer?.types ?? [])],
+    active: activePane, ...diagElement(e.target) }), true);
+  for (const name of ['clipboardDone', 'dragDone', 'dropped']) {
     const here = events[name];
     events[name] = m => {
-      note(`fileop.${name}`, { error: m.error ?? null, effect: m.effect ?? null });
+      note(`fileop.${name}`, { error: m.error ?? null, effect: m.effect ?? null, count: m.count ?? null, target: m.target ?? null });
       return here?.(m);
     };
   }

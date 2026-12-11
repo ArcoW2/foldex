@@ -10,6 +10,7 @@
 
 const Branches = [0, 1, 2, 3, 4, 5];   // as many as a theme's list (ThemeFile.BranchCount)
 const HistoryMax = 100;                 // steps per history
+const FocusStoreMax = 500;              // folders per pane in its focus store (docs/plans/48-PLAN-pane-memory.md 3.1)
 
 // The folder a step shows: a tree's focused folder, a list's location.
 const placeOf = (kind, s) => ((kind === 'tree' ? s.focus : s.location) ?? '').toLowerCase();
@@ -288,14 +289,17 @@ class Layout {
         s.focus = null;
         s.selection = [];
         const was = recall ? this.lastStepIn(f.id, item.id) : null;
+        // Not from history: what the follower had there last, from its focus store (plan 48 3.2).
+        const kept = was ? null : this.recalled(f.id, item.id);
         s.focusAt = null;
-        if (was) {
-          s.focus = was.focus;
-          s.focusAt = was.focusAt ?? null;
-          s.selection = [...was.selection];
-          f.recall = true;
+        if (was || kept) {
+          s.focus = (was ?? kept).focus;
+          s.focusAt = (was ?? kept).focusAt ?? null;
+          s.selection = [...(was ?? kept).selection];
+          s.keepSelection = true;   // the list selects it again once the folder is read (app.js ListView.done)
+          if (was) f.recall = true;
         }
-        updates.push(was ? { pane: f.id, location: item.id, recalled: true } : { pane: f.id, location: item.id });
+        updates.push(was || kept ? { pane: f.id, location: item.id, recalled: true } : { pane: f.id, location: item.id });
         // Nothing is focused in the follower now: its own followers stay as they are, a preview empties.
         for (const g of this.followers(f.id, this.keyOf(f.id)))
           if (g.kind === 'preview' && !g.pinned) updates.push({ pane: g.id, show: null });
@@ -341,6 +345,7 @@ class Layout {
   record(id) {
     const pane = this.pane(id);
     if (!pane || pane.kind === 'preview') return false;
+    this.remember(id);
     const s = this.state(id), h = this.history(id);
     const step = stepOf(s);
     const place = placeOf(pane.kind, step);
@@ -356,10 +361,11 @@ class Layout {
   }
 
   // The current step updated with the pane's state now (its focus moved), while the pane is still in that step's
-  // place; never a new step (that waits for record, once things rest).
+  // place; never a new step (that waits for record, once things rest). The focus store too.
   keepStep(id) {
     const pane = this.pane(id);
     if (!pane || pane.kind === 'preview') return;
+    this.remember(id);
     const h = this.history(id), step = stepOf(this.state(id));
     if (h.at >= 0 && placeOf(pane.kind, step) && placeOf(pane.kind, h.steps[h.at]) === placeOf(pane.kind, step)) h.steps[h.at] = step;
   }
@@ -387,6 +393,42 @@ class Layout {
     Object.assign(this.state(p), { location: to.location, focus: to.focus, focusAt: to.focusAt ?? null, selection: [...to.selection] });
     this.pane(p).recall = true;
     return p;
+  }
+
+  // The focus store (docs/plans/48-PLAN-pane-memory.md 3.1): per pane, per folder (a list's, a child tree's), the item
+  // focused there last, its place in the order and the selection; the folder used last at the end, the one used
+  // longest ago dropped past FocusStoreMax. Kept on the pane, so it goes with the layout into the project.
+  remember(id) {
+    const pane = this.pane(id);
+    if (!pane || !(pane.kind === 'list' || pane.kind === 'tree' && pane.source !== null)) return;
+    const s = this.state(id);
+    if (!s.location || !s.focus) return;
+    const store = pane.focusIn ??= {}, key = s.location.toLowerCase();
+    delete store[key];
+    store[key] = { focus: s.focus, ...(Number.isInteger(s.focusAt) ? { focusAt: s.focusAt } : {}), selection: [...(s.selection ?? [])] };
+    const keys = Object.keys(store);
+    for (let i = 0; i < keys.length - FocusStoreMax; i++) delete store[keys[i]];
+  }
+
+  // A new tab as a copy of a pane (docs/plans/48-PLAN-pane-memory.md 3.4, 3.5): its own settings (all but its
+  // connections, id, branch, place, name and pin), the state it shows (with its selection to be selected again), its
+  // focus store and its history. A child's Back uses its parent's history for its branch: when that parent goes its
+  // own way, its history for the pane's branch is copied for the tab's, so Back in the tab goes where Back in the
+  // pane would. From then on each goes its own way.
+  copyPane(from, to) {
+    const a = this.pane(from), b = this.pane(to), copy = x => JSON.parse(JSON.stringify(x));
+    const NotCopied = new Set(['id', 'source', 'colour', 'activeKey', 'lastKey', 'lastChild', 'away', 'floating', 'floatBounds', 'recall',
+      'name', 'pinned', 'states', 'histories']);
+    for (const [k, v] of Object.entries(a)) if (!NotCopied.has(k) && v !== undefined) b[k] = copy(v);
+    Object.assign(this.state(to), copy(this.state(from)), { keepSelection: true });
+    b.histories = { [this.keyOf(to)]: copy(this.history(from)) };
+    const parent = a.source !== null && b.source === a.source && this.ownWay(a.source) ? this.pane(a.source) : null;
+    if (parent?.histories?.[a.colour]) parent.histories[b.colour] = copy(parent.histories[a.colour]);
+  }
+
+  // What a pane's focus store has of a folder, or null.
+  recalled(id, folder) {
+    return (folder && this.pane(id)?.focusIn?.[folder.toLowerCase()]) ?? null;
   }
 
   // The last step of a pane's history in a folder, or null.

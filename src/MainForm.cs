@@ -538,6 +538,7 @@ sealed class MainForm : Form
                 var (paths, notCopied) = await Task.Run(() => Shell.Archives.CopiesFor(ids));
                 if (notCopied is not null) { Post(new JsonObject { ["event"] = "dragDone", ["effect"] = 0, ["error"] = notCopied, ["source"] = null }); break; }
                 var fromArchive = !paths!.SequenceEqual(ids);
+                dragFocus = FocusedOf(ids, paths!, msg["focus"]?.GetValue<string>());   // before the drag: a drop here comes during it
                 var (effect, error, source) = ShellDrag.Start(this, paths!, copyOnly: fromArchive);
                 Post(new JsonObject { ["event"] = "dragDone", ["effect"] = effect, ["error"] = error, ["source"] = source });
                 break;
@@ -560,19 +561,22 @@ sealed class MainForm : Form
                 break;
             case "drop":
                 // Files from Explorer onto a folder of the page: copied there (the spike's rule; plan 03 decides more).
+                Diagnostics.Note("host.drop", "files", files.Length, "first", files.FirstOrDefault(), "target", msg["target"]?.GetValue<string>(),
+                    "types", msg["types"]?.ToJsonString());
                 Post(new JsonObject
                 {
                     ["event"] = "dropped", ["count"] = files.Length,
                     ["types"] = msg["types"]?.DeepClone(), ["target"] = msg["target"]?.DeepClone(),
                 });
                 if (files.Length > 0 && msg["target"]?.GetValue<string>() is { } target && !RefusedReadOnly(target))
-                    app.FileOps.Start("copy", files, target, Handle, false);
+                    app.FileOps.Start("copy", files, target, Handle, false).Focus = FocusOf(dragFocus, files);
                 break;
             case "clipboard":
                 // Copy and cut as Explorer puts them on the clipboard: the files, and whether a paste moves them.
             {
                 // Out of an archive read by 7-Zip (plan 45 3.9): extracted first, off this thread, and those copies put.
                 var (paths, notCopied) = await Task.Run(() => Shell.Archives.CopiesFor(ids));
+                if (notCopied is null) clipboardFocus = FocusedOf(ids, paths!, msg["focus"]?.GetValue<string>());
                 Post(new JsonObject { ["event"] = "clipboardDone", ["error"] = notCopied ?? ShellClipboard.Put(paths!, msg["kind"]!.GetValue<string>() == "cut") });
                 break;
             }
@@ -770,8 +774,8 @@ sealed class MainForm : Form
                 else if (RefusedReadOnly(msg["target"]!.GetValue<string>())) { }
                 // Out of an archive a cut copies (3.6): the archive is never emptied by a paste.
                 else if (move && onClipboard.Any(f => Shell.Archives.ArchiveOf(f) is { } a && !f.Equals(a, StringComparison.OrdinalIgnoreCase)))
-                    app.FileOps.Start("copy", onClipboard, msg["target"]!.GetValue<string>(), Handle, false);
-                else app.FileOps.Start(move ? "move" : "copy", onClipboard, msg["target"]!.GetValue<string>(), Handle, false);
+                    app.FileOps.Start("copy", onClipboard, msg["target"]!.GetValue<string>(), Handle, false).Focus = FocusOf(clipboardFocus, onClipboard);
+                else app.FileOps.Start(move ? "move" : "copy", onClipboard, msg["target"]!.GetValue<string>(), Handle, false).Focus = FocusOf(clipboardFocus, onClipboard);
                 break;
             }
             case "setSetting":
@@ -1332,6 +1336,20 @@ sealed class MainForm : Form
         answer["hostMs"] = clock.ElapsedMilliseconds;
         Post(answer);
     }
+
+    // The item focused where items were copied, cut or dragged from (docs/plans/48-PLAN-pane-memory.md 3.7): its name, with the
+    // files that went; a paste or a drop of those same files gives it to the operation, so the copy of that item gets
+    // the focus where they arrive. Files from another program (the clipboard replaced) do not match: the first arrived.
+    (string[] Files, string Name)? clipboardFocus, dragFocus;
+
+    static (string[] Files, string Name)? FocusedOf(List<string> ids, IReadOnlyList<string> paths, string? focus)
+    {
+        var at = focus is null ? -1 : ids.FindIndex(i => i.Equals(focus, StringComparison.OrdinalIgnoreCase));
+        return at < 0 || at >= paths.Count ? null : ([.. paths], Path.GetFileName(Path.TrimEndingDirectorySeparator(paths[at])));
+    }
+
+    static string? FocusOf((string[] Files, string Name)? kept, IReadOnlyList<string> files) =>
+        kept is { } k && k.Files.Length == files.Count && k.Files.Zip(files).All(p => p.First.Equals(p.Second, StringComparison.OrdinalIgnoreCase)) ? k.Name : null;
 
     // A drop or paste into an archive that takes no changes (plan 45 3.6): refused, said in the status line.
     bool RefusedReadOnly(string target)

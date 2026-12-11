@@ -4,6 +4,7 @@ Status: partly executed; see Status and 6. As built.
 
 - 2026-12-11: draft.
 - 2026-12-11: partly executed: the record of copies (3.6).
+- 2026-12-11: partly executed: the focus store, opening a folder, a new tab as a copy, the selection and focus after a copy.
 
 Builds on the history per pane (`docs/plans/executed/17-PLAN-history-per-pane.md`: steps with focus, its place in the
 order `focusAt`, selection; `Layout.lastStepIn`, recall on Back), the tabs (`docs/plans/executed/12-PLAN-docking-and-pane-menu.md`:
@@ -14,24 +15,25 @@ with it). LexPen has no panes of folders, focus per folder or tabs that copy a p
 ## 1. What the plan is about
 
 - A pane that opens a folder again starts on its first item. Only Back and Forward (the history) and Up (the folder
-  come from) bring a focus back. The user wants each pane to remember, per folder, the item it had focused, also
-  beyond its history: opened again by any way, the folder shows that item focused, or when it is gone the item now
-  in its place in the order.
+  come from) bring a focus back. The user wants each pane to remember, per folder, the item it had focused and what
+  was selected, also beyond its history: opened again by any way, the folder shows that item focused and those
+  selected, or when the item is gone the item now in its place in the order.
 - New tab makes a tab that does not copy the pane it was made from: a child's tab follows its parent's focused
   folder with nothing focused or selected and no history; a root's tab opens the folder anew. The user wants an
   exact copy of the pane as it is: its folder, focused and selected items, and its history.
 - Copying into a pane does not work as it should. Reported (2026-12-11): Ctrl+C on several selected files in one
-  pane, Ctrl+V in another pane, copies only the focused file; dragging files from one pane onto another copies
-  nothing. And the files copied in are to be selected when the copy is done.
+  pane, Ctrl+V in another pane, copied only the focused file; dragging files from one pane onto another copies
+  nothing. The files copied in are to be selected when the copy is done, with the copy of the file that was focused
+  where they came from focused.
 
 ## 2. The solution, in brief
 
-Each pane keeps a store of its own, kept with the project: per folder the item last focused there and its place in
-the order, the folders used longest ago dropped past a limit. Every way a pane opens a folder (following its parent,
-a path, a drive, a bookmark, a double-click) takes the focus from it, after Back's recall and Up's folder come from.
-New tab copies the pane whole: its settings, the state it shows, its history for the branch shown and its store. The
-copy and drag defects are caught with plan 47's record (now noting what each copy, paste, drag and drop sends and how
-it ends), each fixed with a test; then the selection after a copy is checked in each way of copying in.
+Each pane keeps a store of its own, kept with the project: per folder the item last focused there, its place in the
+order and the selection, the 500 folders used last. Every way a pane opens a folder (following its parent, a path, a
+drive, a bookmark, a double-click) takes the focus and selection from it, after Back's recall and Up's folder come
+from. New tab copies the pane whole: its settings, the state it shows, its history and its store; a child's tab then
+follows its parent as any child. The copy and drag defects are caught with plan 47's record, each fixed with a test.
+What a copy brings into a list or a tree is selected, the copy of the item focused at the source focused.
 
 ## Status
 
@@ -40,106 +42,114 @@ it ends), each fixed with a test; then the selection after a copy is checked in 
 | Part | What | Reference |
 |---|---|---|
 | Record of copies | Plan 47's record notes what copy, paste, drag and drop send and how each ends | 3.6; 6.1 |
+| Focus store | Per pane, per folder: focus, place in the order, selection; kept with the project; 500 folders | 3.1; 6.2 |
+| Opening a folder | Following, a list going its own way: focus and selection from the store | 3.2; 3.3; 6.2 |
+| New tab as a copy | Settings, state, store and history copied; a child's tab follows its parent | 3.4; 3.5; 6.3 |
+| Focus after a copy | The copy of the item focused at the source focused (paste, drop) | 3.7; 6.4 |
+| Selected in a tree | What a copy brings into a tree showing files selected, as in a list | 3.7; 6.4 |
 
 ### Not yet built
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
-| Focus store | Per pane, per folder: the focused item and its place in the order; kept with the project; bounded | open questions 1, 2, 5 | 3.1 |
-| Opening a folder | Every way a pane opens a folder takes the focus from its store | Focus store | 3.2; 3.3 |
-| New tab as a copy | Settings, state, history of the branch shown and store copied | open question 3 | 3.4; 3.5 |
-| Copy defects | Ctrl+C/Ctrl+V only the focused file; a drag to another pane copies nothing | a snapshot of each | 3.6 |
-| Selected after a copy | Files copied in (paste, drop, drag) selected when done; checked in each way | Copy defects; open question 4 | 3.7 |
-| Tests | Automated and by hand | the parts above | 3.8 |
+| Drag between panes | A drag from one pane onto another copies nothing | a snapshot with the drop's notes | 3.6 |
+| Checks by hand | Each way of copying in, the store, a new tab | a debug build | 3.8 |
 
 ## 3. Details
 
 ### 3.1 The focus store
 
 Per pane (`focusIn` on the pane, so it goes with the layout into the project, as `histories` do): per folder (its
-path in lower case) the focused item's id and its place in the order then (`focusAt`), and when it was last used.
-Written whenever a pane's focus settles in a folder (where `keepStep` writes the history's current step now), so it
-is as current as the history. Bounded: past [not yet chosen: open question 1] folders, the one used longest ago goes.
-
-Per pane, or per pane and branch: [open question 5]. A list, a tree and a scrap: a scrap has no folder of its own and
-keeps none.
+path in lower case) the focused item's id, its place in the order then (`focusAt`) and the selection. One store per
+pane for all its branches. The folder used last is at the end; past 500 folders the one used longest ago goes.
+Written whenever a pane's focus settles in a folder and whenever its history records (`Layout.keepStep`,
+`Layout.record`: `remember`), so it is as current as the history. A list and a child tree keep one; a root tree (its
+place is its focus), a scrap and a preview do not. The window writes it, so it is one of the fields the window
+decides (`WindowFields`).
 
 ### 3.2 Opening a folder
 
 The order in which a folder's focus is chosen when a pane opens it:
 
-1. Back or Forward: the step's focus, as now (recall).
-2. Up: the folder come from, as now (`cameFrom`).
-3. The store: the item focused there last, or [open question 2: and the selection].
-4. Else the first item, as now.
+1. Back or Forward: the step's focus and selection, as before (recall).
+2. Up: the folder come from (`cameFrom`); the selection kept is then not used.
+3. The store: the item focused there last and the selection.
+4. Else the first item.
 
-The ways a pane opens a folder that go through this: a child following its parent (`Layout.follow`), a list going
-its own way (`ListView.reveal`: a path, a drive, the path bar, a bookmark, a double-click), a child tree on its
-folder (`TreeView.load`).
+The ways a pane opens a folder that go through this: a child following its parent (`Layout.follow`, a child tree
+too), a list going its own way (`ListView.reveal`: a path, a drive, the path bar, a bookmark, a double-click).
+
+The selection comes back once the folder is read: the pane's state carries `keepSelection`, and the list selects
+again what of it is there (`ListView.done`). It is in the state, not the view, so a pane in a page of its own has it
+too (Back's own `back` on the view did not reach such a page).
 
 ### 3.3 An item gone
 
 The item last focused gone from the folder (deleted, moved): the one now in its place in the order, from `focusAt`,
-as Back does now (`ListView` after a listing: `inPlace`).
+as Back does (`ListView.done`: `inPlace`).
 
 ### 3.4 New tab as a copy
 
 The tab is a pane of the same kind as the one it is made from, so it can be what that kind can be (a list, a tree:
-docked and floating, `docs/plans/executed/14-PLAN-floating-panes.md` 3.7); it is made docked, as a tab beside it, as now.
+docked and floating, `docs/plans/executed/14-PLAN-floating-panes.md` 3.7); it is made docked, as a tab beside it.
 
-Copied from the pane: its own settings (content, view, columns and their widths, sort, filter, show hidden, thumbnail
-size: every field of the pane but its connections, id, place and name), the state it shows (folder, focus, `focusAt`,
-selection), its store (3.1).
+Copied from the pane (`Layout.copyPane`): its own settings (every field but its connections, id, branch colour,
+place, name and pin: content, view, columns, sort, filter, show hidden, thumbnail size, a list's ".."), the state it
+shows (folder, focus, `focusAt`, selection, to be selected again), its store.
 
-- A child's tab: a new branch of the same parent, as now. The parent's state for the new branch is a copy of the
-  branch shown, as now; the tab's folder is that state's focus, so the tab shows the same folder. Whether the tab then
-  follows its parent as any child does, or stays on the copied folder: [open question 3].
-- A root's tab: a new root on the same folder (a tree: the same top and focus), with the state above.
+- A child's tab: a new branch of the same parent. The parent's state for the new branch is a copy of the branch
+  shown; the tab's folder is that state's focus, the same folder. From then on it follows its parent as any child.
+- A root's tab: a new root on the same folder (a tree: its own colour, the same top and focus).
 
 ### 3.5 The history of a new tab
 
-A child's Back uses its parent's history for the branch (`historyPane`): the parent's history for the new branch is
-a copy of the one for the branch shown. A root's tab gets a copy of the pane's own history for the branch shown. From
+The tab gets a copy of the pane's own history. A child's Back uses its parent's history for the branch
+(`historyPane`): when that parent goes its own way, its history for the pane's branch is copied for the tab's. From
 then on each goes its own way.
 
 ### 3.6 Copy and drag: the defects
 
-Reported: Ctrl+C on several selected files, Ctrl+V in another pane: only the focused file is copied. A drag from one
-pane onto another: nothing is copied. Not found by reading the code: Ctrl+C runs in the window's page on the pane's
-stand-in (`selectedIds`, `ListView.ids`: the selected items among those its page told in its last sync, which it
-sends before an action), and the host puts all ids on the clipboard (`ShellClipboard.Put`).
+Reported: Ctrl+C on several selected files, Ctrl+V in another pane: only the focused file copied. A drag from one
+pane onto another: nothing copied.
 
-Plan 47's record notes them from now on (`diag.js`): `fileop.send` (the op, the number of ids and the first of them,
-the target, the selection and focus the sending page has of the active pane), `fileop.done` (the operation's kind,
-items, ids, the items made, an error), `fileop.clipboardDone`, `fileop.dragDone`, `list.reread` (the operation it
-selects after). A snapshot (Ctrl+Alt+Shift+D) right after each case shows where the selection is lost or the drop
-goes; each cause is fixed with a test that reproduces it.
+Plan 47's record notes them (`diag.js`): `fileop.send` (the op, its kind, the number of ids and the first of them, the
+target, the selection and focus the sending page has of the active pane), `fileop.drop` (a drop on a page: the files
+and types it carries, where), `fileop.done`, `fileop.clipboardDone`, `fileop.dragDone`, `fileop.dropped` (what the
+host said of a drop: how many files), `list.reread`; the host notes `host.drop` (the files it got with the drop, the
+target).
+
+- Ctrl+C/Ctrl+V: works in the build with plan 47's merge of a pane's state (47 6.7): the snapshot of 2026-12-11
+  13:52 shows 3 ids sent with 3 selected, and a copy that made 3. The selection reached the window through the same
+  sync the merge now handles.
+- Drag between panes: the snapshot shows the drag going out with the 3 files (`dragOut`, `dragDone` with effect copy)
+  and no drop reaching the host. Whether the drop came with no files, or did not reach the page's handler, the drop's
+  notes (added after that snapshot) will show.
 
 ### 3.7 Selected after a copy
 
-Built for a list (`ListView.reread`): what the operation made in the folder (`made`, moved in, created) becomes the
-selection, the first of it focused and in view. Checked by hand in each way of copying in, once 3.6 is fixed: paste,
-a drop from Explorer, a drag from another pane, a copy to the other pane (Ctrl+Shift+O opens the focused folder there;
-there is no copy-to-other-pane command). A tree pane showing files: [open question 4].
+A list (`ListView.reread`): what the operation made in the folder (`made`, moved in, created) becomes the selection.
+The focus: the copy of the item that was focused where they came from, else the first that arrived. That item's name
+goes with Ctrl+C, Ctrl+X and a drag (`focus`); the host keeps it with the files that went (`clipboardFocus`,
+`dragFocus`) and gives it to the operation of a paste or drop of those same files (`Operation.Focus`). Files from
+another program (the clipboard replaced, a drop from Explorer) do not match: the first arrived is focused.
+
+A tree showing files (`treesTakeArrived`): the folders the files arrived in that it has open (or its own folder, a
+child tree) read again, what arrived selected, focused as above. There is no copy-to-other-pane command; Ctrl+Shift+O
+opens the focused folder in the other pane.
 
 ### 3.8 Tests
 
-- Focus store: written on a focus, read on opening, the oldest dropped past the limit, kept with the layout (Jint,
-  `PanesTests`).
-- Opening a folder: the order of 3.2; an item gone takes the one in its place.
-- New tab: a child's tab and a root's tab copy the state, the history (Back in the tab goes where Back in the pane
-  would) and the store; afterwards each goes its own way (Jint for the layout; by hand for the views).
+- Focus store: written on a focus, taken when following into the folder again (focus, place, selection, to be
+  selected again), the oldest dropped past 500 (`PanesTests.APaneRemembersTheFocusPerFolder`).
+- New tab: settings, state, store, history, the parent's history for the tab's branch
+  (`PanesTests.ANewTabCopiesItsPane`).
 - Copy defects: a test per cause found (3.6).
-- By hand: each way of copying in, the files selected after (3.7).
+- By hand: each way of copying in with the selection and focus after; a folder opened again by each way; a new tab of
+  a child list, a root list and a root tree, with Back in it.
 
 ## 4. Open questions
 
-1. The store's limit: how many folders per pane? [not yet chosen; a number of your choice]
-2. Remember the selection per folder too, or only the focus?
-3. A child's new tab: follows its parent (as every child does) from its copied folder on, or stays on that folder
-   (pinned) until you move it?
-4. Files copied into a tree pane that shows files: selected there too?
-5. The store per pane for all its branches, or per pane and branch (as its states are)?
+None.
 
 ## 5. Not used
 
@@ -148,5 +158,26 @@ there is no copy-to-other-pane command). A tree pane showing files: [open questi
 ### 6.1 The record of copies
 
 In `src/web/diag.js` (plan 47): `post` wrapped in every page for the ops clipboard, paste, dragOut, drop, scrapPaste
-and fileOp; `events.fileOp` (finished), `events.clipboardDone`, `events.dragDone` and `ListView.reread` noted. Checked:
-the page scripts parse and no name is declared twice (`WebFilesTests`); not yet in the app.
+and fileOp; a drop noted on every page before its handler; `events.fileOp` (finished), `events.clipboardDone`,
+`events.dragDone`, `events.dropped` and `ListView.reread` noted; `host.drop` in `MainForm`. The first version gave
+`fileop.send` and `fileop.done` a field `kind` that overwrote the event's kind; it is `opKind`.
+
+### 6.2 The focus store and opening a folder
+
+`Layout.remember`, `Layout.recalled` (`panes.js`), called from `keepStep` and `record`; `Layout.follow` and
+`ListView.reveal` take it; `ListView.done` selects the kept selection (`keepSelection`), not after Up.
+
+### 6.3 New tab
+
+`Layout.copyPane` (`panes.js`); `newTab` (`app.js`) makes the tab, copies, activates it, follows the parent (a child:
+the same folder, nothing to follow) and restores it (its folder read, focus and selection); a root tree inits and
+reveals the copied focus.
+
+### 6.4 Focus and selection after a copy
+
+`item.copy`, `item.cut` and a list's drag send the focused item; `MainForm` keeps `clipboardFocus` and `dragFocus`
+(`FocusedOf`, `FocusOf`) and sets `Operation.Focus`, told with the finished operation (`focus`); `ListView.reread`
+focuses the arrived item of that name; `treesTakeArrived` (`app.js`, from `reloadLists`) does the same for a tree
+showing files.
+
+Tests: `PanesTests` as in 3.8; the suite (380) passes. Not checked in the app by hand yet.

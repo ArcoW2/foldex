@@ -1809,7 +1809,7 @@ class ListView {
       const x = this.entryAt(e.target);
       if (x?.up) return;
       if (x && !this.selected.has(x.id)) this.select(x, e);
-      post({ op: 'dragOut', ids: this.ids() });
+      post({ op: 'dragOut', ids: this.ids(), focus: layout.state(this.id).focus ?? null });   // its copy focused where dropped (plan 48 3.7)
     });
     dropTarget(this.body, e => this.dropAt(e));
     new ResizeObserver(() => {
@@ -2176,7 +2176,9 @@ class ListView {
       const known = id => this.all.find(x => same(x.id, id));
       const made = !arrived.length && landed.map(known).find(Boolean);   // new here, not shown yet: it gets the focus
       const unseen = made || (focusBefore && !here(focusBefore) && known(focusBefore));
-      const focus = arrived[0] ?? (made ? null : (focusBefore && here(focusBefore))
+      // Of what arrived, the copy of the item focused where they came from (op.focus: its name; plan 48 3.7), else the first.
+      const named = op?.focus ? arrived.find(x => same(nameOfPath(x.id), op.focus)) : null;
+      const focus = named ?? arrived[0] ?? (made ? null : (focusBefore && here(focusBefore))
         ?? (!unseen && focusBefore && at >= 0 && this.entries.length ? this.entries[Math.min(at, this.entries.length - 1)] : null));
       if (unseen) s.focus = unseen.id;
       this.body.scrollTop = top;
@@ -2383,8 +2385,13 @@ class ListView {
     // shows it at once (also when Foldex starts with one).
     // An item that is in the folder but not shown (yet: a filter's answer to come) keeps the focus: never the top
     // instead of the item it had.
-    // Come up from a folder (up): that folder.
-    if (this.cameFrom && same(parentOf(this.cameFrom), this.location)) layout.state(this.id).focus = this.cameFrom;
+    // A selection that came back with the folder (Back, the focus store: plan 48 3.2), selected again below; kept in the
+    // pane's state, so a pane in a page of its own has it too.
+    const st = layout.state(this.id), again = st.keepSelection ? [...(st.selection ?? [])] : null;
+    delete st.keepSelection;
+    // Come up from a folder (up): that folder (and not the selection kept).
+    const up = this.cameFrom && same(parentOf(this.cameFrom), this.location);
+    if (up) st.focus = this.cameFrom;
     this.cameFrom = null;
     const focus = layout.state(this.id).focus;
     const kept = focus && this.entries.find(x => same(x.id, focus));
@@ -2396,6 +2403,12 @@ class ListView {
     if (kept) this.select(kept, {}, true);
     else if (inPlace && !inPlace.up) this.select(inPlace, {}, true);
     else if (!there && firstItem) this.select(firstItem, {}, true);
+    const back = !up && again?.length ? again.filter(id => this.entries.some(x => same(x.id, id))) : [];
+    if (back.length) {
+      this.selected = new Set(back);
+      st.selection = [...this.selected];
+      this.render();
+    }
     itemListed(this);   // an item opened as a bookmark (plan 26 3.12): selected and focused
     const now = layout.state(this.id).focus;
     for (const f of layout.followers(this.id, layout.keyOf(this.id)))
@@ -2640,8 +2653,12 @@ class ListView {
   reveal(path) {
     const s = layout.state(this.id);
     s.location = path;
-    s.focus = null;
-    s.selection = [];
+    // What it had there last, from its focus store (plan 48 3.2); else nothing yet (the first item, done).
+    const kept = layout.recalled(this.id, path);
+    s.focus = kept?.focus ?? null;
+    s.focusAt = kept?.focusAt ?? null;
+    s.selection = kept ? [...kept.selection] : [];
+    if (kept) s.keepSelection = true;
     this.load(path);
     recordStep();
   }
@@ -3801,22 +3818,30 @@ function newTab(id) {
   if (!pane || view instanceof PreviewView) return;
   const place = { pane: id, side: 'tab' };
   if (view instanceof ScrapView) return newScrap(null, place);   // a scrap's tab: a new, empty scrap
+  // A copy of the pane (plan 48 3.4): its settings, the state it shows, its focus store and its history (Layout.copyPane).
   if (pane.source !== null) {
-    const tab = layout.add({ source: pane.source, colour: layout.newColour(), kind: pane.kind, content: pane.content, columns: pane.columns });
-    defaultFilterFor(tab);   // a tab is a child (plan 32 3.5)
-    placeView(makeView(tab), place);
+    const tab = layout.add({ source: pane.source, colour: layout.newColour(), kind: pane.kind, content: pane.content });
+    layout.copyPane(id, tab);
+    const v = placeView(makeView(tab), place);
     activate(tab);   // its branch active: the parent's state for it starts as a copy of the one shown
-    followParent(tab);
+    followParent(tab);   // the same folder: nothing to follow; another (the pane was pinned): that one
+    v.restore();   // its folder read, its focus and selection
     drawHeads();
-    return views.get(tab).body.focus();
+    return v.body.focus();
   }
-  if (view instanceof TreeView) return newRootPane(layout.state(id).focus, place, null, true);
   const root = layout.add({ kind: pane.kind, content: pane.content });
-  defaultFilterFor(root);
-  placeView(makeView(root), place);
+  // A tree gets a colour of its own, not one another root is drawn in (as newRootPane).
+  if (view instanceof TreeView)
+    layout.pane(root).colour = layout.newColour([...layout.panes.values()].filter(p => p.source === null && p.colour === null).map(p => layout.pathColour(p.id)));
+  layout.copyPane(id, root);
+  const v = placeView(makeView(root), place);
   activate(root);
-  views.get(root).reveal(view.location);
+  if (v instanceof TreeView) {
+    const focus = layout.state(root).focus;
+    v.ready = v.init().then(() => focus ? v.reveal(focus) : v.select(ThisPC));
+  } else v.restore();
   drawHeads();
+  v.body.focus();
 }
 
 // The pane head's menu (plan 12 3.2), on a right-click on a head or a tab.
@@ -5072,6 +5097,38 @@ function paneAt(x, y) {
 // selection and focus kept, what the operation put there selected (ListView.reread).
 function reloadLists(op = null) {
   for (const v of views.values()) if (v instanceof ListView && !isPaged(v) && v.location) v.message ? v.load(v.location) : v.reread(op);
+  if (op) treesTakeArrived(op);
+}
+
+// Files copied, moved or dropped into a folder a tree shows with its files (docs/plans/48-PLAN-pane-memory.md 3.7), as a list
+// does: that folder read again, what arrived the selection, the copy of the item focused where they came from focused
+// (else the first). A tree in this page; a tree in a page of its own does it there (its page gets the operation too).
+async function treesTakeArrived(op) {
+  if (op.kind !== 'copy' && op.kind !== 'move' || op.aborted) return;
+  const landed = [...(op.made ?? []), ...(op.moved ?? []).map(m => m[1])];
+  if (!landed.length) return;
+  for (const v of views.values()) {
+    if (!(v instanceof TreeView) || isPaged(v) || !v.showsFiles()) continue;
+    const folders = [...new Set(landed.map(id => folderOf(id).toLowerCase()))];
+    let read = false;
+    for (const f of folders) {
+      const parent = v.node(f);
+      if (parent?.expanded) {
+        parent.children = null;
+        await v.expand(parent, true);
+        read = true;
+      } else if (v.folder && same(v.root, f)) {
+        await v.load(v.root);
+        read = true;
+      }
+    }
+    if (!read) continue;
+    const arrived = landed.map(id => v.node(id)).filter(Boolean);
+    if (!arrived.length) continue;
+    v.selected = new Set(arrived.filter(n => v.selectable(n)).map(n => n.id));
+    const first = (op.focus && arrived.find(n => same(nameOfPath(n.id), op.focus))) ?? arrived[0];
+    v.select(first.id, false, first, true);
+  }
 }
 
 // ---------- Events ----------

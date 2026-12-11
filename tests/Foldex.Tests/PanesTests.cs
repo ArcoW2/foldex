@@ -544,4 +544,40 @@ public class PanesTests
             """{"states":{"":{"location":null,"focus":"D","selection":["w"]}},"view":"details"},""" +
             """{"states":{"":{"location":null,"focus":"D","selection":[]}},"view":"details"},true,false,true]""", r.GetRawText());
     }
+
+    // Plan 48 3.1, 3.2: a pane's focus store, per folder its focus, place and selection; following into a folder again
+    // takes it; the folder used longest ago goes past the limit.
+    [Fact]
+    public void APaneRemembersTheFocusPerFolder()
+    {
+        var r = Run(Example + """
+            l.focus(A, { id: 'X', folder: true });
+            Object.assign(l.state(B), { focus: 'X/b', focusAt: 1, selection: ['X/a', 'X/b'] });
+            l.keepStep(B);
+            l.focus(A, { id: 'Y', folder: true });
+            const away = { ...l.state(B) };
+            l.focus(A, { id: 'X', folder: true });
+            const back = { ...l.state(B) };
+            for (let i = 0; i < 500; i++) { l.state(B).location = 'F' + i; l.state(B).focus = 'F' + i + '/x'; l.remember(B); }
+            """, "[away.focus, back.focus, back.focusAt, back.selection, !!back.keepSelection, l.recalled(B, 'x') === null, l.recalled(B, 'F499').focus, Object.keys(l.pane(B).focusIn).length]");
+        Assert.Equal("""[null,"X/b",1,["X/a","X/b"],true,true,"F499/x",500]""", r.GetRawText());
+    }
+
+    // Plan 48 3.4, 3.5: a new tab copies its pane: settings, the state it shows, the store, the history; the parent's
+    // history for the pane's branch copied for the tab's.
+    [Fact]
+    public void ANewTabCopiesItsPane()
+    {
+        var r = Run(Example + """
+            l.pane(B).view = 'icons';
+            l.focus(A, { id: 'X', folder: true });
+            Object.assign(l.state(B), { focus: 'X/b', selection: ['X/a', 'X/b'] });
+            l.keepStep(B);
+            l.record(A);
+            const T = l.add({ source: A, colour: l.newColour(), kind: 'list' });
+            l.copyPane(B, T);
+            const t = l.pane(T), s = l.state(T);
+            """, "[t.view, s.location, s.focus, s.selection, !!s.keepSelection, t.focusIn.x.focus, !!t.histories, JSON.stringify(l.pane(A).histories[t.colour]) === JSON.stringify(l.pane(A).histories[l.pane(B).colour]), t.source === A, t.colour !== l.pane(B).colour]");
+        Assert.Equal("""["icons","X","X/b",["X/a","X/b"],true,"X/b",true,true,true,true]""", r.GetRawText());
+    }
 }

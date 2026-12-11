@@ -82,8 +82,9 @@ action('item.deleteDisk', { title: 'Delete from disk', hint: 'to the Recycle Bin
   enabled: deletable, run: () => deleteItems(false) });
 action('item.deletePermanent', { title: 'Delete permanently', hint: 'not to the Recycle Bin, after a question; also in a scrap', group: 'items',
   enabled: deletable, run: () => deleteItems(true) });
-action('item.copy', { title: 'Copy', group: 'items', enabled: onDisk, run: () => post({ op: 'clipboard', kind: 'copy', ids: selectedIds() }) });
-action('item.cut', { title: 'Cut', group: 'items', enabled: cuttable, run: () => post({ op: 'clipboard', kind: 'cut', ids: selectedIds() }) });
+// With the focused item: its copy gets the focus where they are pasted (docs/plans/48-PLAN-pane-memory.md 3.7).
+action('item.copy', { title: 'Copy', group: 'items', enabled: onDisk, run: () => post({ op: 'clipboard', kind: 'copy', ids: selectedIds(), focus: focusedItem()?.id ?? null }) });
+action('item.cut', { title: 'Cut', group: 'items', enabled: cuttable, run: () => post({ op: 'clipboard', kind: 'cut', ids: selectedIds(), focus: focusedItem()?.id ?? null }) });
 // Onto a scrap: the files on the clipboard become its entries, nothing is copied (plan 06 3.5).
 action('item.paste', { title: 'Paste', group: 'items', enabled: () => canMakeHere() || inScrap(), run: () => {
   if (!inScrap()) return post({ op: 'paste', target: currentFolder() });
