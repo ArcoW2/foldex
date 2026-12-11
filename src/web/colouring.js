@@ -17,7 +17,8 @@ const colouringNamed = name => colouringSets.sets.find(s => s.name.toLowerCase()
 // [id, name, CSS variable].
 const ColouringNames = [
   ['Theme', [['text', 'Text', '--fg'], ['dimText', 'Dim text', '--fg-dim'], ['accent', 'Accent', '--accent'], ['warning', 'Warning', '--warning'],
-    ['background', 'Background', '--bg'], ['sideBackground', 'Side background', '--bg-side'], ['bar', 'Bar', '--bg-bar'], ['selection', 'Selection', '--select']]],
+    ['background', 'Background', '--bg'], ['sideBackground', 'Side background', '--bg-side'], ['bar', 'Bar', '--bg-bar'], ['selection', 'Selection', '--select'],
+    ['pane1', 'Pane colour 1', '--branch-0'], ['pane2', 'Pane colour 2', '--branch-1'], ['pane3', 'Pane colour 3', '--branch-2']]],
   ['Contrast', ['blue', 'green', 'orange', 'red', 'purple', 'teal', 'gold', 'grey'].map(id => [id, id[0].toUpperCase() + id.slice(1), `--colouring-${id}`])],
 ];
 const colouringNameOf = id => ColouringNames.flatMap(([, names]) => names).find(n => n[0] === id);

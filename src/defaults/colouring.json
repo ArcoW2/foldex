@@ -1,12 +1,99 @@
 // The shipped colouring sets (docs/plans/46-PLAN-colouring-sets.md 3.9): a colouring.json in your data folder replaces
-// this one whole; Manage colouring writes that one. A colour: { named } (a theme colour: text, dimText, accent,
-// warning, background, sideBackground, bar, selection; or a Contrast colour: blue, green, orange, red, purple, teal,
-// gold, grey) or { colour: "#rrggbb" }, with an intensity 0 to 100.
+// this one whole; Manage colouring writes that one. A colour: { named } (a theme colour: text, dimText, accent, warning,
+// background, sideBackground, bar, selection, pane1 to pane3 (the theme's first pane colours); or a Contrast colour:
+// blue, green, orange, red, purple, teal, gold, grey) or { colour: "#rrggbb" }, with an intensity 0 to 100.
 {
   "sets": [
     {
       "name": "Standard",
       "colourings": [
+        {
+          "name": "Git modified, added, renamed",
+          "columns": [
+            "git"
+          ],
+          "lines": [
+            {
+              "close": 0,
+              "cond": {
+                "op": "in",
+                "values": [
+                  "Modified",
+                  "Added",
+                  "Renamed"
+                ]
+              },
+              "field": "git",
+              "files": true,
+              "folders": true,
+              "join": "and",
+              "not": false,
+              "open": 0,
+              "orEmpty": false
+            }
+          ],
+          "text": {
+            "named": "pane2",
+            "intensity": 100
+          }
+        },
+        {
+          "name": "Git untracked",
+          "columns": [
+            "git"
+          ],
+          "lines": [
+            {
+              "close": 0,
+              "cond": {
+                "op": "in",
+                "values": [
+                  "Untracked"
+                ]
+              },
+              "field": "git",
+              "files": true,
+              "folders": true,
+              "join": "and",
+              "not": false,
+              "open": 0,
+              "orEmpty": false
+            }
+          ],
+          "text": {
+            "named": "pane3",
+            "intensity": 100
+          }
+        },
+        {
+          "name": "Git deleted, conflict",
+          "columns": [
+            "git"
+          ],
+          "lines": [
+            {
+              "close": 0,
+              "cond": {
+                "op": "in",
+                "values": [
+                  "Deleted",
+                  "Conflict"
+                ]
+              },
+              "field": "git",
+              "files": true,
+              "folders": true,
+              "join": "and",
+              "not": false,
+              "open": 0,
+              "orEmpty": false
+            }
+          ],
+          "text": {
+            "named": "pane1",
+            "intensity": 100
+          }
+        },
         {
           "name": "Archive files",
           "lines": [

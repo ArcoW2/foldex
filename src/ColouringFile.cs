@@ -76,7 +76,8 @@ static partial class ColouringFile
 
     /// <summary>The theme's own colours a colouring can take (plan 46 3.3, the Theme group; web/colouring.js
     /// ColouringNames has their CSS variables).</summary>
-    public static readonly string[] ThemeColours = ["text", "dimText", "accent", "warning", "background", "sideBackground", "bar", "selection"];
+    public static readonly string[] ThemeColours = ["text", "dimText", "accent", "warning", "background", "sideBackground", "bar", "selection",
+        "pane1", "pane2", "pane3"];
 
     // { named, intensity } or { colour, intensity }; the intensity 0 to 100, 100 when not given.
     static JsonObject? Colour(JsonNode? n)

@@ -1373,10 +1373,6 @@ body[data-focus-away] :is(.row, .tile).selected.focused {
   text-align: right;
 }
 
-/* The Git status's own colours; a colouring's text colour for the cell (plan 46, c-text) goes over them. */
-.row .cell.git-M:not(.c-text), .row .cell.git-A:not(.c-text), .row .cell.git-R:not(.c-text) { color: var(--branch-1); }
-.row .cell.git-U:not(.c-text) { color: var(--branch-2); }
-.row .cell.git-D:not(.c-text), .row .cell.git-conflict:not(.c-text) { color: var(--branch-0); }
 
 /* The icons view (plan 03 3.1): tiles of large icons with their names under them, in rows as wide as the pane. */
 .tile {

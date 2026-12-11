@@ -112,8 +112,9 @@ change, without the filters being tested again.
 
 The picker offers colours by name, in two groups:
 
-- Theme: the theme's own colours (Text, Dim text, Accent, Warning, Background, Side background, Bar, Selection), the
-  same variables the rest of the app uses, so a colouring in them always fits the theme.
+- Theme: the theme's own colours (Text, Dim text, Accent, Warning, Background, Side background, Bar, Selection, and
+  Pane colour 1 to 3, its first pane colours), the same variables the rest of the app uses, so a colouring in them
+  always fits the theme.
 - Contrast: colours that stand out against the theme's background (blue, green, orange, red, purple, teal, gold,
   grey), for a loud one.
 
@@ -215,8 +216,10 @@ its menu or View), the set it uses is chosen, with Use in pane / None in pane at
 One set, Standard, the user's own set as made in Manage colouring: archive files (the attribute of 3.4) gold at 70 %
 and bold; hidden (the attribute, or a name starting with a dot) grey and italic; system red at 80 %; code
 (`*.cs;*.pas;*.dfm;*.yml`) teal; a project's main files (`*.sln;*.slnx;*.proj;*.dproj;*.dpr`) teal and bold;
-compressed blue; encrypted green. Colours by name (3.3), so they read in every theme. Standard is the default for new
-panes.
+compressed blue; encrypted green. First in it, for the Git column only, the Git status's colours as the column had
+them of its own: modified, added and renamed Pane colour 2, untracked Pane colour 3, deleted and conflict Pane
+colour 1; the Git column has no colours of its own besides. Colours by name (3.3), so they read in every theme.
+Standard is the default for new panes.
 
 ### 3.10 Archive sort
 
@@ -404,4 +407,11 @@ link mark, the target, the search not going in) only for L and J, so a cloud fil
 Tests: `LinksTests.AReparsePointsKindIsItsOwnLetter` (a junction J and a link; a symbolic link L where one can be
 made; plain items none), `FiltersTests.AnArchiveIsAFileWithAnAttributeOfItsOwn` (the letters); the suite (394) passes.
 Not checked in the app by hand yet (a Synology Drive or OneDrive folder: W, no link mark).
+
+### 6.11 The Git colours in the shipped set
+
+The Git column's own colours (`app.css` `.cell.git-M` and the others) are gone; the shipped Standard set starts with
+three colourings for the column Git with the same colours, Pane colour 1 to 3 (`pane1` to `pane3`, the variables
+`--branch-0` to `--branch-2`, new in the Theme group, `ColouringFile.ThemeColours`). A pane without a colouring set
+shows the Git column without colours; a colouring.json of your own keeps what it has. Tests: the suite (395) passes.
 
