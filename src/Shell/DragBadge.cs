@@ -2,15 +2,22 @@ namespace Foldex.Shell;
 
 /// <summary>
 /// The badge next to the cursor while Foldex drags items over a Foldex window (docs/plans/executed/48-PLAN-pane-memory.md 3.6):
-/// a large Copy or Move (Shift held) and the number of items, in place of the small sign the shell draws. A topmost
+/// a large Copy or Move (Shift held), or Add to scrap over a scrap (nothing moves there: its items stay where they are),
+/// and the number of items, in place of the small sign the shell draws. A topmost
 /// window that never takes the focus and that the mouse passes through. Docked or floating does not apply: it is no
 /// pane, only a sign that follows the mouse.
 /// </summary>
 sealed class DragBadge : Form
 {
-    static readonly Color CopyBack = Color.FromArgb(0x1E, 0x6B, 0x3A), MoveBack = Color.FromArgb(0xB0, 0x52, 0x14);
+    static readonly Color CopyBack = Color.FromArgb(0x1E, 0x6B, 0x3A), MoveBack = Color.FromArgb(0xB0, 0x52, 0x14),
+        ScrapBack = Color.FromArgb(0x1F, 0x4E, 0x8C);
+
+    /// <summary>What the drop would do: copy, move, or add the items to a scrap.</summary>
+    public enum Kind { Copy, Move, Scrap }
+
     readonly string count;
-    bool move, shown;
+    Kind kind;
+    bool shown;
     Font? verbFont, countFont;
 
     public DragBadge(int items)
@@ -37,15 +44,15 @@ sealed class DragBadge : Form
         }
     }
 
-    /// <summary>Shown at the cursor (screen pixels), above and to the right of it, saying move or copy.</summary>
-    public void Show(int x, int y, bool moves)
+    /// <summary>Shown at the cursor (screen pixels), above and to the right of it, saying what the drop does.</summary>
+    public void Show(int x, int y, Kind does)
     {
         var scale = DeviceDpi / 96f;
         verbFont ??= new Font("Segoe UI", 15f * scale, FontStyle.Bold, GraphicsUnit.Pixel);
         countFont ??= new Font("Segoe UI", 12f * scale, FontStyle.Regular, GraphicsUnit.Pixel);
-        if (moves != move || !shown)
+        if (does != kind || !shown)
         {
-            move = moves;
+            kind = does;
             Size = Measure(scale);
             Invalidate();
         }
@@ -60,7 +67,7 @@ sealed class DragBadge : Form
         shown = false;
     }
 
-    string Verb => move ? "Move" : "Copy";
+    string Verb => kind switch { Kind.Move => "Move", Kind.Scrap => "Add to scrap", _ => "Copy" };
 
     Size Measure(float scale)
     {
@@ -74,7 +81,7 @@ sealed class DragBadge : Form
     {
         var scale = DeviceDpi / 96f;
         var pad = (int)(8 * scale);
-        e.Graphics.Clear(move ? MoveBack : CopyBack);
+        e.Graphics.Clear(kind switch { Kind.Move => MoveBack, Kind.Scrap => ScrapBack, _ => CopyBack });
         using (var edge = new Pen(Color.FromArgb(0xE0, 0xE0, 0xE0))) e.Graphics.DrawRectangle(edge, 0, 0, Width - 1, Height - 1);
         var verb = TextRenderer.MeasureText(Verb, verbFont);
         TextRenderer.DrawText(e.Graphics, Verb, verbFont, new Rectangle(pad, 0, verb.Width, Height), Color.White,

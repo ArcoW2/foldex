@@ -110,7 +110,11 @@ static class ShellDrag
                 badge?.Hide();
                 return UseDefaultCursors;
             }
-            badge.Show(at.X, at.Y, !copyOnly && (GetAsyncKeyState(VkShift) & 0x8000) != 0);
+            // A scrap tells link (app.js dropTarget): its items are added, nothing moves, Shift or not.
+            const uint EffectCopy = 1, EffectLink = 4;
+            var does = (dwEffect & EffectLink) != 0 && (dwEffect & EffectCopy) == 0 ? DragBadge.Kind.Scrap
+                : !copyOnly && (GetAsyncKeyState(VkShift) & 0x8000) != 0 ? DragBadge.Kind.Move : DragBadge.Kind.Copy;
+            badge.Show(at.X, at.Y, does);
             Cursor.Current = Cursors.Default;
             return 0;
         }

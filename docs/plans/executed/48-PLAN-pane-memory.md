@@ -218,6 +218,9 @@ theme's. Only for drags Foldex starts: a drag in from Explorer with Shift moves,
 
 Tests: `DropMoveTests`; the suite (381) passes. The badge not checked in the app yet.
 
+Over a scrap the badge says Add to scrap (blue), Shift or not: a scrap tells the drag link (`app.js` dropTarget), so
+nothing is copied or moved there, its items are added (`ShellDrag.DropSource.GiveFeedback`, `DragBadge.Kind`).
+
 ### 6.6 Checks by hand
 
 The user checked in the app (2026-12-12): a drag onto another pane brought the files, with the files dragged
