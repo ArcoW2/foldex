@@ -401,26 +401,28 @@ function defaultColouringFor(id) {
 // sets change or the pane uses another set (an entry the host sends again is a new object: worked out again); not kept
 // while a filter waits for a value.
 const colouringTestsOf = new Map(), colouringMemo = new WeakMap();
-function colouringLookOf(id, x) {
+function colouringLookOf(id, x, places) {
   const set = paneColouring(id);
   if (!set || x.up || x.qa || x.bm || x.bmGroup) return null;
   let t = colouringTestsOf.get(id);
   if (t?.v !== colouringVersion || t.name !== set.name)
     colouringTestsOf.set(id, t = { v: colouringVersion, name: set.name, tests: colouringTests(set, filterKindOf) });
-  const memo = colouringMemo.get(x);
-  if (memo?.v === t.v && memo.name === t.name) return memo.parts;
-  const { matched, wait } = colouringLook(t.tests, x);
-  const parts = colouringParts(matched);
-  if (!wait) colouringMemo.set(x, { v: t.v, name: t.name, parts });
+  const memo = colouringMemo.get(x), key = places.join('|');
+  if (memo?.v === t.v && memo.name === t.name && memo.key === key) return memo.parts;
+  const { parts, wait } = colouringLook(t.tests, x, places);
+  if (!wait) colouringMemo.set(x, { v: t.v, name: t.name, key, parts });
   return parts;
 }
-// A drawn row, tile or thumbnail of item `x` in pane `id`: the full line's background on it (3.7); its looks returned,
-// for its cells, its name and its icon (colourPlace).
-function colourRow(el, id, x) {
-  const parts = colouringLookOf(id, x);
+// A drawn row, tile or thumbnail of item `x` in pane `id`, `places` what it shows (the columns and 'icon'; in an icon
+// view 'name' and 'icon'): the full line's background on it (3.7); its looks returned, for its cells, its name and its
+// icon (colourPlace).
+function colourRow(el, id, x, places) {
+  const parts = colouringLookOf(id, x, places);
   if (parts) colouringOn(el, parts.line, { back: true });
   return parts;
 }
+// What a tile or a thumbnail shows, for its colouring.
+const TilePlaces = ['icon', 'name'];
 // A cell (`col` its column), a name ('name') or an icon ('icon') of a coloured item: its look; a background only where
 // it is not the full line's already. An icon takes no text colour.
 function colourPlace(el, parts, col) {
@@ -1483,6 +1485,7 @@ class TreeView {
     const focus = this.focused();
     const missing = [], nodes = [], noProps = [];
     const propNames = [...new Set([...cols.flatMap(c => propsFor(c.id)), ...colouringFields(this.id).flatMap(propsFor)])];
+    const places = ['icon', ...cols.map(c => c.id)];   // what a row shows, for its colouring (plan 46 3.6)
     for (let i = first; i < last; i++) {
       const n = this.flat[i];
       if (propNames.length && /^[A-Za-z]:\\|^\\\\/.test(n.id) && propsToAsk(n, propNames)) noProps.push(n);
@@ -1493,7 +1496,7 @@ class TreeView {
         + (isCompanion(this, n.id) ? ' companion' : '') + (n.qa ? ` qa-${n.qa}` : '') + (n.inQa ? ' qa' : '')
         + (n.missing || n.bm && !n.bmGroup && bookmarkMissing(n.id) ? ' missing' : '')
         + (n.filterUnknown ? ' filter-unknown' : '');   // the host not yet knows whether something under it passes (plan 36 3.7)
-      const colours = colourRow(row, this.id, n);   // its colouring set's look (plan 46)
+      const colours = colourRow(row, this.id, n, places);   // its colouring set's look (plan 46)
       // An entry of the area can be dragged; where a drag would go: a line before or after a row, a quick access folder
       // lit (plan 27 3.3).
       if (n.bm) row.draggable = true;
@@ -2178,7 +2181,7 @@ class ListView {
       const tile = document.createElement('div');
       tile.className = 'tile' + (this.selected.has(x.id) ? ' selected' : '') + (same(x.id, focus) ? ' focused' : '') + (x.hidden ? ' hidden' : '')
         + (isCompanion(this, x.id) ? ' companion' : '');
-      const colours = colourRow(tile, this.id, x);
+      const colours = colourRow(tile, this.id, x, TilePlaces);
       Object.assign(tile.style, { left: `${(i % perRow) * width}px`, top: `${Math.floor(i / perRow) * height}px`,
         width: `${width}px`, height: `${height}px` });
       tile.dataset.index = i;
@@ -2222,7 +2225,7 @@ class ListView {
       const t = thumbStore.get(`${bucket}:${x.id.toLowerCase()}`);
       el.className = `thumb thumb-${kind}` + (this.selected.has(x.id) ? ' selected' : '') + (same(x.id, focus) ? ' focused' : '') + (x.hidden ? ' hidden' : '')
         + (t?.url ? '' : ' no-image');   // its icon instead of an image (a folder, a file without a thumbnail)
-      const colours = colourRow(el, this.id, x);
+      const colours = colourRow(el, this.id, x, TilePlaces);
       Object.assign(el.style, { left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px` });
       el.dataset.index = i;
       el.draggable = true;
@@ -2612,6 +2615,7 @@ class ListView {
     const focus = layout.state(this.id).focus;
     const missing = [], own = [], nodes = [], noProps = [];
     const propNames = [...new Set([...cols.flatMap(c => propsFor(c.id)), ...colouringFields(this.id).flatMap(propsFor)])];
+    const places = ['icon', ...cols.map(c => c.id)];   // what a row shows, for its colouring (plan 46 3.6)
     for (let i = first; i < last; i++) {
       const x = this.entries[i];
       if (x.own) { own.push(x.id); x.own = false; }   // its own icon asked once, when in view
@@ -2619,7 +2623,7 @@ class ListView {
       const row = document.createElement('div');
       row.className = 'row cols' + (this.selected.has(x.id) ? ' selected' : '') + (same(x.id, focus) ? ' focused' : '')
         + (x.hidden ? ' hidden' : '') + (i % 2 ? ' odd' : '') + (isCompanion(this, x.id) ? ' companion' : '');
-      const colours = colourRow(row, this.id, x);   // its colouring set's look (plan 46)
+      const colours = colourRow(row, this.id, x, places);   // its colouring set's look (plan 46)
       row.style.top = `${i * RowHeight}px`;
       row.dataset.index = i;
       row.draggable = true;

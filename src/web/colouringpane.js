@@ -253,13 +253,13 @@ function copyTo(name) {
   saveColouring({ ...colouring, sets: colouring.sets.map(s => s === target ? { ...s, colourings: [...s.colourings, ...copies] } : s) });
 }
 
-// A sample in a colouring's look, as a row draws it (colouring.js colouringParts, colouringOn; app.css): an icon, the
+// A sample in a colouring's look, as a row draws it (colouring.js colouringLook, colouringOn; app.css): an icon, the
 // name and the size, each coloured when the colouring is for it.
 function sample(c) {
   const icon = el('span', { className: 'co-sampleicon' });
   const name = el('span', { className: 'cell has-name', textContent: 'name.ext' }), size = el('span', { className: 'cell', textContent: '12 KB' });
   const row = el('div', { className: 'row co-sample' }, icon, name, size);
-  const parts = colouringParts([c]);
+  const { parts } = colouringLook([{ test: () => true, c }], {}, ['icon', 'name', 'size']);
   if (!parts) return row;
   colouringOn(row, parts.line, { back: true });
   for (const [place, col] of [[icon, 'icon'], [name, 'name'], [size, 'size']]) {

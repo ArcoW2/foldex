@@ -156,8 +156,11 @@ A new tab copies its pane's set with the rest (plan 48 3.4).
 On the page, when an item is drawn: `filterTestOf(lines, kindOf)` (`filters.js`) for each colouring of the pane's set in
 order (its filter's lines), the result kept on the entry until it changes (a changed entry from the host, a changed set, another set for
 the pane). Each property (text colour, background, bold, italic) is set per column, by the first colouring whose filter matches,
-that is for that column and that sets the property. The filters are tested once per item, as now; only the look is
-put together per column, kept with the item's matches.
+that is for that column and that sets the property. A place (the item in one column, its icon, the full line) that
+has a property keeps it: later colourings do not overwrite it. So a colouring is tested only while it could still
+set a property that is empty in a place it is for and that is drawn (the columns the pane shows, the icon; in an icon
+view the name and the icon); once every drawn place is full, no further filter runs for that item. The looks are kept
+with the item for the places drawn; other columns shown are worked out again.
 Lines that need what the listing does not give are left out of colouring: Contents (it reads the file). Fields read
 per item after the listing (Windows' properties, the Git status, GPS) are asked for a pane whose set tests them, as
 if the pane showed their column: the Git status of the folder once, the properties of the items in view. Until the
@@ -368,9 +371,11 @@ read as its name, a name not known left out); the suite (392) passes. Not checke
 ### 6.9 Columns per colouring, values asked
 
 A colouring's `columns`: absent for All, else the ids ticked (`ColouringFile.Clean` keeps a list of names).
-`colouringLook` (`colouring.js`) gives the colourings an item matches, in order; `colouringParts` puts them together
-per place, kept per place: `line` from the colourings for All, `at(col)` from those for that column or the icon and
-those for All. `colourRow` (`app.js`) puts the line's background on the row, tile or thumbnail; `colourPlace` each
+`colouringLook` (`colouring.js`) takes the places drawn (`places`: 'icon' and the columns shown; an icon view
+`TilePlaces`, 'icon' and 'name') and fills each place's properties in the set's order, a colouring's filter tested only
+while it could still fill an empty property of a place it is for (the icon and the line only their background), so a
+full item tests no more filters; `{ parts: { line, at(place) }, wait }`, kept per entry with the places as part of the
+key. `colourRow` (`app.js`) puts the line's background on the row, tile or thumbnail; `colourPlace` each
 cell's, the name's (icons and thumbnails) and the icon's look, a background only where it is not the line's. `app.css`:
 a place's own background gives way on a selected or hovered item. The setting `colouringText` is gone (settings.json,
 settingrows.js); a colouring for the name only is a Selection with Name. Manage colouring: Columns, All (the full line)
@@ -381,8 +386,9 @@ from a list; the sample has an icon, the name and the size, each coloured when t
 status when it holds `git` (`askColumnValues`) and the Windows properties it holds for the rows in view, as for a
 column; a set chosen for a pane or changed asks them.
 
-Tests: `ColouringTests.AColouringForColumnsColoursOnlyThose`, `TheFileIsCleaned` (columns kept, without doubles or
-what is no name); the suite (393) passes. Not checked in the app by hand yet.
+Tests: `ColouringTests.AColouringForColumnsColoursOnlyThose`, `ACellThatHasItsColourIsDoneAndSoIsTheItem` (the
+filters of colourings that can fill nothing are not run), `TheFileIsCleaned` (columns kept, without doubles or what
+is no name); the suite (395) passes. Not checked in the app by hand yet.
 
 ### 6.10 Link kinds
 

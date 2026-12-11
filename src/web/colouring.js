@@ -38,39 +38,32 @@ function colouringTests(set, kindOf, now = Date.now()) {
     .map(c => ({ test: filterTestOf({ lines: c.lines }, kindOf, now), c }));
 }
 
-// An item's colourings by a set's tests: { matched: the colourings whose filter it passes, in the set's order, wait }:
-// `wait` when a filter waited for a value not read yet (Windows' properties, Git): worked out again when it comes.
-function colouringLook(tests, x) {
-  const matched = [];
-  let wait = false;
+// An item's looks by a set's tests, for the places drawn (3.6): `places` the columns shown and 'icon' (in an icon view
+// 'name' and 'icon'). Each place (the item in that column) keeps every property from the first colouring that is for it,
+// passes and sets it; the full line keeps the background of the first colouring for All. A colouring is tested only
+// while it could still set a property that is empty in a place it is for, so once every place drawn is full no filter
+// runs any more. { line, at(place), wait }; null when nothing is coloured. `wait` when a filter waited for a value not
+// read yet (Windows' properties, Git): worked out again when it comes.
+const ColouringProps = ['text', 'back', 'bold', 'italic'];
+const colouringGives = (c, p) => p === 'bold' || p === 'italic' ? typeof c[p] === 'boolean' : !!c[p];
+function colouringLook(tests, x, places) {
+  const line = {}, at = new Map(places.map(p => [p, {}]));
+  // A place's properties that can show there: the icon its background only, the line its background (its text, bold
+  // and italic go to every place through the colourings for All).
+  const shown = place => place === 'icon' || place === line ? ['back'] : ColouringProps;
+  let wait = false, any = false;
   for (const { test, c } of tests) {
+    const targets = Array.isArray(c.columns) ? c.columns.filter(p => at.has(p)).map(p => [p, at.get(p)]) : [[line, line], ...at];
+    const open = targets.filter(([place, look]) => shown(place).some(p => look[p] === undefined && colouringGives(c, p)));
+    if (!open.length) continue;   // nothing it sets is still empty where it is for: not tested
     const r = test(x);
-    if (r === 'wait') wait = true;
-    else if (r === true) matched.push(c);
+    if (r === 'wait') { wait = true; continue; }
+    if (r !== true) continue;
+    any = true;
+    for (const [place, look] of open)
+      for (const p of shown(place)) if (look[p] === undefined && colouringGives(c, p)) look[p] = c[p];
   }
-  return { matched, wait };
-}
-
-// The look for one place of an item (3.6, 3.7): `col` a column id or 'icon', null for the full line (the colourings
-// for All only). Each property from the first colouring that is for that place and sets it.
-const colouringIsFor = (c, col) => !Array.isArray(c.columns) || col != null && c.columns.includes(col);
-function colouringMerge(matched, col) {
-  const look = {};
-  for (const c of matched) {
-    if (col == null ? Array.isArray(c.columns) : !colouringIsFor(c, col)) continue;
-    if (!look.text && c.text) look.text = c.text;
-    if (!look.back && c.back) look.back = c.back;
-    if (look.bold === undefined && typeof c.bold === 'boolean') look.bold = c.bold;
-    if (look.italic === undefined && typeof c.italic === 'boolean') look.italic = c.italic;
-  }
-  return look;
-}
-
-// An item's looks: `line` the full line's, `at(col)` a column's or the icon's (kept per place).
-function colouringParts(matched) {
-  if (!matched?.length) return null;
-  const at = new Map();
-  return { line: colouringMerge(matched, null), at: col => at.get(col) ?? at.set(col, colouringMerge(matched, col)).get(col) };
+  return { parts: any ? { line, at: place => at.get(place) ?? {} } : null, wait };
 }
 
 // A look put on a drawn line, cell, icon or name: classes and the colours with their intensities as CSS variables;
