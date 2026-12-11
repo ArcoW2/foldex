@@ -47,6 +47,8 @@ What a copy brings into a list or a tree is selected, the copy of the item focus
 | New tab as a copy | Settings, state, store and history copied; a child's tab follows its parent | 3.4; 3.5; 6.3 |
 | Focus after a copy | The copy of the item focused at the source focused (paste, drop) | 3.7; 6.4 |
 | Selected in a tree | What a copy brings into a tree showing files selected, as in a list | 3.7; 6.4 |
+| Shift moves | A drop onto a pane copies, Shift held moves; the drag source always told copy | 3.6; 6.5 |
+| Copy/Move badge | Over a Foldex window a badge at the cursor: Copy or Move and the number of items | 3.6; 6.5 |
 
 ### Not yet built
 
@@ -135,6 +137,10 @@ target).
   What differed at 14:14, not known which matters: another project, the source a tab among others, Office files
   (.docx, .xlsx) of which one has an apostrophe in its name. The candidate above is not confirmed; the repair waits
   for a failing drag recorded with the drag notes (a build from `f6cd424` on).
+- Built before the cause is known, as they hold whatever it is: a drop onto a pane copies, Shift held at the drop
+  moves (not what came out of an archive); and the badge at the cursor below. A pane tells the drag source copy also
+  with Shift, and the host moves the files itself: a source told move deletes them as well (Explorer does), which
+  would race the host's move.
 - The repair, once confirmed: a drop onto Foldex from Foldex itself not left to WebView2. When the drag ends with the
   button released over a Foldex window (docked or floating) and nothing took it, the host asks that window's page for
   the pane and folder under the mouse, and copies the files there (Shift held: moves), selected and focused as after a
@@ -199,4 +205,17 @@ reveals the copied focus.
 focuses the arrived item of that name; `treesTakeArrived` (`app.js`, from `reloadLists`) does the same for a tree
 showing files.
 
-Tests: `PanesTests` as in 3.8; the suite (380) passes. Not checked in the app by hand yet.
+Tests: `PanesTests` as in 3.8; the suite (380) passes. Checked in the app (snapshots of 16:54 and 16:55): a drag
+of 3 files onto another list, the 3 selected there, the copy of the item focused at the source focused.
+
+### 6.5 Shift moves; the badge
+
+`dropTarget` (`app.js`) sets the drop effect copy over a folder and sends `move` (Shift held at the drop); the host's
+`drop` moves when `ShellDrag.DropMoves` says so: Shift, and none of the files inside an archive or among the copies
+out of one Foldex dragged (`dragCopyOnly`, `MainForm`). `DragBadge` (`src/Shell/DragBadge.cs`): a borderless
+topmost layered window, no activation, mouse passing through, shown by the drag source's `GiveFeedback` while the
+window under the mouse belongs to Foldex (its top window of this process) and takes the drop (effect not 0), with an
+arrow cursor; hidden elsewhere, with the shell's cursors. Green for Copy, orange for Move, fixed colours, not the
+theme's. Only for drags Foldex starts: a drag in from Explorer with Shift moves, without the badge.
+
+Tests: `DropMoveTests`; the suite (381) passes. The badge not checked in the app yet.

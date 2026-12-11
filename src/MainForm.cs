@@ -539,6 +539,7 @@ sealed class MainForm : Form
                 if (notCopied is not null) { Post(new JsonObject { ["event"] = "dragDone", ["effect"] = 0, ["error"] = notCopied, ["source"] = null }); break; }
                 var fromArchive = !paths!.SequenceEqual(ids);
                 dragFocus = FocusedOf(ids, paths!, msg["focus"]?.GetValue<string>());   // before the drag: a drop here comes during it
+                dragCopyOnly = fromArchive ? [.. paths!] : [];
                 var (effect, error, source) = ShellDrag.Start(this, paths!, copyOnly: fromArchive);
                 Post(new JsonObject { ["event"] = "dragDone", ["effect"] = effect, ["error"] = error, ["source"] = source });
                 break;
@@ -568,8 +569,10 @@ sealed class MainForm : Form
                     ["event"] = "dropped", ["count"] = files.Length,
                     ["types"] = msg["types"]?.DeepClone(), ["target"] = msg["target"]?.DeepClone(),
                 });
+                // Shift held at the drop moves (docs/plans/48-PLAN-pane-memory.md 3.6); the drag source was told copy.
                 if (files.Length > 0 && msg["target"]?.GetValue<string>() is { } target && !RefusedReadOnly(target))
-                    app.FileOps.Start("copy", files, target, Handle, false).Focus = FocusOf(dragFocus, files);
+                    app.FileOps.Start(ShellDrag.DropMoves(msg["move"]?.GetValue<bool>() == true, files, dragCopyOnly) ? "move" : "copy",
+                        files, target, Handle, false).Focus = FocusOf(dragFocus, files);
                 break;
             case "clipboard":
                 // Copy and cut as Explorer puts them on the clipboard: the files, and whether a paste moves them.
@@ -1341,6 +1344,8 @@ sealed class MainForm : Form
     // files that went; a paste or a drop of those same files gives it to the operation, so the copy of that item gets
     // the focus where they arrive. Files from another program (the clipboard replaced) do not match: the first arrived.
     (string[] Files, string Name)? clipboardFocus, dragFocus;
+    // The copies out of an archive Foldex dragged last: a drop of them is never a move (plan 45 3.6).
+    string[] dragCopyOnly = [];
 
     static (string[] Files, string Name)? FocusedOf(List<string> ids, IReadOnlyList<string> paths, string? focus)
     {

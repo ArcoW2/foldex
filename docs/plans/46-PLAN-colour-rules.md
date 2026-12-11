@@ -64,6 +64,14 @@ A colour: either a slot of the theme's rule palette (3.2), or a colour of its ow
 colour for text, the row's background for the background), down to 0%: no change. One colour serves every theme: a
 palette slot follows the theme, a colour of its own stays the same in each.
 
+What the row would have differs per pane and per moment: a pane's background is its own (`--pane-bg`, `app.css`),
+made darker or lighter by the settings for a pane of another branch, of the active branch and the focused pane
+(`paneBgOther`, `paneBgBranch`, `paneBgFocused`; `look.js` applyPaneBackgrounds), and rows have their own states on
+it. So the mix is not computed once on the page: the row gets the rule's colour and intensity as CSS variables and
+the mix is a `color-mix` with the row's own background and text (`var(--pane-bg)` and the row states on it), so a
+coloured row follows the pane as it becomes focused, joins or leaves the active branch, or a theme or those settings
+change, without the rules being tested again.
+
 The list is ordered; the order is the priority. Kept in `colours.json` in the data folder, defaults in
 `src/defaults/colours.json` (as `bars.json` and `keys.json`: the user's file holds the whole list once changed). Per
 profile, as the other files.
@@ -147,6 +155,8 @@ belong. As Grouping folders: the setting is the default, and a pane can choose i
 - Rules file: read, written, a missing set marked broken.
 - Colours: a palette slot resolves per theme; an intensity mixes with the row's text and background; 0% changes
   nothing.
+- By hand: a coloured row at a low intensity in a pane of another branch, of the active branch and the focused pane,
+  with each of `paneBgOther`, `paneBgBranch`, `paneBgFocused` set darker and lighter: the mix follows each.
 - Archive attribute: a line for files matches an archive, one for folders does not; `Z` takes only archives, Not `Z`
   leaves them out; with `archivesAsFolders` off and on.
 - Testing: the first rule wins per property; text, background, bold and italic from different rules; Contents lines

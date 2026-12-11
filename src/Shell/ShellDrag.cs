@@ -21,11 +21,12 @@ static class ShellDrag
         {
             var (data, source) = DataObject(pidls);
             if (data == IntPtr.Zero) return (0, "the shell made no data object for these items", source);
-            var dropSource = Marshal.GetComInterfaceForObject<DropSource, IDropSource>(new DropSource());
+            // Items inside an archive are only ever copied out, whatever keys are held (plan 45 3.6).
+            var inArchive = copyOnly || ids.Any(id => Archives.ArchiveOf(id) is { } a && !id.Equals(a, StringComparison.OrdinalIgnoreCase));
+            using var badge = new DragBadge(ids.Count);
+            var dropSource = Marshal.GetComInterfaceForObject<DropSource, IDropSource>(new DropSource(badge, inArchive));
             try
             {
-                // Items inside an archive are only ever copied out, whatever keys are held (plan 45 3.6).
-                var inArchive = copyOnly || ids.Any(id => Archives.ArchiveOf(id) is { } a && !id.Equals(a, StringComparison.OrdinalIgnoreCase));
                 Foldex.Diagnostics.Note("drag.start", "items", ids.Count, "source", source);
                 var hr = Native.SHDoDragDrop(owner.Handle, data, dropSource,
                     inArchive ? Native.DropEffectCopy : Native.DropEffectCopy | Native.DropEffectMove | Native.DropEffectLink, out var effect);
@@ -40,6 +41,14 @@ static class ShellDrag
         }
         finally { Native.FreeIdLists(pidls); }
     }
+
+    /// <summary>
+    /// Whether a drop onto a pane moves the files: Shift held at the drop (docs/plans/48-PLAN-pane-memory.md 3.6), unless
+    /// they are items inside an archive or copies out of one Foldex dragged (`copyOnly`): those are only ever copied.
+    /// </summary>
+    public static bool DropMoves(bool shift, IReadOnlyList<string> files, IReadOnlyCollection<string> copyOnly) =>
+        shift && !files.Any(f => copyOnly.Contains(f, StringComparer.OrdinalIgnoreCase)
+            || Archives.ArchiveOf(f) is { } a && !f.Equals(a, StringComparison.OrdinalIgnoreCase));
 
     // From the items' shell array first; for items of different folders, where that may fail, a data object of the
     // absolute ID lists (docs/plans/06 3.4).
@@ -68,10 +77,10 @@ static class ShellDrag
     // belongs to WebView2's window, in the browser's process. The drag then never dropped and never ended, and Foldex
     // could not be closed (plan 02 6.2, item 2). This one reads the real button state.
     [ComVisible(true)]
-    internal sealed class DropSource : IDropSource
+    internal sealed class DropSource(DragBadge? badge = null, bool copyOnly = false) : IDropSource
     {
         const int Drop = 0x00040100, Cancel = 0x00040101, UseDefaultCursors = 0x00040102;
-        const int VkLButton = 0x01, VkRButton = 0x02;
+        const int VkLButton = 0x01, VkRButton = 0x02, VkShift = 0x10;
 
         public static bool ButtonDown() => (GetAsyncKeyState(VkLButton) & 0x8000) != 0 || (GetAsyncKeyState(VkRButton) & 0x8000) != 0;
 
@@ -87,14 +96,42 @@ static class ShellDrag
         uint lastEffect = uint.MaxValue;
         public int GiveFeedback(uint dwEffect)
         {
+            GetCursorPos(out var at);
+            var window = WindowFromPoint(at);
             if (dwEffect != lastEffect)
             {
-                GetCursorPos(out var at);
-                Foldex.Diagnostics.Note("drag.feedback", "effect", dwEffect, "x", at.X, "y", at.Y, "window", WindowFromPoint(at).ToString("X"));
+                Foldex.Diagnostics.Note("drag.feedback", "effect", dwEffect, "x", at.X, "y", at.Y, "window", window.ToString("X"));
                 lastEffect = dwEffect;
             }
-            return UseDefaultCursors;
+            // Over a Foldex window that takes the drop: the badge says copy or move (Shift), next to a plain arrow, so
+            // the shell's small copy sign does not contradict it (a pane is always told copy; plan 48 3.6).
+            if (badge is null || dwEffect == 0 || !Ours(window))
+            {
+                badge?.Hide();
+                return UseDefaultCursors;
+            }
+            badge.Show(at.X, at.Y, !copyOnly && (GetAsyncKeyState(VkShift) & 0x8000) != 0);
+            Cursor.Current = Cursors.Default;
+            return 0;
         }
+
+        // A window of a Foldex form, docked or floating: WebView2's own windows are of the browser's process, so by
+        // the top window they belong to.
+        static bool Ours(IntPtr window)
+        {
+            var top = GetAncestor(window, GaRoot);
+            if (top == IntPtr.Zero) return false;
+            GetWindowThreadProcessId(top, out var process);
+            return process == (uint)Environment.ProcessId;
+        }
+
+        const uint GaRoot = 2;
+
+        [DllImport("user32.dll")]
+        static extern IntPtr GetAncestor(IntPtr window, uint flags);
+
+        [DllImport("user32.dll")]
+        static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
 
         [StructLayout(LayoutKind.Sequential)]
         struct Point { public int X, Y; }

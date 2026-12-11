@@ -3534,11 +3534,15 @@ function floatDrag(m, end) {
 // ---------- Dropping files from Explorer onto a pane ----------
 
 // A target of { scrap } is a scrap: what is dropped becomes its entries, nothing is copied or moved (plan 06 3.2), so
-// the drag is told it is a link, whatever keys are held.
+// the drag is told it is a link, whatever keys are held. Onto a folder the drag is always told copy, also with Shift:
+// the host moves the files itself when Shift is held at the drop (docs/plans/48-PLAN-pane-memory.md 3.6), and a source
+// told move would delete them too (Explorer does).
 function dropTarget(body, targetOf) {
   body.addEventListener('dragover', e => {
     e.preventDefault();
-    if (targetOf(e)?.scrap) e.dataTransfer.dropEffect = 'link';
+    const target = targetOf(e);
+    if (target?.scrap) e.dataTransfer.dropEffect = 'link';
+    else if (typeof target === 'string') e.dataTransfer.dropEffect = 'copy';
   });
   body.addEventListener('drop', e => {
     e.preventDefault();
@@ -3557,7 +3561,7 @@ function dropTarget(body, targetOf) {
       else host.postMessageWithAdditionalObjects({ op: 'drop', quickAccessAt: Number.isFinite(q.at) ? q.at : 1e6, quickAccessIn: q.in ?? undefined,
         types: [...e.dataTransfer.types] }, e.dataTransfer.files);
       qaDragging = null;
-    } else if (target) host.postMessageWithAdditionalObjects({ op: 'drop', target, types: [...e.dataTransfer.types] }, e.dataTransfer.files);
+    } else if (target) host.postMessageWithAdditionalObjects({ op: 'drop', target, move: e.shiftKey, types: [...e.dataTransfer.types] }, e.dataTransfer.files);
   });
 }
 
