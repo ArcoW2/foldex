@@ -125,6 +125,33 @@ static class Thumbnails
         }
     }
 
+    /// <summary>Windows' image of the item at `size` (its thumbnail, else its icon), as the bitmap handle Windows gives
+    /// (32-bit, alpha premultiplied; the caller owns it); zero when there is none. For a drag's image (ShellDrag).</summary>
+    public static IntPtr ImageHandle(string path, int size)
+    {
+        IShellItemImageFactory? factory = null;
+        try
+        {
+            var iid = typeof(IShellItemImageFactory).GUID;
+            if (SHCreateItemFromParsingName(path, IntPtr.Zero, ref iid, out var ppv) < 0) return IntPtr.Zero;
+            factory = (IShellItemImageFactory)Marshal.GetObjectForIUnknown(ppv);
+            Marshal.Release(ppv);
+            return factory.GetImage(new NativeSize { cx = size, cy = size }, ResizeToFit, out var hbitmap) < 0 ? IntPtr.Zero : hbitmap;
+        }
+        catch (COMException) { return IntPtr.Zero; }
+        finally { if (factory is not null) Marshal.ReleaseComObject(factory); }
+    }
+
+    /// <summary>A bitmap handle's size in pixels.</summary>
+    public static Size SizeOf(IntPtr hbitmap)
+    {
+        var bm = new NativeBitmap();
+        return GetObject(hbitmap, Marshal.SizeOf<NativeBitmap>(), ref bm) == 0 ? Size.Empty : new Size(bm.bmWidth, Math.Abs(bm.bmHeight));
+    }
+
+    /// <summary>A bitmap handle let go (one not handed on).</summary>
+    public static void Free(IntPtr hbitmap) => DeleteObject(hbitmap);
+
     // The 32-bit bitmap Windows gives (alpha premultiplied) as one with straight alpha, made smaller to `size` when it
     // came larger (BiggerSizeOk).
     static Bitmap? ToBitmap(IntPtr hbitmap, int size)

@@ -234,6 +234,12 @@ dragleave without a related element put it back, also the ones that came from th
 answer the mouse. Now only a dragleave that leaves the window does (`leavesWindow`, `app.js`), for the page's inert
 state too. Not checked in the app by hand yet.
 
+The drag's image sometimes showed an empty square: none was given, so the shell made it from the items during the
+drag, and the icon was not always there in time. Now the image is set before the drag (`ShellDrag.SetImage`:
+`IDragSourceHelper.InitializeFromBitmap` with the first item's thumbnail or icon from `Thumbnails.ImageHandle`, 96 px at
+the window's DPI, the mouse at its bottom middle); without one (an item in an archive) the shell's own as before. Not
+checked in the app by hand yet.
+
 ### 6.6 Checks by hand
 
 The user checked in the app (2026-12-12): a drag onto another pane brought the files, with the files dragged

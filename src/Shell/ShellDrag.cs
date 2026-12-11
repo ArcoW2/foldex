@@ -27,6 +27,7 @@ static class ShellDrag
             if (data == IntPtr.Zero) return (0, "the shell made no data object for these items", source);
             // Items inside an archive are only ever copied out, whatever keys are held (plan 45 3.6).
             var inArchive = copyOnly || ids.Any(id => Archives.ArchiveOf(id) is { } a && !id.Equals(a, StringComparison.OrdinalIgnoreCase));
+            SetImage(data, ids[0], (owner as Control)?.DeviceDpi ?? 96);
             using var badge = new DragBadge(ids.Count);
             var dropSource = Marshal.GetComInterfaceForObject<DropSource, IDropSource>(new DropSource(badge, inArchive));
             try
@@ -63,6 +64,46 @@ static class ShellDrag
 
     // From the items' shell array first; for items of different folders, where that may fail, a data object of the
     // absolute ID lists (docs/plans/06 3.4).
+    // The drag's image set before the drag: the first item's thumbnail or icon, as Windows gives it, the mouse at its
+    // bottom middle. Without one the shell made it during the drag and its square sometimes stayed empty (the image not
+    // there in time; plan 48 6.5). None to be had (an item in an archive): the shell's own, as before.
+    static void SetImage(IntPtr data, string first, int dpi)
+    {
+        var size = 96 * dpi / 96;
+        var hbitmap = Thumbnails.ImageHandle(first, size);
+        if (hbitmap == IntPtr.Zero) return;
+        var image = Thumbnails.SizeOf(hbitmap);
+        object? helper = null;
+        try
+        {
+            helper = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("4657278A-411B-11D2-839A-00C04FD918D0"))!);
+            var shd = new ShDragImage { cx = image.Width, cy = image.Height, x = image.Width / 2, y = image.Height, hbitmap = hbitmap, colorKey = 0xFFFFFFFF };
+            // Taken: the helper owns the bitmap from now on.
+            if (((IDragSourceHelper)helper!).InitializeFromBitmap(ref shd, data) >= 0) hbitmap = IntPtr.Zero;
+        }
+        catch (Exception ex) when (ex is COMException or InvalidCastException) { }
+        finally
+        {
+            if (hbitmap != IntPtr.Zero) Thumbnails.Free(hbitmap);
+            if (helper is not null) Marshal.ReleaseComObject(helper);
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct ShDragImage
+    {
+        public int cx, cy, x, y;
+        public IntPtr hbitmap;
+        public uint colorKey;
+    }
+
+    [ComImport, Guid("DE5BF786-477A-11D2-839D-00C04FD918D0"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IDragSourceHelper
+    {
+        [PreserveSig] int InitializeFromBitmap(ref ShDragImage image, IntPtr dataObject);
+        [PreserveSig] int InitializeFromWindow(IntPtr hwnd, IntPtr point, IntPtr dataObject);
+    }
+
     static (IntPtr Data, string Source) DataObject(IntPtr[] pidls)
     {
         try
