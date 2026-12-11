@@ -620,8 +620,31 @@ sealed class AppHost : ApplicationContext
                     if (s.Get(Profile) is { } me && s.Listed.Any(p => p.Number != Profile && ProfileProcesses.Running(p.Number))) me.WasOpen = false;
                 });
             listers?.Dispose();   // the plugin helper goes too
-            ExitThread();
+            ExitWhenOperationsDone();
         }
+    }
+
+    // The last window closed (docs/plans/02-PLAN-ui-technology.md 3.9): the process ends, but not while file operations
+    // run: it waits in the background, without a window, until they are done (Windows' progress dialogs stay), then
+    // ends. Its projects are closed already (Closed), so a start of Foldex meanwhile opens a window as a fresh start
+    // does (Route: none to go to, the project closed last).
+    System.Windows.Forms.Timer? exitWait;
+    void ExitWhenOperationsDone()
+    {
+        if (!FileOps.All.Any(o => !o.Finished)) { ExitThread(); return; }
+        Diagnostics.Note("app.waitForOperations", "running", FileOps.All.Count(o => !o.Finished));
+        if (exitWait is null)
+        {
+            exitWait = new System.Windows.Forms.Timer { Interval = 500 };
+            exitWait.Tick += (_, _) =>
+            {
+                if (windows.Count > 0) { exitWait.Stop(); return; }   // a window opened meanwhile: running as ever
+                if (FileOps.All.Any(o => !o.Finished)) return;
+                exitWait.Stop();
+                ExitThread();
+            };
+        }
+        exitWait.Start();
     }
 
     // ---------- Projects (ProjectStore; docs/plans/executed/15-PLAN-projects.md) ----------

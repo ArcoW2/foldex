@@ -6,6 +6,7 @@ Status: partly executed; see Status and 6. As built.
 - 2026-11-10: revised: option A, shell namespace, Evergreen.
 - 2026-11-10: spike executed, except the checks by hand (6.3).
 - 2026-12-11: partly executed: the clipboard held by another program (6.5).
+- 2026-12-12: partly executed: closing during a file operation (6.6).
 
 ## 1. What this is about
 
@@ -46,6 +47,7 @@ until the operations are done, and a start of Foldex meanwhile opens the project
 | Outlook mails | dropped into the page, reporting what came along | 3.6; 6.2 item 9 |
 | Rename from Explorer's menu | its Rename renames the focused item in place, in the pane's own page too (app.js menuDone) | 6.4 |
 | Clipboard held elsewhere | a write waits up to half a second, then the status line says so; no crash | 6.5 |
+| Closing during a file operation | the last window closed, its project closed; the process in the background until the operations are done | 3.9; 6.6 |
 
 ### Not yet built
 
@@ -53,7 +55,7 @@ until the operations are done, and a start of Foldex meanwhile opens the project
 |---|---|---|---|
 | Checks by hand | drag out and in, Explorer's menu with the mouse and its submenus, Outlook, listing through UAC | -- | 6.3 |
 | Outlook virtual files | a drop target of the host's own, only if WebView2 does not pass them | the check by hand of Outlook | 3.6 |
-| Closing during a file operation | the last window closed, its project closed; the process in the background until the operations are done; a start meanwhile opens the project closed last | -- | 3.9; 6.2 item 8 |
+| Checks by hand of closing during a copy | the copy going on after the last window closed, its progress dialog, the process ending after it, a start meanwhile | -- | 3.9; 6.6 |
 | Freeing `pidl:n` tokens | | -- | 6.4 |
 
 Moved out: Explorer's menu for items from different folders (the shell makes none) to Foldex's own menu, plan 06 3.4.
@@ -277,3 +279,16 @@ the clipboard open; a second try worked. Copy, cut, the link source and paste we
   which Foldex does not set.
 - Test: `ClipboardTests` holds the clipboard open on another thread; a write says Busy after waiting, and throws
   nothing. Nothing is written to the user's clipboard by the test.
+
+### 6.6 Closing during a file operation (2026-12-12)
+
+`AppHost.Closed`: the last window closed closes its project as before (`CloseByHand`, written at once), then
+`ExitWhenOperationsDone`: no file operation running, the process ends as before; else a timer of the window thread
+looks every half second and ends the process when none runs any more (`FileOps.All`, `Finished`), unless a window
+opened meanwhile. A start of Foldex meanwhile reaches the running process (`Route`), which finds no window and opens a
+new one as at a fresh start, the project closed last on that desktop. The record notes `app.waitForOperations`.
+
+Not yet checked by hand: whether Windows' progress dialog of an operation stays when its owner window (the window
+closed) is gone, and the copy goes on; `IFileOperation` was given that window as its owner when it started.
+Tests: the suite (398) passes; no automatic test of the process waiting.
+
