@@ -31,11 +31,12 @@ optional) and the columns it is for (all by default); and each colouring's filte
 of the set whose filter an item passes that sets a property for a column sets it there, so one item can have other
 colours in other columns. Each pane uses a set or none, as it uses a filter. A window Manage colouring, laid out as Manage filters: the sets
 at the left, the set chosen at the right, its colourings, the colouring chosen with its look and its filter's lines;
-colourings copied to another set. Colours from the theme's named colours (some in the theme's tone, some contrasting,
-and the theme's own text and background colours), each theme with values that read on its own background, or of
-their own; mixed with the row's own colours. An archive is
+colourings copied to another set. Colours from the theme's named colours (its own colours, and contrasting ones with
+values per theme that read on its background) or of their own; mixed with the row's own colours. A filter can test
+the Git status and Windows' properties: a pane whose set needs them reads them as if it showed their column. An archive is
 tested as a file with an attribute of its own; a setting and each pane say where archives sort. A filter line on
-attributes is a grid of the attributes, each with a box that is +, - or empty; links get attributes per kind.
+attributes is a grid of the attributes, each with a box that is +, - or empty; links get attributes per kind, a hard
+link only when a filter or colouring asks for it.
 
 ## Status
 
@@ -51,18 +52,18 @@ attributes is a grid of the attributes, each with a box that is +, - or empty; l
 | Testing | Each item drawn tested against its pane's set on the page, first match per property | 3.6; 6.4 |
 | Drawing | Colours, bold, italic in trees, lists, icons and thumbnails; whole row or name | 3.7; 6.4 |
 | Manage colouring | The window (docked or floating): sets, colourings, a colouring's look and filter; copying colourings | 3.8; 6.5 |
-| Shipped set | Standard: archive files, hidden, system, compressed, encrypted | 3.9; 6.3 |
+| Shipped set | Standard: the user's own set, named colours | 3.9; 6.3; 6.8 |
 | Attribute picker | A line on attributes as an aligned grid of boxes (+ must have, - must not, empty either), in Manage filters and Manage colouring | 3.12; 6.6 |
+| Colouring window | A splitter between the colourings and the colouring chosen; the line editor framed as the line chosen's | 3.8; 6.7 |
+| Named colours | The theme's own colours and the Contrast colours by name, values per theme that read on its background | 3.3; 6.8 |
 
 ### Not yet built
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
-| Columns per colouring | A colouring's list of columns it is for (all by default); the look worked out per column | open questions 1, 2 | 3.1; 3.6; 3.7; 3.8 |
-| Link kinds | Attributes per kind of link instead of one Link | open question 3 | 3.13 |
-| Named colours | Each theme's colours by name, tone and contrasting, plus the theme's own colours; values per theme that read on its background | open question 4 | 3.3 |
-| Colouring window | A splitter between the colourings and the colouring chosen; the line editor framed as the line chosen's | -- | 3.8 |
-| Shipped set as set | The shipped Standard set made the user's present one | Named colours | 3.9 |
+| Columns per colouring | A colouring's list of columns it is for (all by default, the icon one of them); the look per column; the setting `colouringText` gone | -- | 3.1; 3.6; 3.7; 3.8 |
+| Values asked for colouring | The Git status and Windows' properties a pane's set tests, read as if their column were shown | -- | 3.6 |
+| Link kinds | Attributes per kind of link instead of one Link; a hard link only when asked | -- | 3.13 |
 | Selection contrast | A colouring's text colour dropped on a selected row where it is too close to the selection background | -- | 3.7 |
 | Checks by hand | Manage colouring docked and floating, the drawing, the palette per theme | a build | 3.11 |
 
@@ -78,9 +79,9 @@ by and / or, brackets, not). Colouring has three:
 2. A colouring: a name, on/off, and its look: a text colour, a background colour, bold, italic. Each may be unset:
    the colouring leaves it to a later colouring or the theme. Bold and italic are on, off or unset. A colour is one of
    the theme's named colours (3.3) or a colour of its own (`#rrggbb`), with an intensity (3.2). And the
-   columns the look is for: a list of column ids (`columns.js`), empty meaning every column. A column the pane does
-   not show gets nothing; in a tree and an icon view only the name is shown, so there a colouring counts only when
-   its list is empty or holds Name.
+   columns the look is for: a list of column ids (`columns.js`) and Icon (the item's icon or thumbnail), empty
+   meaning every column and the icon. A column the pane does not show gets nothing; in an icon view only the name and
+   the icon are shown, so there a colouring counts only when its list is empty or holds Name or Icon.
 3. The colouring's filter: lines in the filter set format (`filters.js`), edited as in Manage filters. `*.sql` that
    are read-only: Name matches `*.sql`, And Attributes R has. No lines: the colouring matches nothing, so a new one
    colours nothing by accident.
@@ -107,11 +108,10 @@ change, without the filters being tested again.
 
 ### 3.3 The named colours
 
-The picker offers colours by name, in three groups:
+The picker offers colours by name, in two groups:
 
 - Theme: the theme's own colours (Text, Dim text, Accent, Warning, Background, Side background, Bar, Selection), the
   same variables the rest of the app uses, so a colouring in them always fits the theme.
-- Tone: shades of the theme's accent, lighter and darker, for a quiet mark.
 - Contrast: colours that stand out against the theme's background (blue, green, orange, red, purple, teal, gold,
   grey), for a loud one.
 
@@ -120,12 +120,11 @@ background colour keeps the theme's text readable. A colouring stores the name, 
 Gold is a light gold in a dark theme and a dark gold in a light one. The base themes (`dark.json`, `light.json`) set
 the whole list in `colouringColours`; a theme built on them lists only the names whose value it changes, as with
 `colors`, and does so where its own background makes the base's value read badly. The Theme group needs no values: it
-is the theme's colours. The Tone group is worked out from the accent (`color-mix` with the background and the text),
-so a theme only overrides it when the result reads badly.
+is the theme's colours. A quieter shade of any of them is its intensity (3.2): a lower one mixes it with the row's own
+colour.
 
-Checked by a test, not by eye only: each Contrast and Tone colour as text against the theme's background, and the
-theme's text against it as background, meets a contrast ratio of at least 3:1 (WCAG's ratio for large text and
-interface parts) in every theme; a theme that fails is listed.
+Checked by a test, not by eye only: each Contrast colour as text against the theme's background meets a contrast ratio
+of at least 4.5:1 (WCAG's ratio for normal text) in every theme; a theme that fails is listed.
 
 A colouring stored with a slot number (the eight-slot palette) reads as the Contrast colour of that place.
 
@@ -158,19 +157,20 @@ the pane). Each property (text colour, background, bold, italic) is set per colu
 that is for that column and that sets the property. The filters are tested once per item, as now; only the look is
 put together per column, kept with the item's matches.
 Lines that need what the listing does not give are left out of colouring: Contents (it reads the file). Fields read
-per item after the listing (Windows' properties, the Git status, GPS) are not asked for colouring: such a line waits
-(the look is not kept) until the value is there, as it is when the pane shows that column.
+per item after the listing (Windows' properties, the Git status, GPS) are asked for a pane whose set tests them, as
+if the pane showed their column: the Git status of the folder once, the properties of the items in view. Until the
+value is there such a line waits (the look is not kept). So a colouring can mark the Git status: untracked gold,
+modified teal, each in the columns it is for.
 
 ### 3.7 Drawing
 
-Each cell gets the look worked out for its column (3.6), so the text colour, bold and italic follow a colouring's
-columns.
+Each cell gets the look worked out for its column (3.6): the text colour, the background, bold and italic of the
+colourings for that column; the other cells stay as they are. A colouring for every column (an empty list) colours
+the whole row, the room between the cells too. Icon: the background behind the icon (in a list and a tree the icon at
+the start of the first cell, in an icon view the icon or the thumbnail); a text colour, bold or italic does nothing
+there. In an icon view the name's look is Name's.
 
-A setting, `colouringText`: the text colour paints the whole row (every column) or the name only; default the whole
-row, because a background colour can make the theme's text unreadable where a colouring's text colour reads. In an icon
-view and a tree there is only the name. Bold and italic go with the text colour: the whole row or the name.
-
-The background covers the row (the tile in an icon view), under the row's own states. Selected and focused rows keep
+The backgrounds lie under the row's own states. Selected and focused rows keep
 the theme's selection background, so a selection always shows; the text colour stays unless it is too close to the
 selection background [not yet checked how to measure that; a contrast ratio per theme is the candidate].
 
@@ -182,8 +182,8 @@ laid out as Manage filters (`filterspane.js`):
 - At the left the sets: each with its key and whether it is the default; add, copy, delete, as the filter sets.
 - At the right the set chosen: its name (editable), its colourings in order (on/off box, name, a sample in its
   colours and font); move up and down, add, delete.
-- Below the colourings the colouring chosen: its name; its columns (a list of the columns to tick, none ticked
-  meaning all, shown as All columns); its look (text colour, background colour, each with the picker
+- Below the colourings the colouring chosen: its name; its columns: All (the full line) or Selection, and with
+  Selection the columns and Icon to tick; its look (text colour, background colour, each with the picker
   and intensity; bold, italic: on, off, unset); its filter's lines (And / Or, brackets, Not, what each tests) and under them the
   line chosen with its field and conditions: the Manage filters editor, the same code.
 
@@ -228,12 +228,14 @@ belong. As Grouping folders: the setting is the default, and a pane can choose i
 - Set per pane: a pane's set kept with the layout; the default for a new pane; a new tab copies it; a key sets it.
 - Colourings: a filter without lines matches nothing; the first colouring wins per property; text, background, bold
   and italic from different colourings; Contents lines left out; a colouring switched off is skipped.
-- Columns: a colouring for Size only colours the Size cell; two colourings for different columns give one item two
-  colours; an empty list colours every column; in a tree and an icon view only a list with Name (or empty) counts.
+- Columns: a colouring for Size only colours the Size cell, its background too; two colourings for different columns
+  give one item two colours; an empty list colours every column and the row; Icon colours behind the icon; in an
+  icon view only a list with Name or Icon (or empty) counts.
+- Values asked: a set with a Git line reads the Git status without the Git column; a property line reads the
+  property for the rows in view.
 - Copying colourings: copies at the end of the other set, in their order; the source unchanged; lines from a filter set are
   a copy.
-- Colours: every theme has every name; each Contrast and Tone colour meets 3:1 against the theme's background, the
-  theme's text 3:1 against each as background; a slot number reads as its Contrast name; a name resolves per theme; an intensity mixes with the row's text and background; 0% changes
+- Colours: every theme has every name; each Contrast colour meets 4.5:1 against the theme's background; a slot number reads as its Contrast name; a name resolves per theme; an intensity mixes with the row's text and background; 0% changes
   nothing.
 - Archive attribute: a line for files matches an archive, one for folders does not; `Z` takes only archives, Not `Z`
   leaves them out; with `archivesAsFolders` off and on.
@@ -262,22 +264,13 @@ as before. It is the shared line editor (`filterlines.js`), so Manage filters an
 in the reparse tag, which the listing can read for an item that has the reparse attribute only (one call per such item,
 not per file): a symbolic link, a junction (a mount point), a cloud placeholder, or another tag. Each kind a letter of
 its own in the Attributes column and the picker. A shortcut (`.lnk`, `.url`) is an ordinary file with an extension,
-no link: a filter takes it by its name. A hard link is a file
-with more than one name; telling it needs the file opened, one call per file, so it is not part of the listing (open
-question 3).
+no link: a filter takes it by its name. A hard link is a file with more than one name, a kind of its own: telling it
+needs the file opened, one call per file, so it is not part of the listing; it is asked, as a Windows property is
+(3.6), only for a pane whose filter or colouring set tests it.
 
 ## 4. Open questions
 
-1. The background with a list of columns: only those cells, or still the whole row? Only those cells lets one item
-   have a background per column; the whole row keeps the row one band of colour.
-2. The setting `colouringText` (the text colour on the whole row or the name only): drop it, since a colouring's list
-   says it now (Name ticked: the name only), or keep it as what an empty list means? Dropping it gives one place to
-   say it; keeping it lets the whole set be switched to the name only at once.
-3. Which link kinds: symbolic link, junction, cloud placeholder (by the reparse tag)? And hard links, which cost a call per file in the listing [not yet calculated what that costs in a large folder], or only
-   when a filter or colouring asks for them?
-4. The Tone group: how many shades of the accent, and do they stand as text colours or only as backgrounds (a shade
-   near the background reads badly as text)? The proposal: three lighter for backgrounds, two darker for text (in a
-   dark theme the other way round), named Tone light 1-3 and Tone strong 1-2.
+None.
 
 ## 5. Not used
 
@@ -346,3 +339,26 @@ checked in the app by hand yet.
 attribute from `attrs` instead of storing `either`; a stored `either` still reads as empty. `app.css` `.fl-attrs`: a
 grid of columns 10em wide, as many as fit up to three; `+` in the accent colour, `-` in the warning colour. Tests: the
 suite; not checked in the app by hand yet.
+
+### 6.7 The colouring window
+
+`colouring.html` `.co-split` between the colourings' buttons and the colouring chosen; dragged, the colourings' list
+higher or lower (`--co-top`), kept on the pane as `splitTop` (`app.js`, the page's `split` message with `top`). The
+colouring chosen (`.co-colouring`) takes the rest and scrolls. `drawLineEditor` (`filterlines.js`) takes the line's
+place and heads the editor "Line n: <what it tests>" (`filterLineText`), framed with an accent edge as the chosen line
+in the list has; both pages pass it, so Manage filters has the frame too.
+
+### 6.8 Named colours, the shipped set
+
+A colour is `{ named }` (`colouring.js` ColouringNames: Theme, the variables `--fg`, `--fg-dim`, `--accent`,
+`--warning`, `--bg`, `--bg-side`, `--bg-bar`, `--select`; Contrast, `--colouring-<name>`), `{ colour }`, or a `{ slot }`
+kept before, read as the Contrast name of its place (`ColouringFile.Clean` writes it as named). The theme file's
+`colouringColours` is an object of the names a theme changes (`ThemeFile.ContrastNames`); a theme takes the rest from
+its bases, app.css's values when none sets it. Light's Contrast colours are darker than before. The picker: a list in
+two groups, none, its own. The shipped `colouring.json` is the user's set of 2026-12-11, its slots written as names,
+Standard the default for new panes.
+
+Tests: `ColouringTests.EveryThemeHasTheContrastColoursAndTheyRead` (4.5:1 for every theme; a theme's own names over
+its base's; a wrong name or colour reported), `TheShippedSetIsStandardWithNamedColours`, `TheFileIsCleaned` (a slot
+read as its name, a name not known left out); the suite (392) passes. Not checked in the app by hand yet.
+
