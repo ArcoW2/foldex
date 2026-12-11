@@ -26,8 +26,9 @@ sort: among the folders, after them, or among the files.
 
 Three levels, where a filter set has two (the set, its filter of lines): a colouring set, kept by name; its
 colourings in order, each a look (text colour, background colour, each with an intensity, bold, italic, each
-optional); and each colouring's filter, lines as a filter set has them (and, or, brackets, not). The first colouring
-of the set whose filter an item passes that sets a property sets it. Each pane uses a set or none, as it uses a filter. A window Manage colouring, laid out as Manage filters: the sets
+optional) and the columns it is for (all by default); and each colouring's filter, lines as a filter set has them (and, or, brackets, not). The first colouring
+of the set whose filter an item passes that sets a property for a column sets it there, so one item can have other
+colours in other columns. Each pane uses a set or none, as it uses a filter. A window Manage colouring, laid out as Manage filters: the sets
 at the left, the set chosen at the right, its colourings, the colouring chosen with its look and its filter's lines;
 colourings copied to another set. Colours from the theme's colouring palette or of their own, mixed with the row's own colours. An archive is
 tested as a file with an attribute of its own; a setting and each pane say where archives sort.
@@ -52,6 +53,7 @@ tested as a file with an attribute of its own; a setting and each pane say where
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
+| Columns per colouring | A colouring's list of columns it is for (all by default); the look worked out per column | open questions 1, 2 | 3.1; 3.6; 3.7; 3.8 |
 | Selection contrast | A colouring's text colour dropped on a selected row where it is too close to the selection background | -- | 3.7 |
 | Checks by hand | Manage colouring docked and floating, the drawing, the palette per theme | a build | 3.11 |
 
@@ -66,7 +68,10 @@ by and / or, brackets, not). Colouring has three:
    priority.
 2. A colouring: a name, on/off, and its look: a text colour, a background colour, bold, italic. Each may be unset:
    the colouring leaves it to a later colouring or the theme. Bold and italic are on, off or unset. A colour is a slot
-   of the theme's colouring palette (3.3) or a colour of its own (`#rrggbb`), with an intensity (3.2).
+   of the theme's colouring palette (3.3) or a colour of its own (`#rrggbb`), with an intensity (3.2). And the
+   columns the look is for: a list of column ids (`columns.js`), empty meaning every column. A column the pane does
+   not show gets nothing; in a tree and an icon view only the name is shown, so there a colouring counts only when
+   its list is empty or holds Name.
 3. The colouring's filter: lines in the filter set format (`filters.js`), edited as in Manage filters. `*.sql` that
    are read-only: Name matches `*.sql`, And Attributes R has. No lines: the colouring matches nothing, so a new one
    colours nothing by accident.
@@ -128,12 +133,17 @@ A new tab copies its pane's set with the rest (plan 48 3.4).
 
 On the page, when an item is drawn: `filterTestOf(lines, kindOf)` (`filters.js`) for each colouring of the pane's set in
 order (its filter's lines), the result kept on the entry until it changes (a changed entry from the host, a changed set, another set for
-the pane). Each property (text colour, background, bold, italic) is set by the first colouring whose filter matches and that sets it.
+the pane). Each property (text colour, background, bold, italic) is set per column, by the first colouring whose filter matches,
+that is for that column and that sets the property. The filters are tested once per item, as now; only the look is
+put together per column, kept with the item's matches.
 Lines that need what the listing does not give are left out of colouring: Contents (it reads the file). Fields read
 per item after the listing (Windows' properties, the Git status, GPS) are not asked for colouring: such a line waits
 (the look is not kept) until the value is there, as it is when the pane shows that column.
 
 ### 3.7 Drawing
+
+Each cell gets the look worked out for its column (3.6), so the text colour, bold and italic follow a colouring's
+columns.
 
 A setting, `colouringText`: the text colour paints the whole row (every column) or the name only; default the whole
 row, because a background colour can make the theme's text unreadable where a colouring's text colour reads. In an icon
@@ -151,7 +161,8 @@ laid out as Manage filters (`filterspane.js`):
 - At the left the sets: each with its key and whether it is the default; add, copy, delete, as the filter sets.
 - At the right the set chosen: its name (editable), its colourings in order (on/off box, name, a sample in its
   colours and font); move up and down, add, delete.
-- Below the colourings the colouring chosen: its name; its look (text colour, background colour, each with the picker
+- Below the colourings the colouring chosen: its name; its columns (a list of the columns to tick, none ticked
+  meaning all, shown as All columns); its look (text colour, background colour, each with the picker
   and intensity; bold, italic: on, off, unset); its filter's lines (And / Or, brackets, Not, what each tests) and under them the
   line chosen with its field and conditions: the Manage filters editor, the same code.
 
@@ -189,6 +200,8 @@ belong. As Grouping folders: the setting is the default, and a pane can choose i
 - Set per pane: a pane's set kept with the layout; the default for a new pane; a new tab copies it; a key sets it.
 - Colourings: a filter without lines matches nothing; the first colouring wins per property; text, background, bold
   and italic from different colourings; Contents lines left out; a colouring switched off is skipped.
+- Columns: a colouring for Size only colours the Size cell; two colourings for different columns give one item two
+  colours; an empty list colours every column; in a tree and an icon view only a list with Name (or empty) counts.
 - Copying colourings: copies at the end of the other set, in their order; the source unchanged; lines from a filter set are
   a copy.
 - Colours: a palette slot resolves per theme; an intensity mixes with the row's text and background; 0% changes
@@ -204,7 +217,11 @@ belong. As Grouping folders: the setting is the default, and a pane can choose i
 
 ## 4. Open questions
 
-None.
+1. The background with a list of columns: only those cells, or still the whole row? Only those cells lets one item
+   have a background per column; the whole row keeps the row one band of colour.
+2. The setting `colouringText` (the text colour on the whole row or the name only): drop it, since a colouring's list
+   says it now (Name ticked: the name only), or keep it as what an empty list means? Dropping it gives one place to
+   say it; keeping it lets the whole set be switched to the name only at once.
 
 ## 5. Not used
 
