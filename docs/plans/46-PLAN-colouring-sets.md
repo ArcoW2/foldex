@@ -31,7 +31,8 @@ of the set whose filter an item passes that sets a property for a column sets it
 colours in other columns. Each pane uses a set or none, as it uses a filter. A window Manage colouring, laid out as Manage filters: the sets
 at the left, the set chosen at the right, its colourings, the colouring chosen with its look and its filter's lines;
 colourings copied to another set. Colours from the theme's colouring palette or of their own, mixed with the row's own colours. An archive is
-tested as a file with an attribute of its own; a setting and each pane say where archives sort.
+tested as a file with an attribute of its own; a setting and each pane say where archives sort. A filter line on
+attributes is a grid of the attributes, each with a box that is +, - or empty; links get attributes per kind.
 
 ## Status
 
@@ -54,6 +55,8 @@ tested as a file with an attribute of its own; a setting and each pane say where
 | Part | What | Waits for | Reference |
 |---|---|---|---|
 | Columns per colouring | A colouring's list of columns it is for (all by default); the look worked out per column | open questions 1, 2 | 3.1; 3.6; 3.7; 3.8 |
+| Attribute picker | A line on attributes as an aligned grid of boxes (+ must have, - must not, empty either), in Manage filters and Manage colouring | -- | 3.12 |
+| Link kinds | Attributes per kind of link instead of one Link | open question 3 | 3.13 |
 | Selection contrast | A colouring's text colour dropped on a selected row where it is too close to the selection background | -- | 3.7 |
 | Checks by hand | Manage colouring docked and floating, the drawing, the palette per theme | a build | 3.11 |
 
@@ -194,6 +197,26 @@ Within their place archives sort as any other item, on the pane's sort columns; 
 belong. As Grouping folders: the setting is the default, and a pane can choose its own in its column header's menu
 (a field on the pane beside `grouping`, kept with the layout; `foldersFirstIn` in `columns.js` is the model).
 
+### 3.12 The attribute picker
+
+A line on Attributes shows every attribute of `FilterAttributes` as a box with the attribute's name beside it. The
+box is empty (either: the attribute is not tested), `+` (the item must have it) or `-` (it must not); a click goes
+empty, `+`, `-`, empty; Shift+click goes the other way. A hint on each box says the three. Every cell has the same
+width (the longest name's), set in a CSS grid, so the boxes line up in columns: as many as fit the editor's width, up
+to three. The stored condition does not change (`attrs: { R: 'has' | 'not' }`), so kept filters and colourings read
+as before. It is the shared line editor (`filterlines.js`), so Manage filters and Manage colouring both get it.
+
+### 3.13 Link kinds
+
+`L` is set now for any reparse point (`ShellListing.Attributes`). That includes the placeholders of cloud folders
+(OneDrive, Synology Drive and the like keep files as reparse points), so a filter on Link takes those too. The kind is
+in the reparse tag, which the listing can read for an item that has the reparse attribute only (one call per such item,
+not per file): a symbolic link, a junction (a mount point), a cloud placeholder, or another tag. Each kind a letter of
+its own in the Attributes column and the picker. A shortcut (`.lnk`, `.url`) is no link to Windows but is looked for
+beside them (`Links.Shortcut`); it can be an attribute by its type, as an archive file (3.4). A hard link is a file
+with more than one name; telling it needs the file opened, one call per file, so it is not part of the listing (open
+question 3).
+
 ### 3.11 Tests
 
 - Colouring file: read, written; a pane whose set is gone uses none.
@@ -209,6 +232,8 @@ belong. As Grouping folders: the setting is the default, and a pane can choose i
 - Archive attribute: a line for files matches an archive, one for folders does not; `Z` takes only archives, Not `Z`
   leaves them out; with `archivesAsFolders` off and on.
 - Drawing: a matched row has the colour, whole row and name only; selected, the selection background shows.
+- Attribute picker: a click cycles empty, +, -; the condition stored as before; a kept filter shows its boxes.
+- Link kinds: a symbolic link, a junction, a cloud placeholder each get their own letter; a plain file none.
 - Archive sort: each of the three, with folders first and mixed, sorted on name and on another column.
 - By hand: Manage colouring docked and floating; a change shows at once in a tree and a list using the set; two panes
   with different sets; a theme switch recolours palette colours; a coloured row at a low intensity in a pane of
@@ -222,6 +247,9 @@ belong. As Grouping folders: the setting is the default, and a pane can choose i
 2. The setting `colouringText` (the text colour on the whole row or the name only): drop it, since a colouring's list
    says it now (Name ticked: the name only), or keep it as what an empty list means? Dropping it gives one place to
    say it; keeping it lets the whole set be switched to the name only at once.
+3. Which link kinds: symbolic link, junction, cloud placeholder (by the reparse tag), shortcut (by its type)? And hard
+   links, which cost a call per file in the listing [not yet calculated what that costs in a large folder], or only
+   when a filter or colouring asks for them?
 
 ## 5. Not used
 
