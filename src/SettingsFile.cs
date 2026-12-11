@@ -142,6 +142,8 @@ static class SettingsFile
         // Windows' short date and short time, as the regional settings have them: the dates as System (dates.js).
         var format = System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat;
         merged["systemDate"] = $"{format.ShortDatePattern} {format.ShortTimePattern}";
+        // A debug build: the setting investigateProblems and its means are there (plan 47 3.9).
+        merged["investigate"] = Diagnostics.Available;
         return merged;
     }
 

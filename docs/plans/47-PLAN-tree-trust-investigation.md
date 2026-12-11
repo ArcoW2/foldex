@@ -1,8 +1,9 @@
 # Plan 47: Investigating half-read folders, trees that jump to their top, and history steps that go missing
 
-Status: not started; see Status.
+Status: partly executed; see Status and 6. As built.
 
 - 2026-12-11: draft.
+- 2026-12-11: partly executed: the means (record, snapshot, self checks, log, debug builds only).
 
 An investigation plan: it builds the means to see the defects, then fixes what they show. Builds on the tree
 (`src/web/app.js` TreeView: `reveal`, `loadNode`, `reread`, `select`, `init`), the listing channels (`list`,
@@ -41,17 +42,22 @@ there by default). The causes found are fixed one by one, each with a test that 
 
 ### Built
 
+| Part | What | Reference |
+|---|---|---|
+| Event record | A ring of tree, listing, history and sync events in the window's page, the host's of listings and the folder cache | 3.2; 6.1 |
+| Snapshot | Ctrl+Alt+Shift+D: page.json, host.json, window.png, disk.json in `Diagnostics\<date time>\` | 3.3; 6.2 |
+| Self checks | Tree to its top, reveal not ended, cache differs from disk, history step missing, sync taking back a focus | 3.4; 6.3 |
+| Log | Ctrl+Alt+Shift+L on, Ctrl+Alt+Shift+O off: events, clicks, keys and actions to `log.jsonl`, snapshots into its folder | 3.8; 6.4 |
+| Debug builds only | The setting Investigate problems (Settings > App > Advanced), in a debug build only, on by default | 3.9; 6.5 |
+
 ### Not yet built
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
-| Event record | A ring of recent tree, listing and history events, page and host, always on | -- | 3.2 |
-| Snapshot | Ctrl+Alt+Shift+D writes record, state and screenshot to a folder | Event record | 3.3 |
-| Self checks | Wrong states caught by Foldex itself, each writing a snapshot | Snapshot | 3.4 |
-| Log | Ctrl+Alt+Shift+L on, Ctrl+Alt+Shift+O off: events, clicks and keys from a snapshot on, to a file | Snapshot | 3.8 |
-| Debug builds only | The setting Investigate problems, in a debug build only, on by default there | -- | 3.9 |
-| Review of the code | The ways a read can be left waiting or a focus reset, checked one by one | -- | 3.5 |
-| Fixes | Each cause found fixed, with a test that reproduces it | the parts above | 3.6 |
+| Check: tree children | A tree folder whose children differ from what its last listing gave | -- | 3.4 |
+| Snapshot: rest | The place cache and StaWorker's queue in host.json; the folder one click away from the status line | -- | 3.3 |
+| Review of the code | The ways a read can be left waiting, a focus reset or a step lost, checked one by one | -- | 3.5 |
+| Fixes | Each cause found fixed, with a test that reproduces it; first the missing history step | snapshots or logs of the problems | 3.6 |
 
 ## 3. Details
 
@@ -196,3 +202,66 @@ None.
 ## 5. Not used
 
 ## 6. As built
+
+Built 2026-12-11. Host: `src/Diagnostics.cs`, notes in `FolderCache` and `MainForm.List`, the ops `diagSnapshot`,
+`diagLogOn`, `diagLogOff`, `diagLines` in `MainForm`. Page: `src/web/diag.js`, loaded after `pagedviews.js` in the
+window's page and every pane's page; the three actions in `actions.js`, their keys in `keys.json`.
+
+### 6.1 The event record
+
+- The page's functions are wrapped by `diag.js` where they are (TreeView `reveal`, `select`, `loadNode`, `reread`,
+  `init`, `setTop`, `load`; ListView `load`, `reveal`; `list` and `events.listed`; `Layout.record`, `go`, `focus`;
+  `recordStep`, `goTo`, `execute`, `pagedReceive`), so `app.js` carries none of it. `select`, `setTop` and
+  `recordStep` note their caller (a few lines of the stack).
+- A pane's page sends its events to the window's page (`diag` message), which keeps the one ring of the window:
+  5000 events, a number chosen, not measured against minutes of use.
+- Host ring, also 5000: `host.list`, `host.listed` (cancelled or not, the entries left, the time), `cache.read`,
+  `cache.readDone`, `cache.readFailed`, `cache.waitRead`, `cache.changed` (during a read or not), `cache.watchError`.
+  `Diagnostics.Note` is `[Conditional("DEBUG")]`: in a release build the calls and their arguments are not compiled.
+- Not recorded: a listing's parts (`listing`), as too many; the place cache.
+
+### 6.2 The snapshot
+
+- The window's page gathers the layout, every tree and list pane's state (a paged pane's asked of its page, 2 s at
+  most), its listeners and the ring; the host adds its own state (version, running listings, the folder cache per
+  folder: `FolderCache.Dump`) with its ring, the window drawn by PrintWindow, and the folders shown as they are on disk
+  (a list's folder, a tree's own folder and its open folders, 200 per tree at most).
+- The status line says where it was written; the folder is not one click away yet.
+
+### 6.3 The self checks
+
+- Tree to its top: a root tree's `select` of a top row from deeper down, with no click or key in that pane's page nor
+  in the window's within 1 s.
+- Reveal not ended: a reveal still the tree's current one 30 s after it started.
+- Cache differs: `FolderCache.Check` after a listing from the cache finds items different although every change told
+  was put in (`Diagnostics.Failed`); every window is told (`diagCheck`) and writes a snapshot.
+- History step missing: 3 s after `goTo` or `execute` on a folder, the place is in none of the history pane's steps.
+  This is the check for the drive clicked from the bar (1).
+- Sync taking back: a paged pane's `sync` that sets the window's focus of that pane back to what it was before the
+  window set it, within 2 s.
+- A failed check notes `check.failed` and writes a snapshot, at most one a minute (`check.throttled` noted when one is
+  skipped). Not built: the check on a tree folder's children against its last listing.
+
+### 6.4 The log
+
+- Ctrl+Alt+Shift+L: the host opens `Diagnostics\<date time>\log.jsonl` (written per line, so a crash keeps it), the
+  pages start recording clicks (element, item, button, modifiers, active pane), keys (key, modifiers; in a password
+  field only "(hidden)") and the actions run; a snapshot is written into the log's folder (`snapshot-1`, ...). The
+  status line shows LOG while on.
+- Ctrl+Alt+Shift+O: a closing snapshot, then the log ends. Foldex closing ends it without a closing snapshot.
+- Clicks and keys in the window's page and the tree, list and scrap pages; not in the other panes' pages (Settings,
+  Log, Manage ...).
+
+### 6.5 Debug builds only
+
+- `Diagnostics.Available` is `#if DEBUG`; the setting `investigateProblems` (default true) is in `defaults\settings.json`
+  for both builds, its row (`debugOnly`) shown only when the host's settings say `investigate`.
+- In a release build the three actions exist but are never enabled, so their keys do nothing and F1 lists them greyed.
+
+### 6.6 Tests
+
+- `DiagnosticsTests`: the ring; the log on and off, a snapshot during the log in its folder; a snapshot's files, a
+  folder not there written as why not. In a folder of the test's own (`Diagnostics.Root`), never the data folder.
+- The page part: parsed and checked for names declared twice on each page (`WebFilesTests`); the keys name known
+  actions (`KeysAndRibbonTests`). Not run in the app by me: Ctrl+Alt+Shift+D, L and O, and a self check firing, are
+  to be checked by hand.

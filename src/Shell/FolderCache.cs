@@ -320,12 +320,14 @@ sealed class FolderCache : IDisposable
         }
         if (wait is not null)
         {
+            Diagnostics.Note("cache.waitRead", "location", location);
             wait.Task.Wait();
             lock (gate) return folders.TryGetValue(key, out var done) && done.Complete ? (done, false) : (null, false);
         }
         try
         {
             f.Watcher ??= Watch(f);
+            Diagnostics.Note("cache.read", "location", location, "again", again, "watched", f.Watcher is not null);
             Interlocked.Increment(ref Reads);
             Dictionary<string, Item> items;
             string? target = null;
@@ -352,6 +354,7 @@ sealed class FolderCache : IDisposable
                 if (again) DropHolds(f.Path);
                 f.Complete = true;
                 f.Stale = f.Watcher is null;   // not watched (Windows refused): read again whenever asked
+                Diagnostics.Note("cache.readDone", "location", location, "items", items.Count, "pending", f.Pending.Count, "target", target);
                 foreach (var (kind, path, old) in f.Pending) Apply(f, kind, path, old);
                 f.Pending.Clear();
                 f.LastUsed = DateTime.UtcNow;
@@ -361,6 +364,7 @@ sealed class FolderCache : IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException)
         {
+            Diagnostics.Note("cache.readFailed", "location", location, "error", ex.Message);
             lock (gate) Drop(f);
             return (null, false);
         }
@@ -398,8 +402,9 @@ sealed class FolderCache : IDisposable
             w.Deleted += (_, e) => Changed(f, WatcherChangeTypes.Deleted, e.FullPath, null);
             w.Renamed += (_, e) => Changed(f, WatcherChangeTypes.Renamed, e.FullPath, e.OldFullPath);
             // Changes lost, or the watch broke (its folder gone): read again, under a new watch (Bare).
-            w.Error += (_, _) =>
+            w.Error += (_, e) =>
             {
+                Diagnostics.Note("cache.watchError", "location", f.Path, "error", e.GetException()?.Message);
                 lock (gate)
                 {
                     f.Stale = true;
@@ -424,7 +429,8 @@ sealed class FolderCache : IDisposable
         var now = kind == WatcherChangeTypes.Changed ? Look(path) : null;
         lock (gate)
         {
-            if (now is not null && f.Complete && f.Items.TryGetValue(Path.GetFileName(path), out var had) && !Differs(had.Info, now)) return;            if (!f.Complete) f.Pending.Add((kind, path, old));   // reported during the read: put in after it
+            if (now is not null && f.Complete && f.Items.TryGetValue(Path.GetFileName(path), out var had) && !Differs(had.Info, now)) return;
+            Diagnostics.Note("cache.changed", "location", f.Path, "change", kind.ToString(), "path", path, "old", old, "duringRead", !f.Complete);            if (!f.Complete) f.Pending.Add((kind, path, old));   // reported during the read: put in after it
             else Apply(f, kind, path, old);
         }
         Tell(f.Path, old is null ? [Path.GetFileName(path)] : [Path.GetFileName(path), Path.GetFileName(old)]);
@@ -502,6 +508,8 @@ sealed class FolderCache : IDisposable
                 }
             }
         }
+        // Different from what the cache showed, though every change told was put in: a change its watch missed (plan 47 3.4).
+        if (told.Count > 0) Diagnostics.Failed("cache differs from the disk", "location", location, "names", told.Take(50).ToArray());
         if (told.Count > 0) Tell(location, told.Count > MaxNames ? null : told);   // the items that changed, as a watch tells them
     }
 
@@ -725,6 +733,22 @@ sealed class FolderCache : IDisposable
     internal void Deafen(string location)
     {
         lock (gate) if (folders.TryGetValue(Key(location), out var f)) f.Watcher!.EnableRaisingEvents = false;
+    }
+
+    /// <summary>The cache's state for a snapshot (plan 47 3.3): per folder whether it is complete, stale, being read,
+    /// watched, its items and pending changes, when it was last used, and whether a window shows it.</summary>
+    public JsonArray Dump()
+    {
+        lock (gate)
+        {
+            var shown = shownBy.Values.SelectMany(s => s).Select(Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            return new JsonArray([.. folders.Values.Select(f => (JsonNode)new JsonObject
+            {
+                ["path"] = f.Path, ["complete"] = f.Complete, ["stale"] = f.Stale, ["reading"] = f.Reading is not null,
+                ["watched"] = f.Watcher is not null, ["items"] = f.Items.Count, ["pending"] = f.Pending.Count,
+                ["lastUsed"] = f.LastUsed.ToLocalTime().ToString("HH:mm:ss"), ["shown"] = shown.Contains(Key(f.Path)), ["target"] = f.Target,
+            })]);
+        }
     }
 
     public void Dispose()

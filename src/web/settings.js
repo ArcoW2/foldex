@@ -210,7 +210,9 @@ function build() {
     section.dataset.tab = tabName;
     section.innerHTML = '<h2></h2>';
     section.querySelector('h2').textContent = group;
-    for (const def of SETTING_ROWS.filter(r => r.tab === tabName && r.group === group)) {
+    const defs = SETTING_ROWS.filter(r => r.tab === tabName && r.group === group && (!r.debugOnly || look.settings.investigate));
+    if (!defs.length) continue;   // a group of debug-only rows in a release build
+    for (const def of defs) {
       const el = document.createElement('div');
       el.className = 'st-row';
       el.innerHTML = '<div class="st-text"><div class="st-title"></div><div class="st-hint"></div></div><div class="st-control"></div>' +

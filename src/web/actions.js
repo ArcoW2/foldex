@@ -446,3 +446,11 @@ action('settings.open', { title: 'Settings', hint: 'every setting, the theme inc
 // About (as LexPen's): the project, its version and what it runs on, in a modal floating window (plan 14 3.7).
 action('about', { title: 'About Foldex', hint: 'the version, what it runs on, and a coffee for its maker', group: 'app',
   run: async () => dialogWindow('About Foldex', { what: 'about', info: await askHost({ op: 'about' }) }) });
+// Investigating problems (docs/plans/47-PLAN-tree-trust-investigation.md 3.3, 3.8; diag.js): a debug build only, under the
+// setting investigateProblems; in a release build never enabled.
+action('debug.snapshot', { title: 'Write a snapshot for investigation', hint: 'the record of events, the state of every pane and the window, to Diagnostics in the data folder',
+  group: 'app', enabled: () => diagOn(), run: () => diagSnapshot('key') });
+action('debug.logOn', { title: 'Start a log for investigation', hint: 'from a snapshot on, every event, click and key to a file, until Stop the log',
+  group: 'app', enabled: () => diagOn() && !diagLogging, run: () => post({ op: 'diagLogOn' }) });
+action('debug.logOff', { title: 'Stop the log for investigation', hint: 'a closing snapshot, and the log ends', group: 'app',
+  enabled: () => diagLogging, run: () => diagLogOff() });

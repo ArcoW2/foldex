@@ -1,0 +1,188 @@
+using System.Diagnostics;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Foldex;
+
+/// <summary>
+/// Investigating problems (docs/plans/47-PLAN-tree-trust-investigation.md): the host's part of the event record (3.2),
+/// the snapshot's files (3.3) and the log (3.8). Only in a debug build (3.9): in a release build Note is compiled away
+/// and On stays false, so nothing is kept. Under the setting investigateProblems (AppHost.ConfigureCache).
+/// </summary>
+static class Diagnostics
+{
+    // readonly, not const: a const false makes the code behind every test of it a warning in a release build.
+#if DEBUG
+    public static readonly bool Available = true;
+#else
+    public static readonly bool Available = false;
+#endif
+
+    /// <summary>Whether events are kept: a debug build with the setting investigateProblems on.</summary>
+    public static volatile bool On;
+
+    // The ring of the host's last events (3.2): plain records, made into text only when written.
+    const int RingSize = 5000;
+    readonly record struct Event(DateTime At, string Kind, object?[] Data);
+    static readonly Event[] ring = new Event[RingSize];
+    static int next;
+    static readonly object gate = new();
+
+    // The log (3.8): its folder and file while on, and the snapshots written into it.
+    static StreamWriter? log;
+    static string? logFolder;
+    static int logSnapshots;
+
+    /// <summary>One event of the host: its kind and name/value pairs ("location", path, "req", 3, ...). Compiled away
+    /// in a release build, its arguments too.</summary>
+    [Conditional("DEBUG")]
+    public static void Note(string kind, params object?[] data)
+    {
+        if (!On) return;
+        var e = new Event(DateTime.Now, kind, data);
+        lock (gate)
+        {
+            ring[next] = e;
+            next = (next + 1) % RingSize;
+            log?.WriteLine(Json(e).ToJsonString());
+        }
+    }
+
+    /// <summary>A self check of the host failed (3.4): noted, and every window told (AppHost), which writes a snapshot.</summary>
+    public static Action<string>? CheckFailed;
+
+    [Conditional("DEBUG")]
+    public static void Failed(string what, params object?[] data)
+    {
+        if (!On) return;
+        Note("check.failed", [.. new object?[] { "what", what }, .. data]);
+        CheckFailed?.Invoke(what);
+    }
+
+    static JsonObject Json(Event e)
+    {
+        var o = new JsonObject { ["t"] = e.At.ToString("HH:mm:ss.fff"), ["from"] = "host", ["kind"] = e.Kind };
+        for (var i = 0; i + 1 < e.Data.Length; i += 2)
+            o[e.Data[i]?.ToString() ?? "?"] = e.Data[i + 1] is { } v ? JsonSerializer.SerializeToNode(v, v.GetType()) : null;
+        return o;
+    }
+
+    /// <summary>The ring, oldest first.</summary>
+    public static JsonArray Ring()
+    {
+        lock (gate)
+        {
+            var all = new JsonArray();
+            for (var i = 0; i < RingSize; i++)
+                if (ring[(next + i) % RingSize] is { Kind: not null } e) all.Add(Json(e));
+            return all;
+        }
+    }
+
+    /// <summary>Where snapshots and logs go: Diagnostics in the data folder (a test sets its own).</summary>
+    public static Func<string> Root = () => Path.Combine(AppHost.DataDir, "Diagnostics");
+
+    // A new folder under Root, named by the time.
+    static string NewFolder()
+    {
+        var at = Path.Combine(Root(), DateTime.Now.ToString("yyyy-MM-dd HHmmss"));
+        var folder = at;
+        for (var n = 2; Directory.Exists(folder); n++) folder = $"{at}-{n}";
+        Directory.CreateDirectory(folder);
+        return folder;
+    }
+
+    /// <summary>Where a snapshot goes: into the log's folder while a log is on (numbered), else a folder of its own.</summary>
+    public static string SnapshotFolder()
+    {
+        lock (gate)
+        {
+            if (logFolder is null) return NewFolder();
+            var folder = Path.Combine(logFolder, $"snapshot-{++logSnapshots}");
+            Directory.CreateDirectory(folder);
+            return folder;
+        }
+    }
+
+    /// <summary>The log on (3.8): a new folder, `log.jsonl` in it written from now on. Its folder.</summary>
+    public static string StartLog()
+    {
+        lock (gate)
+        {
+            if (logFolder is not null) return logFolder;
+            logFolder = NewFolder();
+            logSnapshots = 0;
+            log = new StreamWriter(Path.Combine(logFolder, "log.jsonl")) { AutoFlush = true };   // a crash keeps what came before
+            return logFolder;
+        }
+    }
+
+    /// <summary>The log off; its folder, or null when none was on.</summary>
+    public static string? StopLog()
+    {
+        lock (gate)
+        {
+            var folder = logFolder;
+            log?.Dispose();
+            log = null;
+            logFolder = null;
+            return folder;
+        }
+    }
+
+    /// <summary>Lines of the pages (their events, clicks and keys) into the log, while it is on.</summary>
+    public static void LogLines(JsonArray lines)
+    {
+        lock (gate)
+            if (log is not null)
+                foreach (var line in lines) log.WriteLine(line?.ToJsonString());
+    }
+
+    /// <summary>The window as it is, drawn by itself (PrintWindow with PW_RENDERFULLCONTENT: WebView2's content too),
+    /// not read from the screen. On the UI thread. Null when it cannot be drawn.</summary>
+    public static byte[]? Picture(Form form)
+    {
+        if (form.ClientSize.Width <= 0 || form.ClientSize.Height <= 0) return null;
+        using var bitmap = new Bitmap(form.Width, form.Height);
+        using (var g = Graphics.FromImage(bitmap))
+        {
+            var hdc = g.GetHdc();
+            try { if (!PrintWindow(form.Handle, hdc, 2)) return null; }
+            finally { g.ReleaseHdc(hdc); }
+        }
+        using var png = new MemoryStream();
+        bitmap.Save(png, ImageFormat.Png);
+        return png.ToArray();
+    }
+
+    [DllImport("user32.dll")]
+    static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
+
+    /// <summary>A snapshot's files (3.3): page.json (what the page sent), host.json (the host's state and its ring),
+    /// window.png, disk.json (each folder shown, as it is on disk now: the names, so a half-read folder shows as the
+    /// difference). Off the UI thread.</summary>
+    public static void Write(string folder, JsonNode page, JsonObject host, byte[]? picture, IEnumerable<string> shown)
+    {
+        static void Text(string path, JsonNode node) => File.WriteAllText(path, node.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        Text(Path.Combine(folder, "page.json"), page);
+        host["ring"] = Ring();
+        Text(Path.Combine(folder, "host.json"), host);
+        if (picture is not null) File.WriteAllBytes(Path.Combine(folder, "window.png"), picture);
+        var disk = new JsonObject();
+        foreach (var path in shown.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var options = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = 0 };
+                disk[path] = new JsonArray([.. Directory.EnumerateFileSystemEntries(path, "*", options).Select(p => (JsonNode)Path.GetFileName(p)!)]);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException)
+            {
+                disk[path] = ex.Message;
+            }
+        }
+        Text(Path.Combine(folder, "disk.json"), disk);
+    }
+}

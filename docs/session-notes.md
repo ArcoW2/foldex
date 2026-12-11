@@ -8,8 +8,10 @@ Next: plan 46, colour rules (`docs/plans/46-PLAN-colour-rules.md`, draft). Its f
 into the plan (one colour with a theme palette and intensity; whole row or name as a setting; archives tested as files
 with attribute Z; bold and italic); added: archive sort. One open question left: archive sort per pane too?
 
-Then, or beside it: plan 47 (`docs/plans/47-PLAN-tree-trust-investigation.md`, draft), investigating half-read
-folders and trees that jump to their top; two open questions (self-check snapshots always or by a setting; the key).
+Plan 47 (`docs/plans/47-PLAN-tree-trust-investigation.md`, partly executed): the means are built (event record,
+Ctrl+Alt+Shift+D snapshot, self checks, Ctrl+Alt+Shift+L/O log), debug builds only. Next for it: run a debug build,
+catch the problems (half-read folders, trees to their top, the history step lost after a drive clicked from the bar),
+then fix from the snapshots. Not yet checked in the app by hand: the keys, the LOG mark, a self check firing.
 
 Done this session, all on `main`:
 

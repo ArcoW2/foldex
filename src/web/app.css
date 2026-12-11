@@ -2525,3 +2525,6 @@ body[data-pane-inert-child] .pane:is(.tree, .list).child:not(.active) > .body * 
 /* The Find dialog's rules: the chosen filter set's lines in short (find.js). */
 /* Three lines high whatever is chosen (more scroll), so the dialog's window, sized when it opens, keeps fitting. */
 .find-rules { padding-left: 88px; font-size: .9em; opacity: .8; height: 3.9em; overflow-y: auto; }
+
+/* A log for investigation being written (diag.js, plan 47 3.8). */
+#diag-log { align-self: center; margin: 0 6px; color: var(--warning); font-weight: 600; }

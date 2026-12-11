@@ -1015,6 +1015,34 @@ sealed class MainForm : Form
                 app.Folders?.Set(this, shown.Where(f => !app.Cache.Caches(f)));
                 app.Cache.Shown(this, shown);   // never let go of while shown (plan 24 3.5)
                 break;
+            // Investigating problems (docs/plans/47-PLAN-tree-trust-investigation.md): a debug build only.
+            case "diagSnapshot" when Diagnostics.Available:
+            {
+                // 3.3: the page's part as it sent it, the host's, the window as it is, and the folders shown as on disk.
+                var folder = Diagnostics.SnapshotFolder();
+                var picture = Diagnostics.Picture(this);
+                var host = new JsonObject
+                {
+                    ["version"] = AppHost.Version().Version, ["commit"] = AppHost.Version().Commit, ["reason"] = msg["reason"]?.GetValue<string>(),
+                    ["listings"] = new JsonArray([.. listings.Keys.Select(k => (JsonNode)k)]), ["cache"] = app.Cache.Dump(),
+                };
+                var page = msg["page"]?.DeepClone() ?? new JsonObject();
+                var onDisk = msg["folders"]?.AsArray().Select(n => n!.GetValue<string>()).Where(IsDiskPath).ToList() ?? [];
+                string? error = null;
+                try { await Task.Run(() => Diagnostics.Write(folder, page, host, picture, onDisk)); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { error = ex.Message; }
+                Post(new JsonObject { ["event"] = "diagWritten", ["folder"] = folder, ["reason"] = msg["reason"]?.GetValue<string>(), ["error"] = error });
+                break;
+            }
+            case "diagLogOn" when Diagnostics.Available:
+                Post(new JsonObject { ["event"] = "diagLog", ["on"] = true, ["folder"] = Diagnostics.StartLog() });
+                break;
+            case "diagLogOff" when Diagnostics.Available:
+                Post(new JsonObject { ["event"] = "diagLog", ["on"] = false, ["folder"] = Diagnostics.StopLog() });
+                break;
+            case "diagLines" when Diagnostics.Available:
+                if (msg["lines"] is JsonArray lines) Diagnostics.LogLines(lines);
+                break;
             case "copyText":
                 // Another program may hold the clipboard: said in the status line, as for copy and cut.
                 Post(new JsonObject { ["event"] = "clipboardDone", ["error"] = ShellClipboard.PutText(msg["text"]!.GetValue<string>()) });
@@ -1240,6 +1268,7 @@ sealed class MainForm : Form
     async Task List(string location, int req, string channel, bool foldersOnly, bool tree = false)
     {
         if (listings.Remove(channel, out var before)) before.Cancel();
+        Diagnostics.Note("host.list", "location", location, "req", req, "channel", channel, "replaced", before is not null, "foldersOnly", foldersOnly, "tree", tree);
         var cancel = listings[channel] = new CancellationTokenSource();
         var clock = System.Diagnostics.Stopwatch.StartNew();
         // The count of what is read, for the page's progress bar (the cache's bare read has it: one per folder).
@@ -1284,6 +1313,9 @@ sealed class MainForm : Form
             cancel.Token, foldersOnly, tree, Count));
         if (listings.GetValueOrDefault(channel) == cancel) listings.Remove(channel);
         app.StartReadAhead();
+        // A cancelled listing posts nothing: whoever waits on it is released by whoever cancelled it (plan 47 3.5).
+        Diagnostics.Note("host.listed", "location", location, "req", req, "channel", channel, "cancelled", r.Cancelled, "error", r.Error,
+            "rest", r.Entries.Count, "ms", clock.ElapsedMilliseconds);
         if (r.Cancelled) return;
         // A network path that answered: its machine and share are known on Network from now on (every tree shows them).
         if (r.Error is null && !r.Denied && NetworkGuard.IsNetwork(location) && location.StartsWith(@"\\"))

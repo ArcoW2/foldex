@@ -8,7 +8,7 @@
 // The tabs of the settings window, each with its groups in order: the app itself, the panes, what is in them, and
 // searching and scraps.
 const SETTING_TABS = [
-  ['App', ['Theme', 'Fonts', 'Mouse', 'Ribbon', 'Status line', 'Memory', 'Administrator rights']],
+  ['App', ['Theme', 'Fonts', 'Mouse', 'Ribbon', 'Status line', 'Memory', 'Administrator rights', 'Advanced']],
   ['Panes', ['Colours', 'Behaviour', 'New panes', 'Scrollbars']],
   ['Contents', ['Rows', 'Columns', 'Highlights', 'Trees', 'Items', 'Thumbnails', 'Preview']],
   ['Search and scrap', ['Search bar', 'Find']],
@@ -36,6 +36,9 @@ const SETTING_ROWS = [
     hint: 'What the Log pane shows. Errors and the messages Foldex gives are always in it; the status line shows everything as before.' },
   { tab: 'App', group: 'Memory', name: 'folderCacheMB', kind: 'range', range: [16, 4096, 16], unit: ' MB', title: 'Folder cache',
     hint: 'How much memory the folders read may keep, for all windows: a folder read once is shown again at once, and folders you use often are read ahead. When Windows runs short of memory, the cache lets go anyway.' },
+  // A debug build only (debugOnly: settings.js shows it when the host says investigate; plan 47 3.9).
+  { tab: 'App', group: 'Advanced', name: 'investigateProblems', kind: 'toggle', title: 'Investigate problems', debugOnly: true,
+    hint: 'A debug build only. Foldex keeps a record of what happens in trees, listings and histories; Ctrl+Alt+Shift+D writes it with a snapshot of its state to Diagnostics in the data folder; a wrong state Foldex catches itself writes one too; Ctrl+Alt+Shift+L starts a log of every event, click and key, Ctrl+Alt+Shift+O stops it.' },
   { tab: 'App', group: 'Administrator rights', name: 'helperMinutes', kind: 'range', range: [0, 120, 1], unit: ' min', title: 'Keep the elevated helper',
     hint: 'After its last task (List as administrator, Take ownership, a symbolic link without developer mode) the helper stays this long, so the next task does not ask Windows again; 0: ended after each task. While it runs, a shield shows at the right of the tabs of the ribbon; a click on it ends it at once.' },
   { tab: 'App', group: 'Memory', name: 'cacheNetwork', kind: 'toggle', title: 'Cache network shares',

@@ -84,4 +84,5 @@
   "paneThemeIntensity": 100,      // the branch colours, in %: 100 the theme's, 0 faint, 200 strong
   "paneHeadMix": 100,             // 0 to 100: pane heads and tabs, 0 the window's colour, 100 the branch colour
   "paneThemeMix": 8,              // 0 to 100: the inside of a pane, 0 the window's colours, 100 the branch colour
+  "investigateProblems": true,    // a debug build only: an event record, Ctrl+Alt+Shift+D a snapshot, self checks, Ctrl+Alt+Shift+L/O a log (plan 47)
 }
