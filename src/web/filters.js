@@ -26,7 +26,8 @@
 // an archive file (a zip, 7z, ...), by its type, shown as a folder or not (docs/plans/46-PLAN-colouring-sets.md 3.4);
 // A is Windows' archive bit.
 const FilterAttributes = [['R', 'Read-only'], ['H', 'Hidden'], ['S', 'System'], ['A', 'Archive bit'], ['C', 'Compressed'],
-  ['E', 'Encrypted'], ['L', 'Link'], ['O', 'Offline'], ['Z', 'Archive file']];
+  ['E', 'Encrypted'], ['L', 'Symbolic link'], ['J', 'Junction'], ['W', 'Cloud file'], ['X', 'Other reparse point'], ['O', 'Offline'],
+  ['Z', 'Archive file']];
 const FilterUnits = { minutes: 60e3, hours: 3600e3, days: 86400e3, weeks: 7 * 86400e3 };
 // Fields read per item after the listing (Windows' properties, the Git status, GPS, a file's contents): slow in a large
 // folder; Contents slower than any (docs/plans/executed/20-PLAN-extended-search.md 3.2).

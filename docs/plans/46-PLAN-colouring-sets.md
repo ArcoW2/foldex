@@ -6,7 +6,7 @@ Status: partly executed; see Status and 6. As built.
 - 2026-12-11: partly executed: the archive attribute, the archive sort.
 - 2026-12-11: partly executed: the colouring file, the palette, a set per pane, testing, drawing, Manage colouring, the shipped set.
 - 2026-12-11: partly executed: the attribute picker.
-- 2026-12-11: partly executed: the colouring window, named colours, the shipped set, columns per colouring, values asked for colouring.
+- 2026-12-11: partly executed: the colouring window, named colours, the shipped set, columns per colouring, values asked for colouring, link kinds.
 
 Builds on the filter sets (`docs/plans/executed/32-PLAN-filter-sets.md`: lines on name, extension, size, dates,
 attributes and more, kept by name, used per pane; the engine `src/web/filters.js`; the window Manage filters,
@@ -59,12 +59,13 @@ link only when a filter or colouring asks for it.
 | Named colours | The theme's own colours and the Contrast colours by name, values per theme that read on its background | 3.3; 6.8 |
 | Columns per colouring | All (the full line) or a selection of columns and the icon; the look per place; the setting `colouringText` gone | 3.1; 3.6; 3.7; 3.8; 6.9 |
 | Values asked for colouring | The Git status and Windows' properties a pane's set tests, read as if their column were shown | 3.6; 6.9 |
+| Link kinds | A reparse point's kind by its tag: symbolic link, junction, cloud file, other; each its own letter | 3.13; 6.10 |
 
 ### Not yet built
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
-| Link kinds | Attributes per kind of link instead of one Link; a hard link only when asked | -- | 3.13 |
+| Hard links | A hard link told only for a pane whose filter or colouring set tests it, read as a Windows property is | -- | 3.13 |
 | Selection contrast | A colouring's text colour dropped on a selected row where it is too close to the selection background | -- | 3.7 |
 | Checks by hand | Manage colouring docked and floating, the drawing, the palette per theme | a build | 3.11 |
 
@@ -264,7 +265,8 @@ as before. It is the shared line editor (`filterlines.js`), so Manage filters an
 (OneDrive, Synology Drive and the like keep files as reparse points), so a filter on Link takes those too. The kind is
 in the reparse tag, which the listing can read for an item that has the reparse attribute only (one call per such item,
 not per file): a symbolic link, a junction (a mount point), a cloud placeholder, or another tag. Each kind a letter of
-its own in the Attributes column and the picker. A shortcut (`.lnk`, `.url`) is an ordinary file with an extension,
+its own in the Attributes column and the picker: L symbolic link, J junction, W cloud file, X another reparse point.
+Only L and J are links: they get the link mark and their target, and a search does not go into them. A shortcut (`.lnk`, `.url`) is an ordinary file with an extension,
 no link: a filter takes it by its name. A hard link is a file with more than one name, a kind of its own: telling it
 needs the file opened, one call per file, so it is not part of the listing; it is asked, as a Windows property is
 (3.6), only for a pane whose filter or colouring set tests it.
@@ -381,4 +383,16 @@ column; a set chosen for a pane or changed asks them.
 
 Tests: `ColouringTests.AColouringForColumnsColoursOnlyThose`, `TheFileIsCleaned` (columns kept, without doubles or
 what is no name); the suite (393) passes. Not checked in the app by hand yet.
+
+### 6.10 Link kinds
+
+`Reparse` (`src/Shell/Reparse.cs`): `FindFirstFileW` on an item with the reparse attribute, its tag from the find
+data (`dwReserved0`): symbolic link L, mount point (junction) J, a cloud tag (`0x9000001A` with any of its sub-kinds)
+W, any other X. `ShellListing.OwnColumns` puts the letter in the attributes in L's old place and sets `link` (the
+link mark, the target, the search not going in) only for L and J, so a cloud file is no longer shown as a link.
+`FilterAttributes` (`filters.js`) lists the four. A kept filter or colouring on L now takes symbolic links only.
+
+Tests: `LinksTests.AReparsePointsKindIsItsOwnLetter` (a junction J and a link; a symbolic link L where one can be
+made; plain items none), `FiltersTests.AnArchiveIsAFileWithAnAttributeOfItsOwn` (the letters); the suite (394) passes.
+Not checked in the app by hand yet (a Synology Drive or OneDrive folder: W, no link mark).
 

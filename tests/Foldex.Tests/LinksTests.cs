@@ -39,6 +39,26 @@ public class LinksTests : IDisposable
         Assert.Equal("shortcut (.lnk)", Links.Words(Links.Shortcut));
     }
 
+    // The kind of a reparse point by its tag (docs/plans/46-PLAN-colouring-sets.md 3.13): a junction J and marked as a
+    // link, a symbolic link L (when one can be made), a plain file or folder nothing; the letter in the listing's
+    // attributes.
+    [Fact]
+    public void AReparsePointsKindIsItsOwnLetter()
+    {
+        var to = Path.Combine(dir, "to");
+        Assert.Null(Links.Make(Links.Junction, Path.Combine(dir, "folder"), Path.Combine(to, "folder")));
+        Assert.Equal("J", Reparse.Letter(new DirectoryInfo(Path.Combine(to, "folder"))));
+        Assert.True(Reparse.IsLink(new DirectoryInfo(Path.Combine(to, "folder"))));
+        Assert.Equal("", Reparse.Letter(new FileInfo(Path.Combine(dir, "a.txt"))));
+        Assert.Equal("", Reparse.Letter(new DirectoryInfo(Path.Combine(dir, "folder"))));
+        var entry = ShellListing.FilterEntry(new DirectoryInfo(Path.Combine(to, "folder")));
+        Assert.Contains("J", entry["attributes"]!.GetValue<string>());
+        Assert.DoesNotContain("L", entry["attributes"]!.GetValue<string>());
+        Assert.True(entry["link"]!.GetValue<bool>());
+        if (Links.Make(Links.Symlink, Path.Combine(dir, "a.txt"), Path.Combine(to, "sym.txt")) is null)
+            Assert.Equal("L", Reparse.Letter(new FileInfo(Path.Combine(to, "sym.txt"))));
+    }
+
     [Fact]
     public void AJunctionAHardLinkAndAShortcutAreMade()
     {

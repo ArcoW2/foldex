@@ -153,7 +153,6 @@ static class ShellListing
             ["size"] = folder ? null : ((FileInfo)info).Length,
             ["modified"] = new DateTimeOffset(info.LastWriteTimeUtc).ToUnixTimeMilliseconds(),
             ["hidden"] = (info.Attributes & FileAttributes.Hidden) != 0,
-            ["link"] = (info.Attributes & FileAttributes.ReparsePoint) != 0,
         };
         OwnColumns(entry, info, folder);
         return entry;
@@ -175,7 +174,6 @@ static class ShellListing
             ["icon"] = icon,
             ["hidden"] = (info.Attributes & FileAttributes.Hidden) != 0,
             ["own"] = !folder && ShellIcons.HasOwn(info.FullName),
-            ["link"] = (info.Attributes & FileAttributes.ReparsePoint) != 0,
         };
         OwnColumns(entry, info, folder);
         return entry;
@@ -214,22 +212,26 @@ static class ShellListing
         entry["created"] = new DateTimeOffset(info.CreationTimeUtc).ToUnixTimeMilliseconds();
         entry["accessed"] = new DateTimeOffset(info.LastAccessTimeUtc).ToUnixTimeMilliseconds();
         // Z: an archive file by its type, shown as a folder or not (docs/plans/46-PLAN-colouring-sets.md 3.4).
-        entry["attributes"] = Attributes(info.Attributes) + (!folder && Archives.IsArchiveType(info.Extension) ? "Z" : "");
+        // The kind of a reparse point by its tag (plan 46 3.13): a link (L symbolic, J junction) is marked as one; a
+        // cloud file (W) or another reparse point (X) is not.
+        var reparse = Reparse.Letter(info);
+        entry["link"] = reparse is "L" or "J";
+        entry["attributes"] = Attributes(info.Attributes, reparse) + (!folder && Archives.IsArchiveType(info.Extension) ? "Z" : "");
         entry["ext"] = folder ? "" : info.Extension.TrimStart('.');
         entry["type"] = TypeName(folder ? null : info.Extension);
         entry["path"] = Path.GetDirectoryName(info.FullName.TrimEnd('\\'));
-        if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
+        if (reparse is "L" or "J")
             try { entry["target"] = info.LinkTarget; }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
-    /// <summary>Attributes as letters, as Explorer's column: R H S A, then C (compressed), E (encrypted), L (a link),
-    /// O (offline).</summary>
-    public static string Attributes(FileAttributes a) => string.Concat(
+    /// <summary>Attributes as letters, as Explorer's column: R H S A, then C (compressed), E (encrypted), the reparse
+    /// point's kind (Reparse.Letter: L, J, W, X), O (offline).</summary>
+    public static string Attributes(FileAttributes a, string reparse = "") => string.Concat(
         (a & FileAttributes.ReadOnly) != 0 ? "R" : "", (a & FileAttributes.Hidden) != 0 ? "H" : "",
         (a & FileAttributes.System) != 0 ? "S" : "", (a & FileAttributes.Archive) != 0 ? "A" : "",
         (a & FileAttributes.Compressed) != 0 ? "C" : "", (a & FileAttributes.Encrypted) != 0 ? "E" : "",
-        (a & FileAttributes.ReparsePoint) != 0 ? "L" : "", (a & FileAttributes.Offline) != 0 ? "O" : "");
+        reparse, (a & FileAttributes.Offline) != 0 ? "O" : "");
 
     static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> typeNames = new(StringComparer.OrdinalIgnoreCase);
 
