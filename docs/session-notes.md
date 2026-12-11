@@ -4,12 +4,9 @@ Where the work stands, for the next session to pick up. Replaced, not added to, 
 
 ## 2026-12-11
 
-Next: plan 46, colour rules (`docs/plans/46-PLAN-colour-rules.md`, draft). Its open questions first:
-
-1. One colour per rule, or a light and a dark colour?
-2. The name only, or the whole row?
-3. Does a filter test an archive as a file or as a folder?
-4. Bold and italic too?
+Next: plan 46, colour rules (`docs/plans/46-PLAN-colour-rules.md`, draft). Its four questions answered and written
+into the plan (one colour with a theme palette and intensity; whole row or name as a setting; archives tested as files
+with attribute Z; bold and italic); added: archive sort. One open question left: archive sort per pane too?
 
 Then, or beside it: plan 47 (`docs/plans/47-PLAN-tree-trust-investigation.md`, draft), investigating half-read
 folders and trees that jump to their top; two open questions (self-check snapshots always or by a setting; the key).

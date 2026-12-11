@@ -49,7 +49,7 @@ updated whenever a plan is written, built or closed that touches a feature here.
 |---|---|---|---|---|
 | Columns: shell properties, column sets | P+ | built (plan 11); Fit per column, columns kept but not shown, Select columns and the Manage window built (plan 28) | 4 | -- |
 | Cloud status columns | P+ | -- | 4 | Columns |
-| Sorting: secondary, natural, folders first | P+ | part: natural sort, folders first, by any column (plan 11); secondary built (plan 28: sorting on several columns) | 4 | Columns |
+| Sorting: secondary, natural, folders first | P+ | part: natural sort, folders first, by any column (plan 11); secondary built (plan 28: sorting on several columns); archives among, after or as files: plan 46 | 4 | Columns |
 | Wildcard filter | All | built (plan 03; plan 32: a line of a filter set) | 4 | -- |
 | Quick filter box (live) | P+ | built (plan 10: the search bar, Ctrl+Shift+F) | 4 | Wildcard filter; bars (plan 10), for the box |
 | Hyperfilters (rules, saved) | P+ | built (plan 32: filter sets, a line on any column; and / or, brackets; kept, keys, defaults); a Contents field (a file holds a text): built (plan 20); results kept in the folder cache, worked out in the background: built (plan 36); a Full path field and folders with what they hold: built (plan 32 6) | 4 | Wildcard filter; Columns (rules on properties) |
