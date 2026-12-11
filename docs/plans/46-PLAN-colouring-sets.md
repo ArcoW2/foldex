@@ -7,6 +7,7 @@ Status: partly executed; see Status and 6. As built.
 - 2026-12-11: partly executed: the colouring file, the palette, a set per pane, testing, drawing, Manage colouring, the shipped set.
 - 2026-12-11: partly executed: the attribute picker.
 - 2026-12-11: partly executed: the colouring window, named colours, the shipped set, columns per colouring, values asked for colouring, link kinds.
+- 2026-12-12: partly executed: shipped sets beside yours, hard links.
 
 Builds on the filter sets (`docs/plans/executed/32-PLAN-filter-sets.md`: lines on name, extension, size, dates,
 attributes and more, kept by name, used per pane; the engine `src/web/filters.js`; the window Manage filters,
@@ -60,12 +61,12 @@ link only when a filter or colouring asks for it.
 | Columns per colouring | All (the full line) or a selection of columns and the icon; the look per place; the setting `colouringText` gone | 3.1; 3.6; 3.7; 3.8; 6.9 |
 | Values asked for colouring | The Git status and Windows' properties a pane's set tests, read as if their column were shown | 3.6; 6.9 |
 | Link kinds | A reparse point's kind by its tag: symbolic link, junction, cloud file, other; each its own letter | 3.13; 6.10 |
+| Hard links | K, a file with more than one name, read only for a line that tests it, as a Windows property is; a column Hard links | 3.13; 6.13 |
 
 ### Not yet built
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
-| Hard links | A hard link told only for a pane whose filter or colouring set tests it, read as a Windows property is | -- | 3.13 |
 | Selection contrast | A colouring's text colour dropped on a selected row where it is too close to the selection background | -- | 3.7 |
 | Checks by hand | Manage colouring docked and floating, the drawing, the palette per theme | a build | 3.11 |
 
@@ -283,7 +284,8 @@ its own in the Attributes column and the picker: L symbolic link, J junction, W 
 Only L and J are links: they get the link mark and their target, and a search does not go into them. A shortcut (`.lnk`, `.url`) is an ordinary file with an extension,
 no link: a filter takes it by its name. A hard link is a file with more than one name, a kind of its own: telling it
 needs the file opened, one call per file, so it is not part of the listing; it is asked, as a Windows property is
-(3.6), only for a pane whose filter or colouring set tests it.
+(3.6), only for a pane whose filter or colouring set tests it. In the attribute picker it is K, Hard link, with the
+tortoise of a slow field; the number of names is also a column and a field of its own, Hard links.
 
 ## 4. Open questions
 
@@ -430,4 +432,15 @@ one's. `Save` writes the sets not marked shipped and the default, and returns wh
 it or yours above it, `lockShipped` disabling every control of the set part but Copy to; `changeSet` does nothing for
 it; Duplicate... makes a set of yours. Tests: `ColouringTests.TheShippedSetsStandBesideYours`; the suite (395) passes.
 Not checked in the app by hand yet.
+
+### 6.13 Hard links
+
+`ShellProps.HardLinks` (`Foldex.HardLinks`): Foldex's own property, in the list of property columns (Hard links, a
+number) and read in `ShellProps.Values` by `Reparse.Names` (`CreateFileW` without access, `GetFileInformationByHandle`,
+its number of links; none for a folder). `filters.js`: `K` in `FilterAttributes`, `SlowAttributes` (K from that
+property), `filterLineFields` (a line's field and the properties its slow attributes need), used wherever a filter's
+or a colouring set's fields are asked (`paneFilterFields`, `colouringFields`, the host's filter and search asks);
+`filterLine` waits for the value and adds K for a file with more than one name. The picker shows the tortoise after a
+slow attribute's name (`filterlines.js`). Tests: `LinksTests.AHardLinkedFileHasTwoNames`,
+`ColouringTests.AHardLinkIsASlowAttribute`; the suite (397) passes. Not checked in the app by hand yet.
 

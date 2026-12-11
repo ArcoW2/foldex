@@ -243,4 +243,21 @@ public class ColouringTests : IDisposable
         Assert.Equal("""[["all","size bold"],{"text":{"named":"blue"},"back":{"named":"grey"},"bold":true},{"back":{"named":"grey"}}]""",
             r.GetRawText());
     }
+
+    // A hard link (3.13) is a slow attribute: a line on K waits for Foldex.HardLinks, then takes a file with more than
+    // one name; a folder never has it; the line needs that property read.
+    [Fact]
+    public void AHardLinkIsASlowAttribute()
+    {
+        var r = Run("""
+            (() => {
+              const k = attr('K'), notK = attr('K', 'not');
+              const t = (line, x) => filterLine(line, x, kindOf, Date.now());
+              const file = (n) => ({ name: 'a.txt', folder: false, attributes: 'A', ...(n ? { props: { 'Foldex.HardLinks': [String(n), n] } } : {}) });
+              return [t(k, file()), t(k, file(2)), t(k, file(1)), t(notK, file(1)), t(k, { name: 'd', folder: true, attributes: '' }),
+                filterLineFields(k), filterLineFields(attr('R'))];
+            })()
+            """);
+        Assert.Equal("""["wait",true,false,true,false,["attributes","Foldex.HardLinks"],["attributes"]]""", r.GetRawText());
+    }
 }

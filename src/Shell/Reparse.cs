@@ -24,6 +24,29 @@ public static class Reparse
     /// <summary>Whether the item is a link a user made (a symbolic link or a junction), not a cloud file.</summary>
     public static bool IsLink(FileSystemInfo info) => Letter(info) is "L" or "J";
 
+    /// <summary>A file's number of names (1, or more for a hard-linked file); null for a folder or what cannot be
+    /// opened. One open per file: only when asked (ShellProps.HardLinks).</summary>
+    public static uint? Names(string path)
+    {
+        if (Directory.Exists(path)) return null;
+        using var h = CreateFileW(path, 0, 7, 0, 3, 0x02000000, 0);   // no access, share all, open existing, backup semantics
+        if (h.IsInvalid || !GetFileInformationByHandle(h, out var info)) return null;
+        return info.nNumberOfLinks;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct FileInformation
+    {
+        public uint dwFileAttributes, ftCreationLow, ftCreationHigh, ftAccessLow, ftAccessHigh, ftWriteLow, ftWriteHigh;
+        public uint dwVolumeSerialNumber, nFileSizeHigh, nFileSizeLow, nNumberOfLinks, nFileIndexHigh, nFileIndexLow;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFileW(string name, uint access, uint share, nint security, uint disposition, uint flags, nint template);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool GetFileInformationByHandle(Microsoft.Win32.SafeHandles.SafeFileHandle h, out FileInformation info);
+
     static uint Tag(string path)
     {
         var h = FindFirstFileW(path.Length >= 260 && !path.StartsWith(@"\\?\", StringComparison.Ordinal)

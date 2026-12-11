@@ -243,7 +243,7 @@ const paneFilterTest = id => filterTestOf(paneFilterSet(id), filterKindOf);
 // The fields its set reads that are not in the listing (Windows' properties, the Git status, GPS), while it is on.
 const paneFilterFields = id => {
   const set = paneFilterSet(id);
-  return set && !set.off ? [...new Set(set.lines.map(l => l.field).filter(slowField))] : [];
+  return set && !set.off ? [...new Set(set.lines.flatMap(filterLineFields).filter(slowField))] : [];
 };
 const keptFilter = name => filterSets.sets.find(s => s.name.toLowerCase() === String(name ?? '').toLowerCase());
 
@@ -446,7 +446,7 @@ function colouringCame(m) {
 // are read for it as if the pane showed their column.
 function colouringFields(id) {
   const set = paneColouring(id);
-  return set ? [...new Set(set.colourings.filter(c => !c.off).flatMap(c => (c.lines ?? []).map(l => l.field)))] : [];
+  return set ? [...new Set(set.colourings.filter(c => !c.off).flatMap(c => (c.lines ?? []).flatMap(filterLineFields)))] : [];
 }
 
 // Manage colouring (ColouringView; its page colouringpane.js; 3.8), opened for a pane (Colouring..., the pane menu):
@@ -1421,7 +1421,7 @@ class TreeView {
   }
 
   async askTreeFilter(f, folder, what, got) {
-    const fields = [...new Set(f.set.lines.map(l => l.field))];
+    const fields = [...new Set(f.set.lines.flatMap(filterLineFields))];
     const ask = { op: what === 'holds' ? 'filterHolds' : 'filterResults', location: folder, key: f.key, filter: f.filter,
       run: f.run, set: f.set, kinds: Object.fromEntries(fields.map(id => [id, filterKindOf(id)])),
       props: [...new Set(fields.flatMap(propsFor))], git: fields.includes('git'), startKB: settings.searchStartKB ?? 2048 };
@@ -2462,7 +2462,7 @@ class ListView {
     if (f.asking || this.filtering !== f) return;
     f.asking = true;
     if (again) Object.assign(f, { done: false, run: `${this.id}:${Date.now()}` });
-    const fields = [...new Set(f.set.lines.map(l => l.field))];
+    const fields = [...new Set(f.set.lines.flatMap(filterLineFields))];
     const kinds = Object.fromEntries(fields.map(id => [id, filterKindOf(id)]));
     const ask = { op: 'filterResults', location: f.location, key: f.key, filter: f.filter, set: f.set, kinds,
       props: [...new Set(fields.flatMap(propsFor))], git: fields.includes('git'), startKB: settings.searchStartKB ?? 2048 };
@@ -3075,7 +3075,7 @@ class ScrapView extends ListView {
     this.drawFoot();
     if (activePane === this.id) this.tellCount();
     // The additional rules (plan 20 3.2): the host tests them with the filter engine; what their fields are and read.
-    const rules = options.rules?.lines?.length ? options.rules : null, fields = rules ? [...new Set(rules.lines.map(l => l.field))] : [];
+    const rules = options.rules?.lines?.length ? options.rules : null, fields = rules ? [...new Set(rules.lines.flatMap(filterLineFields))] : [];
     post({ op: 'search', channel: this.id, ...options, textPattern: searchExpression(options.text, options.textMode, options.textWord),
       rules, rulesKinds: Object.fromEntries(fields.map(id => [id, filterKindOf(id)])), rulesProps: [...new Set(fields.flatMap(propsFor))],
       rulesGit: fields.includes('git') });

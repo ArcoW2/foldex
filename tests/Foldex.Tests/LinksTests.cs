@@ -59,6 +59,21 @@ public class LinksTests : IDisposable
             Assert.Equal("L", Reparse.Letter(new FileInfo(Path.Combine(to, "sym.txt"))));
     }
 
+    // A hard link (3.13): a file's number of names, read only when asked, as a property (Foldex.HardLinks); a folder
+    // has none.
+    [Fact]
+    public void AHardLinkedFileHasTwoNames()
+    {
+        var a = Path.Combine(dir, "a.txt");
+        Assert.Equal(1u, Reparse.Names(a));
+        Assert.Null(Links.Make(Links.Hardlink, a, Path.Combine(dir, "to", "a.txt")));
+        Assert.Equal(2u, Reparse.Names(a));
+        Assert.Null(Reparse.Names(Path.Combine(dir, "folder")));
+        var values = ShellProps.Values([a, Path.Combine(dir, "folder")], [ShellProps.HardLinks]);
+        Assert.Equal(2, values[a]![ShellProps.HardLinks]![1]!.GetValue<double>());
+        Assert.Null(values[Path.Combine(dir, "folder")]![ShellProps.HardLinks]);
+    }
+
     [Fact]
     public void AJunctionAHardLinkAndAShortcutAreMade()
     {

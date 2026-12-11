@@ -67,7 +67,7 @@ public class FiltersTests
                 FilterAttributes.map(a => a[0]).join('')];
             })()
             """);
-        Assert.Equal("""[[true,false,true],[false,true,false],[true,false,false],[false,true,true],[true,true,true],"RHSACELJWXOZ"]""", r.GetRawText());
+        Assert.Equal("""[[true,false,true],[false,true,false],[true,false,false],[false,true,true],[true,true,true],"RHSACELJWXKOZ"]""", r.GetRawText());
     }
 
     // A folder has no size: a line on Size is left out for it (it shows); a drive's Total size is only a drive's.

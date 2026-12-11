@@ -212,7 +212,10 @@ function conditionRows(kind, c, line) {
       for (const [a, name] of FilterAttributes) {
         const now = Ways.includes(c.attrs?.[a]) ? c.attrs[a] : 'either';
         const box = el('button', { type: 'button', className: 'fl-attrbox ' + now, textContent: Marks[now] });
-        const cell = el('label', { className: 'fl-attr', title: hint(name) }, box, el('span', { textContent: name }));
+        // A slow attribute (filters.js SlowAttributes): the tortoise of a slow field after its name.
+        const slow = SlowAttributes[a] ? tortoise('Read per file after the folder is listed: slow in a large folder') : null;
+        const cell = el('label', { className: 'fl-attr', title: hint(name) + (slow ? '\nRead per file after the listing: slow in a large folder' : '') },
+          box, el('span', { textContent: name }), slow);
         box.addEventListener('click', e => {
           const next = Ways[(Ways.indexOf(now) + (e.shiftKey ? 2 : 1)) % 3];
           setCond(x => {

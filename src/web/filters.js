@@ -26,8 +26,15 @@
 // an archive file (a zip, 7z, ...), by its type, shown as a folder or not (docs/plans/46-PLAN-colouring-sets.md 3.4);
 // A is Windows' archive bit.
 const FilterAttributes = [['R', 'Read-only'], ['H', 'Hidden'], ['S', 'System'], ['A', 'Archive bit'], ['C', 'Compressed'],
-  ['E', 'Encrypted'], ['L', 'Symbolic link'], ['J', 'Junction'], ['W', 'Cloud file'], ['X', 'Other reparse point'], ['O', 'Offline'],
-  ['Z', 'Archive file']];
+  ['E', 'Encrypted'], ['L', 'Symbolic link'], ['J', 'Junction'], ['W', 'Cloud file'], ['X', 'Other reparse point'], ['K', 'Hard link'],
+  ['O', 'Offline'], ['Z', 'Archive file']];
+// The attributes not in the listing but read per file after it, as a Windows property (docs/plans/46-PLAN-colouring-sets.md
+// 3.13): K, a file with more than one name, from Foldex.HardLinks (ShellProps.HardLinks). Slow: only asked for a line
+// that tests it.
+const SlowAttributes = { K: 'Foldex.HardLinks' };
+// The fields a line needs read: its own, and those of the slow attributes it tests.
+const filterLineFields = line => [line.field, ...(line.field === 'attributes' && line.cond?.op === 'attrs'
+  ? Object.entries(line.cond.attrs ?? {}).filter(([a, w]) => SlowAttributes[a] && (w === 'has' || w === 'not')).map(([a]) => SlowAttributes[a]) : [])];
 const FilterUnits = { minutes: 60e3, hours: 3600e3, days: 86400e3, weeks: 7 * 86400e3 };
 // Fields read per item after the listing (Windows' properties, the Git status, GPS, a file's contents): slow in a large
 // folder; Contents slower than any (docs/plans/executed/20-PLAN-extended-search.md 3.2).
@@ -183,7 +190,14 @@ function filterLine(line, x, kindOf, now) {
   const got = filterValue(x, line.field, kind);
   if (got.wait) return 'wait';
   if (got.applies === false) return null;
-  const v = got.value;
+  let v = got.value;
+  // A slow attribute tested: its letter added from its value, read after the listing (a folder has none).
+  for (const id of filterLineFields(line).slice(1)) {
+    if (x.folder) continue;
+    const p = x.props?.[id];
+    if (p === undefined) return 'wait';
+    if (Number(p?.[1]) > 1) v = String(v ?? '') + Object.keys(SlowAttributes).find(a => SlowAttributes[a] === id);
+  }
   let pass;
   if (c.op === 'has') pass = v != null;
   else if (c.op === 'none') pass = v == null;

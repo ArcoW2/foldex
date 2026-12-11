@@ -39,8 +39,14 @@ static class ShellProps
             }
         }
         finally { Marshal.ReleaseComObject(descriptions); }
+        // Foldex's own (docs/plans/46-PLAN-colouring-sets.md 3.13): a file's number of names, read as a property is, so
+        // only for a pane that shows its column or whose filter or colouring set tests it.
+        list.Add(new JsonObject { ["name"] = HardLinks, ["title"] = "Hard links", ["kind"] = "number" });
         return list;
     }
+
+    /// <summary>Foldex's own property: a file's number of names (its hard links, itself counted).</summary>
+    public const string HardLinks = "Foldex.HardLinks";
 
     /// <summary>The values of `names` for each of `ids`: { id: { name: [shown, raw] } }; raw a number (dates in ms
     /// since 1970) or null, for sorting; a date [shown, ms, true]. An item without a value for a property has none for
@@ -52,10 +58,13 @@ static class ShellProps
             if (PSGetPropertyKeyFromName(name, out var key) >= 0) keys.Add((name, key));
         var result = new JsonObject();
         var iid = typeof(IPropertyStore).GUID;
+        var hardLinks = names.Contains(HardLinks);
         foreach (var id in ids)
         {
             var values = new JsonObject();
             result[id] = values;
+            if (hardLinks && Reparse.Names(id) is uint n) values[HardLinks] = new JsonArray(n.ToString(System.Globalization.CultureInfo.CurrentCulture), (double)n);
+            if (keys.Count == 0) continue;
             if (SHGetPropertyStoreFromParsingName(id, IntPtr.Zero, GpsBestEffort, ref iid, out var store) < 0) continue;
             try
             {
