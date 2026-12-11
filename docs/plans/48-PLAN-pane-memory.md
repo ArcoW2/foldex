@@ -131,9 +131,11 @@ target).
 - The repair, once confirmed: a drop onto Foldex from Foldex itself not left to WebView2. When the drag ends with the
   button released over a Foldex window (docked or floating) and nothing took it, the host asks that window's page for
   the pane and folder under the mouse, and copies the files there (Shift held: moves), selected and focused as after a
-  paste. Over Foldex the drag shows clearly whether it copies or moves: a drag image of Foldex's own with a large
-  Copy or Move label, not the small sign Explorer draws [how: not yet designed]. Drags out to other programs and in
-  from them stay as they are.
+  paste. Over Foldex the drag shows clearly whether it copies or moves, not with the small sign Explorer draws: a
+  badge of Foldex's own follows the mouse next to the cursor, a small topmost window without focus that the mouse
+  passes through, with a large "Copy" or "Move" (Shift held) label and the number of files. The host shows it while
+  the window under the mouse (from `GiveFeedback`) is a Foldex window, docked or floating, and hides it elsewhere and
+  when the drag ends. Drags out to other programs and in from them stay as they are.
 
 ### 3.7 Selected after a copy
 
