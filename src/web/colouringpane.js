@@ -62,10 +62,10 @@ function choose(k) {
   chosenLine = 0;
 }
 
-// A change of the set chosen, written; the panes using it follow.
+// A change of the set chosen, written; the panes using it follow. A shipped set is read-only (3.9): nothing.
 function changeSet(edit) {
   const set = clone(chosenSet());
-  if (!set) return;
+  if (!set || set.shipped) return;
   edit(set);
   chosenC = Math.max(0, Math.min(chosenC, set.colourings.length - 1));
   saveColouring({ ...colouring, sets: colouring.sets.map(s => s.name === chosen ? set : s) });
@@ -88,6 +88,17 @@ function draw() {
   drawLines();
   drawEditor();
   drawBottom();
+  lockShipped();
+}
+
+// A shipped set chosen (3.9): what would change it disabled, a note to Duplicate it; choosing a colouring or a line,
+// Copy to and dragging out still work.
+function lockShipped() {
+  const shipped = !!chosenSet()?.shipped;
+  manageEl.classList.toggle('co-readonly', shipped);
+  if (!shipped) return;
+  for (const c of manageEl.querySelectorAll('.cs-set input, .cs-set select, .cs-set button'))
+    if (!c.closest('.co-copy')) c.disabled = true;
 }
 
 // ---------- The sets ----------
@@ -97,19 +108,22 @@ function drawSets() {
   list.replaceChildren(...colouring.sets.map((s, k) => {
     const row = el('div', { className: 'cs-row cs-setrow' + (s.name === chosen ? ' selected' : '') },
       el('span', { className: 'cs-name', textContent: s.name }),
+      s.shipped ? el('span', { className: 'fl-key', textContent: 'shipped', title: 'Shipped with Foldex, new with every version; read-only: Duplicate... to change it' }) : null,
       s.key ? el('span', { className: 'fl-key', textContent: s.key }) : null,
       s.name === colouring.default ? el('span', { className: 'fl-marks', textContent: 'default' }) : null);
     row.dataset.i = k;
     row.addEventListener('click', () => { chosen = s.name; choose(0); keyNote = ''; draw(); });
     // Colourings dragged onto a set: copied to its end (as Copy to set).
-    row.addEventListener('dragover', e => { if (dragging && s.name !== chosen) { e.preventDefault(); row.classList.add('co-drop'); } });
+    row.addEventListener('dragover', e => { if (dragging && s.name !== chosen && !s.shipped) { e.preventDefault(); row.classList.add('co-drop'); } });
     row.addEventListener('dragleave', () => row.classList.remove('co-drop'));
     row.addEventListener('drop', e => { e.preventDefault(); row.classList.remove('co-drop'); if (dragging) copyTo(s.name); });
     return row;
   }));
   const at = colouring.sets.findIndex(s => s.name === chosen);
-  manageEl.querySelector('.cs-sets .up').disabled = at <= 0;
-  manageEl.querySelector('.cs-sets .down').disabled = at < 0 || at >= colouring.sets.length - 1;
+  // A shipped set stays where it is, and yours below them.
+  const mine = at >= 0 && !colouring.sets[at].shipped;
+  manageEl.querySelector('.cs-sets .up').disabled = !mine || at <= 0 || !!colouring.sets[at - 1]?.shipped;
+  manageEl.querySelector('.cs-sets .down').disabled = !mine || at >= colouring.sets.length - 1;
   const set = chosenSet();
   const others = name => colouring.sets.filter(s => s.name.toLowerCase() !== name.toLowerCase());
   manageEl.querySelector('.cs-setbuttons').replaceChildren(
@@ -124,17 +138,18 @@ function drawSets() {
       const name = (await askText('Name of the copy', `${set.name} (2)`))?.trim();
       if (!name || setNamed(name)) return;
       chosen = name;
-      saveColouring({ ...colouring, sets: [...colouring.sets, { ...clone(set), name, key: undefined }] });
-    }, !!set),
+      saveColouring({ ...colouring, sets: [...colouring.sets, { ...clone(set), name, key: undefined, shipped: undefined }] });
+    }, !!set, set?.shipped ? 'A copy of your own, to change' : ''),
     button('Delete...', async () => {
       if (!await askYes(`Delete the colouring set ${set.name}? Panes coloured by it are coloured by none.`)) return;
       chosen = null;
       saveColouring({ ...colouring, default: colouring.default === set.name ? null : colouring.default, sets: others(set.name) });
-    }, !!set));
+    }, !!set && !set.shipped, set?.shipped ? 'A shipped set cannot be deleted' : ''));
   const extra = manageEl.querySelector('.fl-setextra');
   if (!set) return void extra.replaceChildren();
   extra.replaceChildren(
-    el('div', { className: 'fl-row' }, el('span', { className: 'cs-caption', textContent: 'Key' }), keyField(set), keyNote ? el('span', { className: 'fl-note', textContent: keyNote }) : null),
+    set.shipped ? el('div', { className: 'fl-note', textContent: 'Shipped with Foldex and new with every version: read-only. Duplicate... makes one of your own to change.' })
+      : el('div', { className: 'fl-row' }, el('span', { className: 'cs-caption', textContent: 'Key' }), keyField(set), keyNote ? el('span', { className: 'fl-note', textContent: keyNote }) : null),
     el('div', { className: 'fl-row' }, check('Default for new panes', colouring.default === set.name,
       on => saveColouring({ ...colouring, default: on ? set.name : null }), 'A new pane or tab starts coloured by this set')));
 }
@@ -224,7 +239,7 @@ function drawColourings() {
   }));
   manageEl.querySelector('.co-colouring-arrows .up').disabled = !set || chosenC <= 0;
   manageEl.querySelector('.co-colouring-arrows .down').disabled = !set || chosenC >= all.length - 1;
-  const targets = colouring.sets.filter(s => s.name !== chosen);
+  const targets = colouring.sets.filter(s => s.name !== chosen && !s.shipped);
   const to = select(targets.map(s => [s.name, s.name]), targets[0]?.name ?? '', () => {}, 'The set the colourings chosen are copied to');
   manageEl.querySelector('.co-colouringbuttons').replaceChildren(
     button('Add', () => changeSet(s => {
@@ -248,7 +263,7 @@ function drawColourings() {
 function copyTo(name) {
   const from = chosenSet(), target = setNamed(name), at = dragging ?? [];
   dragging = null;
-  if (!from || !target || target === from || !at.length) return;
+  if (!from || !target || target === from || target.shipped || !at.length) return;
   const copies = at.map(k => clone(from.colourings[k])).filter(Boolean);
   saveColouring({ ...colouring, sets: colouring.sets.map(s => s === target ? { ...s, colourings: [...s.colourings, ...copies] } : s) });
 }
@@ -357,7 +372,7 @@ function picker(value, set) {
 function drawLines() {
   const c = chosenColouring(), list = manageEl.querySelector('.fl-lines');
   const lines = c?.lines ?? [];
-  drawLineRows(list, lines, chosenLine, k => { chosenLine = k; drawLines(); drawEditor(); });
+  drawLineRows(list, lines, chosenLine, k => { chosenLine = k; drawLines(); drawEditor(); lockShipped(); });
   const problem = c ? filterProblem({ lines }) : null, p = manageEl.querySelector('.fl-problem');
   p.hidden = !problem && !(c && lines.some(l => l.field === 'contents'));
   p.textContent = problem ? `${problem} Until it is right, this colouring colours nothing.`
@@ -443,6 +458,7 @@ manageEl.querySelector('.fl-lines').addEventListener('keydown', e => {
   chosenLine = Math.max(0, Math.min(count - 1, chosenLine + (e.key === 'ArrowUp' ? -1 : 1)));
   drawLines();
   drawEditor();
+  lockShipped();
 });
 
 manageEl.querySelector('.cs-split').addEventListener('mousedown', e => {

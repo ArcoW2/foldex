@@ -2008,12 +2008,17 @@ class ListView {
 
   drawHeader() { drawColumnHeader(this); }
 
-  // A change in the header: drawn again; the pane's generic columns (not a folder's set) go with the layout.
+  // A change in the header: drawn again; the pane's generic columns go with the layout. A folder's set shown (not one
+  // put here for this pane only, `from`): the change saved into that set, so every folder with it shows it and it is
+  // there after a restart; the set's own sort kept (the sort chosen in a pane stays the pane's).
   columnsChanged() {
     this.drawHeader();
     this.askColumnValues();
     this.render();
-    if (!this.cols.set) tellLayout();
+    if (!this.cols.set) return tellLayout();
+    const set = !this.cols.from && setNamed(this.cols.set);
+    if (set) saveMine([...columnSets.mine.filter(m => m.name.toLowerCase() !== set.name.toLowerCase()),
+      { name: set.name, ...copyColumns(this.cols), sort: copyColumns(set).sort }]);
   }
 
   // Its own columns changed in Manage column sets (Manage sets... in its header; plan 28 3.8); shown when no folder's set

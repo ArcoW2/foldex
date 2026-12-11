@@ -10,9 +10,10 @@ namespace Foldex;
 /// { named } (one of the theme's colours, ThemeColours, or a Contrast colour, ThemeFile.ContrastNames; a { slot } kept
 /// before is the Contrast colour of that place) or { colour: "#rrggbb" }, with an intensity 0 to 100;
 /// bold and italic true, false or absent (unset); lines in the filter set format (web/filters.js), kept as they come.
-/// And the set new panes get (default: a set's name, or null). The one in defaults is shipped; a colouring.json in the
-/// data folder replaces it whole, written by Foldex through a temporary file. A file that cannot be read counts as
-/// the shipped one; anything not right in it is left out.
+/// And the set new panes get (default: a set's name, or null). The one in defaults is shipped: its sets always there,
+/// read-only, new with every version; a colouring.json in the data folder holds your own sets beside them and the
+/// default, written by Foldex through a temporary file. A file that cannot be read holds none; anything not right in
+/// it is left out.
 /// </summary>
 static partial class ColouringFile
 {
@@ -23,11 +24,35 @@ static partial class ColouringFile
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex Hex();
 
-    /// <summary>{ sets: [{ name, key, colourings: [...] }], default }: yours, else the shipped one.</summary>
+    /// <summary>{ sets: [{ name, key, shipped, colourings: [...] }], default } (plan 46 3.9): the shipped sets first,
+    /// marked `shipped` (read-only, new with every version), then yours from your colouring.json; a set of yours with a
+    /// shipped set's name is yours and the shipped one is left out. The default: yours once you have the file, else the
+    /// shipped one's.</summary>
     public static JsonObject Load(string dataDir, string defaultsPath)
     {
-        var mine = Path.Combine(dataDir, Name);
-        return Clean(Read(File.Exists(mine) ? mine : defaultsPath));
+        var shipped = Clean(Read(defaultsPath));
+        var path = Path.Combine(dataDir, Name);
+        if (!File.Exists(path))
+        {
+            foreach (var set in shipped["sets"]!.AsArray()) set!["shipped"] = true;
+            return shipped;
+        }
+        var shippedNames = shipped["sets"]!.AsArray().Select(s => s!["name"]!.GetValue<string>()).ToList();
+        var mine = Clean(Read(path), shippedNames);
+        var mineNames = mine["sets"]!.AsArray().Select(s => s!["name"]!.GetValue<string>()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var sets = new JsonArray();
+        foreach (var set in shipped["sets"]!.AsArray().Where(s => !mineNames.Contains(s!["name"]!.GetValue<string>())).ToList())
+        {
+            shipped["sets"]!.AsArray().Remove(set);
+            set!["shipped"] = true;
+            sets.Add(set);
+        }
+        foreach (var set in mine["sets"]!.AsArray().ToList())
+        {
+            mine["sets"]!.AsArray().Remove(set);
+            sets.Add(set);
+        }
+        return new JsonObject { ["sets"] = sets, ["default"] = mine["default"]?.DeepClone() };
     }
 
     static JsonNode? Read(string path)
@@ -36,7 +61,8 @@ static partial class ColouringFile
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
     }
 
-    internal static JsonObject Clean(JsonNode? root)
+    /// <summary>`others`: the names of sets kept elsewhere (the shipped ones) that the default may name too.</summary>
+    internal static JsonObject Clean(JsonNode? root, IEnumerable<string>? others = null)
     {
         var sets = new JsonArray();
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -51,7 +77,8 @@ static partial class ColouringFile
             sets.Add(set);
         }
         var chosen = Text(root?["default"]);
-        return new JsonObject { ["sets"] = sets, ["default"] = chosen is not null && names.Contains(chosen) ? chosen : null };
+        var known = new HashSet<string>(names.Concat(others ?? []), StringComparer.OrdinalIgnoreCase);
+        return new JsonObject { ["sets"] = sets, ["default"] = chosen is not null && known.Contains(chosen) ? chosen : null };
     }
 
     static string? Text(JsonNode? n) => n?.GetValueKind() == JsonValueKind.String ? n.GetValue<string>() : null;
@@ -94,14 +121,22 @@ static partial class ColouringFile
         return null;
     }
 
-    public static JsonObject Save(string dataDir, JsonNode colouring)
+    /// <summary>Yours written: the sets not marked shipped, and the default (a shipped set's name too); returned as
+    /// Load gives it, the shipped sets with yours.</summary>
+    public static JsonObject Save(string dataDir, JsonNode colouring, string defaultsPath)
     {
-        var clean = Clean(colouring);
+        var shippedNames = Clean(Read(defaultsPath))["sets"]!.AsArray().Select(s => s!["name"]!.GetValue<string>()).ToList();
+        var own = new JsonObject
+        {
+            ["sets"] = new JsonArray([.. (colouring["sets"] as JsonArray ?? []).Where(s => s?["shipped"]?.GetValueKind() != JsonValueKind.True).Select(s => s!.DeepClone())]),
+            ["default"] = colouring["default"]?.DeepClone(),
+        };
+        var clean = Clean(own, shippedNames);
         var path = Path.Combine(dataDir, Name);
         Directory.CreateDirectory(dataDir);
         File.WriteAllText(path + ".tmp", "// The colouring sets and the set new panes get (docs/plans/46-PLAN-colouring-sets.md). Written by Foldex.\n" +
             clean.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
         File.Move(path + ".tmp", path, true);
-        return clean;
+        return Load(dataDir, defaultsPath);
     }
 }

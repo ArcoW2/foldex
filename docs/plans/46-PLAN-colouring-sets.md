@@ -53,7 +53,7 @@ link only when a filter or colouring asks for it.
 | Testing | Each item drawn tested against its pane's set on the page, first match per property | 3.6; 6.4 |
 | Drawing | Colours, bold, italic in trees, lists, icons and thumbnails; whole row or name | 3.7; 6.4 |
 | Manage colouring | The window (docked or floating): sets, colourings, a colouring's look and filter; copying colourings | 3.8; 6.5 |
-| Shipped set | Standard: the user's own set, named colours | 3.9; 6.3; 6.8 |
+| Shipped set | Standard: the user's own set, named colours; shipped sets beside the user's, read-only | 3.9; 6.3; 6.8; 6.12 |
 | Attribute picker | A line on attributes as an aligned grid of boxes (+ must have, - must not, empty either), in Manage filters and Manage colouring | 3.12; 6.6 |
 | Colouring window | A splitter between the colourings and the colouring chosen; the line editor framed as the line chosen's | 3.8; 6.7 |
 | Named colours | The theme's own colours and the Contrast colours by name, values per theme that read on its background | 3.3; 6.8 |
@@ -90,8 +90,9 @@ by and / or, brackets, not). Colouring has three:
 
 In code and docs the three are named so: set, colouring, filter (its lines); "rule" is not used for any of them.
 
-Kept in `colouring.json` in the data folder, defaults in `src/defaults/colouring.json` (as `bars.json` and
-`keys.json`: the user's file holds the whole list once changed). Per profile, as the other files. Each pane names the
+Kept in `colouring.json` in the data folder, the shipped sets in `src/defaults/colouring.json` (3.9): the shipped
+sets always there beside the user's own, the user's file holding only the user's sets and the default. Per profile,
+as the other files. Each pane names the
 set it uses (3.5); a pane whose set was deleted uses none.
 
 ### 3.2 Intensity and the row's colours
@@ -212,6 +213,11 @@ Every change is written and the panes using that set follow at once, as with Man
 its menu or View), the set it uses is chosen, with Use in pane / None in pane at the bottom, as Manage filters has.
 
 ### 3.9 Shipped set
+
+The shipped sets stand beside the user's own: listed first in Manage colouring, marked shipped, new with every
+version, read-only (Duplicate... makes one of the user's own to change; Copy to and dragging colourings out of it
+work, into it not). A set of the user's with a shipped set's name is the user's, and the shipped one is not shown.
+The default for new panes may be a shipped set; without a file of the user's it is the shipped default.
 
 One set, Standard, the user's own set as made in Manage colouring: archive files (the attribute of 3.4) gold at 70 %
 and bold; hidden (the attribute, or a name starting with a dot) grey and italic; system red at 80 %; code
@@ -414,4 +420,14 @@ The Git column's own colours (`app.css` `.cell.git-M` and the others) are gone; 
 three colourings for the column Git with the same colours, Pane colour 1 to 3 (`pane1` to `pane3`, the variables
 `--branch-0` to `--branch-2`, new in the Theme group, `ColouringFile.ThemeColours`). A pane without a colouring set
 shows the Git column without colours; a colouring.json of your own keeps what it has. Tests: the suite (395) passes.
+
+### 6.12 Shipped sets beside yours
+
+`ColouringFile.Load`: the shipped file's sets marked `shipped`, first, without the ones whose name a set of yours has,
+then yours; the default from your file (it may name a shipped set, `Clean` with the shipped names), else the shipped
+one's. `Save` writes the sets not marked shipped and the default, and returns what Load gives. Manage colouring
+(`colouringpane.js`): a shipped set marked "shipped", its note, Delete and its key not offered, the arrows not moving
+it or yours above it, `lockShipped` disabling every control of the set part but Copy to; `changeSet` does nothing for
+it; Duplicate... makes a set of yours. Tests: `ColouringTests.TheShippedSetsStandBesideYours`; the suite (395) passes.
+Not checked in the app by hand yet.
 

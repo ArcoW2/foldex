@@ -197,8 +197,11 @@ with the set's settings for it. The menu also has the fits and the sets. Ctrl+R 
   that uses no set has no filter: the left list has every column.
 - A column of the set, shown, comes at its place in the set with the set's settings for it (width, Fit, limits); a
   column from outside the set comes at the end with the defaults (3.6). What is changed applies to the pane at once.
-- Showing or hiding a column here changes that pane only; the set stays as it is until Update set (as any change to a
-  pane's columns now), so other panes using the set do not change.
+- Showing or hiding a column here, in a pane with its own columns or a set chosen for this pane only, changes that
+  pane only; the set stays as it is until Update set, so other panes using the set do not change. In a pane showing a
+  folder's set (Manage sets' folders), a change of its columns (shown, hidden, moved, widths) is saved into that set at
+  once, so every folder with it shows it and it is there after a restart; the sort chosen in the pane stays the
+  pane's.
 - Select columns replaces More columns (columns.js moreColumns, its dialog page's moreColumnsHere): with its filter
   off it adds any column More columns could, so More columns goes, from the menu and the code.
 - What can be: a modal floating window (plan 14 3.7).
@@ -294,3 +297,7 @@ None.
   chosen at the right move together among the shown ones, the pane changing at once (`columns.js moveShownColumns`,
   test `ColumnsTests.ShownColumnsMovedUpAndDownTogether`). Name can be chosen there to be moved; it still cannot be
   hidden.
+- A pane showing a folder's set saves a change of its columns into that set (`ListView.columnsChanged`: `saveMine`
+  with the set's own sort; not for a set put there for this pane only, `from`); before, such a change lasted only until
+  the pane went elsewhere or Foldex was closed. Fitting on load (`autoFit`) is no change and saves nothing. Not checked
+  in the app by hand yet.

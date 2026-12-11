@@ -55,16 +55,31 @@ public class ColouringTests : IDisposable
         Assert.Null(clean["default"]);
     }
 
-    // Yours replaces the shipped file whole; written, it is read back the same.
+    // The shipped sets stand beside yours (3.9): marked shipped and first; yours after them, written without them; a set
+    // of yours with a shipped set's name is yours; the default may be a shipped set's; without a file of yours, the
+    // shipped default.
     [Fact]
-    public void YoursReplacesTheShippedOne()
+    public void TheShippedSetsStandBesideYours()
     {
         var shipped = Path.Combine(Defaults, ColouringFile.Name);
-        Assert.Equal("Standard", ColouringFile.Load(dir, shipped)["sets"]![0]!["name"]!.GetValue<string>());
-        var saved = ColouringFile.Save(dir, JsonNode.Parse("""{ "sets": [{ "name": "Mine", "colourings": [] }], "default": "Mine" }""")!);
-        var loaded = ColouringFile.Load(dir, shipped);
-        Assert.Equal(saved.ToJsonString(), loaded.ToJsonString());
-        Assert.Equal("Mine", loaded["default"]!.GetValue<string>());
+        var first = ColouringFile.Load(dir, shipped);
+        Assert.Equal("Standard", first["sets"]![0]!["name"]!.GetValue<string>());
+        Assert.True(first["sets"]![0]!["shipped"]!.GetValue<bool>());
+        Assert.Equal("Standard", first["default"]!.GetValue<string>());
+        // Saved as the page sends it: the shipped set with yours; only yours written.
+        var sets = first["sets"]!.AsArray().Select(x => x!.DeepClone()).ToList();
+        sets.Add(JsonNode.Parse("""{ "name": "Mine", "colourings": [] }"""));
+        var saved = ColouringFile.Save(dir, new JsonObject { ["sets"] = new JsonArray([.. sets]), ["default"] = "Standard" }, shipped);
+        Assert.DoesNotContain("\"Standard\"", File.ReadAllText(Path.Combine(dir, ColouringFile.Name)).Replace("\"default\": \"Standard\"", ""));
+        Assert.Equal(["Standard", "Mine"], saved["sets"]!.AsArray().Select(x => x!["name"]!.GetValue<string>()));
+        Assert.Equal("Standard", saved["default"]!.GetValue<string>());
+        Assert.Null(saved["sets"]![1]!["shipped"]);
+        Assert.Equal(saved.ToJsonString(), ColouringFile.Load(dir, shipped).ToJsonString());
+        // A set of yours named as a shipped one: yours, the shipped one left out.
+        var own = ColouringFile.Save(dir, JsonNode.Parse("""{ "sets": [{ "name": "standard", "colourings": [] }], "default": null }""")!, shipped);
+        Assert.Single(own["sets"]!.AsArray());
+        Assert.Null(own["sets"]![0]!["shipped"]);
+        Assert.Null(own["default"]);
     }
 
     // The shipped set (3.9): Standard, the default for new panes; every colouring with lines and a named text colour,

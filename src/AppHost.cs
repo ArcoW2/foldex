@@ -365,7 +365,7 @@ sealed class AppHost : ApplicationContext
     /// them again.</summary>
     public void SaveColouring(JsonNode colouring)
     {
-        var message = new JsonObject { ["event"] = "colouring", ["colouring"] = ColouringFile.Save(DataDir, colouring) };
+        var message = new JsonObject { ["event"] = "colouring", ["colouring"] = ColouringFile.Save(DataDir, colouring, Path.Combine(DefaultsDir, ColouringFile.Name)) };
         foreach (var w in windows) w.Tell((JsonObject)message.DeepClone());
     }
 
