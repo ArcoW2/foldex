@@ -34,7 +34,7 @@ updated whenever a plan is written, built or closed that touches a feature here.
 | Back / forward / up | P+ | built (per pane, plan 17; the mouse's buttons too) | 4 | -- |
 | Frequent folders, jump list | P+ | -- | 4 | Back / forward / up (the history) |
 | Bookmarks (keys, icons, dual bookmarks) | P+ | built (plan 23, plan 26, plan 27): one list of bookmarks, quick access a flag (an area in a tree), names, icons, two keys each, Regular or Root, open in a new pane, folders to any depth on both | 4 | bars (plan 10), for a bookmark bar |
-| Folder tabs (lock, colour, rename, reopen closed) | All / P+ | part: tabs built (plan 12; a tab is a branch); rename: built (plan 25, a name above the folder); a new tab as a copy of its pane: plan 48; lock, reopen -- | 3 | Detachable, floating, docked panes |
+| Folder tabs (lock, colour, rename, reopen closed) | All / P+ | part: tabs built (plan 12; a tab is a branch); rename: built (plan 25, a name above the folder); a new tab as a copy of its pane: built (plan 48); lock, reopen -- | 3 | Detachable, floating, docked panes |
 | Details pane, infobar, multi-part status bar | P+ | -- | 3 | bars (plan 10) |
 | Full screen; clone window | P+ | part: new window (-n) built | 3 | -- |
 | Mirror browsing / scrolling | P+ | -- | 3 | -- |
@@ -53,7 +53,7 @@ updated whenever a plan is written, built or closed that touches a feature here.
 | Wildcard filter | All | built (plan 03; plan 32: a line of a filter set) | 4 | -- |
 | Quick filter box (live) | P+ | built (plan 10: the search bar, Ctrl+Shift+F) | 4 | Wildcard filter; bars (plan 10), for the box |
 | Hyperfilters (rules, saved) | P+ | built (plan 32: filter sets, a line on any column; and / or, brackets; kept, keys, defaults); a Contents field (a file holds a text): built (plan 20); results kept in the folder cache, worked out in the background: built (plan 36); a Full path field and folders with what they hold: built (plan 32 6) | 4 | Wildcard filter; Columns (rules on properties) |
-| Colour coding by rule | P+ | built (plan 46: colouring sets, colourings with a filter each, a set per pane; selection contrast not yet) | 4 | Hyperfilters (the rules) |
+| Colour coding by rule | P+ | built (plan 46: colouring sets, colourings with a filter each and the columns they are for, a set per pane, shipped sets) | 4 | Hyperfilters (the rules) |
 | Colour tags on files | All | -- | 4 | -- |
 | Views: details, list, thumbnails, Ctrl+wheel thumbnail zoom | All | built: details with columns (plan 11), icons (plan 03); Ctrl+wheel font size and icons that grow built (plan 08); thumbnails built (plan 22: grid, mosaic, river, details, cards; Ctrl+wheel) | 3 (mostly detail now) | Columns |
 | Grouping, custom groups | P+ | -- | 3 | Columns; Sorting |
@@ -82,7 +82,7 @@ updated whenever a plan is written, built or closed that touches a feature here.
 
 | Feature | Edition | Foldex | Prio | Depends on |
 |---|---|---|---|---|
-| Copy, move, delete, clipboard, drag and drop | All | built (IFileOperation, Explorer's formats); defects (several copied as one, a drag between panes) and the selection after: plan 48 | 5 | -- |
+| Copy, move, delete, clipboard, drag and drop | All | built (IFileOperation, Explorer's formats); the defects (several copied as one, a drag between panes) and the selection and focus after: built (plan 48) | 5 | -- |
 | Robust copy (queue, filters, overwrite rules, log) | P+ | -- | 4 | Wildcard filter; Hyperfilters (copy filters) |
 | Mass rename (regex, tokens, preview) | P+ | built (plan 21) | 4 | -- |
 | Split and merge files | P+ | part: merge built (plan 44); split: -- | 4 | -- |

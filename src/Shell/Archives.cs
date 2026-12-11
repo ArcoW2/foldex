@@ -166,7 +166,7 @@ static class Archives
     /// <summary>Whether the item could not be extracted for want of a password, by 7z.dll (its last Extract).</summary>
     [ThreadStatic] public static bool WantedPassword;
 
-    /// <summary>Whether a file of this extension is an archive file (the attribute Z, docs/plans/46-PLAN-colouring-sets.md
+    /// <summary>Whether a file of this extension is an archive file (the attribute Z, docs/plans/executed/46-PLAN-colouring-sets.md
     /// 3.4): by its type alone, whether archives are shown as folders or a reader opens it.</summary>
     public static bool IsArchiveType(string extension) => Types.Contains(extension);
 

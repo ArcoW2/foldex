@@ -371,7 +371,7 @@ function filterSetsCame(m) {
   if (!PanePage) { drawHeads(); paneOfKind('filters')?.render(); }
 }
 
-// ---------- Colouring sets (docs/plans/46-PLAN-colouring-sets.md; the matching: colouring.js) ----------
+// ---------- Colouring sets (docs/plans/executed/46-PLAN-colouring-sets.md; the matching: colouring.js) ----------
 
 // A pane's set (3.5): its name on the pane (`colouring`), kept with the layout; null: none, or a set that is gone.
 const paneColouring = id => colouringNamed(layout.pane(id)?.colouring) ?? null;
@@ -3727,7 +3727,7 @@ function floatDrag(m, end) {
 
 // A target of { scrap } is a scrap: what is dropped becomes its entries, nothing is copied or moved (plan 06 3.2), so
 // the drag is told it is a link, whatever keys are held. Onto a folder the drag is always told copy, also with Shift:
-// the host moves the files itself when Shift is held at the drop (docs/plans/48-PLAN-pane-memory.md 3.6), and a source
+// the host moves the files itself when Shift is held at the drop (docs/plans/executed/48-PLAN-pane-memory.md 3.6), and a source
 // told move would delete them too (Explorer does).
 function dropTarget(body, targetOf) {
   body.addEventListener('dragover', e => {
@@ -5301,7 +5301,7 @@ function reloadLists(op = null) {
   if (op) treesTakeArrived(op);
 }
 
-// Files copied, moved or dropped into a folder a tree shows with its files (docs/plans/48-PLAN-pane-memory.md 3.7), as a list
+// Files copied, moved or dropped into a folder a tree shows with its files (docs/plans/executed/48-PLAN-pane-memory.md 3.7), as a list
 // does: that folder read again, what arrived the selection, the copy of the item focused where they came from focused
 // (else the first). A tree in this page; a tree in a page of its own does it there (its page gets the operation too).
 async function treesTakeArrived(op) {

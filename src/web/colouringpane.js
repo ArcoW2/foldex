@@ -1,5 +1,5 @@
 'use strict';
-// Manage colouring, the page of its pane (docs/plans/46-PLAN-colouring-sets.md 3.8): docked in a frame of its window's
+// Manage colouring, the page of its pane (docs/plans/executed/46-PLAN-colouring-sets.md 3.8): docked in a frame of its window's
 // page, or floating, laid out as Manage filters (filterspane.js). Its window's page sends the colouring sets, the fields
 // there are, the kept filter sets (Lines from filter...) and, opened for a pane, that pane with the set it uses
 // (`colouring`). At the left the sets, each with its key and whether new panes get it. At the right the set chosen: its

@@ -19,7 +19,7 @@ static partial class ThemeFile
 {
     public const string FolderName = "themes";
     public const int BranchCount = 6;
-    /// <summary>The Contrast colours of colouring (docs/plans/46-PLAN-colouring-sets.md 3.3), by name, in every theme with
+    /// <summary>The Contrast colours of colouring (docs/plans/executed/46-PLAN-colouring-sets.md 3.3), by name, in every theme with
     /// a value that reads on its background; once kept by place (a slot), so the order stays.</summary>
     public static readonly string[] ContrastNames = ["blue", "green", "orange", "red", "purple", "teal", "gold", "grey"];
 

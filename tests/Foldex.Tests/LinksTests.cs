@@ -39,7 +39,7 @@ public class LinksTests : IDisposable
         Assert.Equal("shortcut (.lnk)", Links.Words(Links.Shortcut));
     }
 
-    // The kind of a reparse point by its tag (docs/plans/46-PLAN-colouring-sets.md 3.13): a junction J and marked as a
+    // The kind of a reparse point by its tag (docs/plans/executed/46-PLAN-colouring-sets.md 3.13): a junction J and marked as a
     // link, a symbolic link L (when one can be made), a plain file or folder nothing; the letter in the listing's
     // attributes.
     [Fact]

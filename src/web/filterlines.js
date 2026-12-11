@@ -1,6 +1,6 @@
 'use strict';
 // The lines of a filter and the line chosen, as Manage filters edits them (docs/plans/executed/32-PLAN-filter-sets.md
-// 3.3), shared by Manage filters (filterspane.js) and Manage colouring (colouringpane.js; docs/plans/46-PLAN-colouring-sets.md
+// 3.3), shared by Manage filters (filterspane.js) and Manage colouring (colouringpane.js; docs/plans/executed/46-PLAN-colouring-sets.md
 // 3.8, where a colouring's filter is edited with the same code). The page that loads it has: `fields` (the fields there
 // are), `fieldOf(id)` and `titleOf(id)`, `change(edit)` (edit gets an object with the lines to change, then it is
 // written) and `changeLine(edit)` (the same for the line chosen).
@@ -80,7 +80,7 @@ function tortoise(title = 'Read per item: slow in a large folder') {
 }
 
 // The line chosen in `box`, its field and only the conditions of that field's kind; none: `empty` as a note.
-// `at`: the line's place, for the head that says whose fields these are (docs/plans/46-PLAN-colouring-sets.md 3.8).
+// `at`: the line's place, for the head that says whose fields these are (docs/plans/executed/46-PLAN-colouring-sets.md 3.8).
 function drawLineEditor(box, line, empty, at = 0) {
   box.classList.toggle('fl-framed', !!line);
   if (!line) return box.replaceChildren(empty ? el('div', { className: 'fl-note', textContent: empty }) : '');
@@ -205,7 +205,7 @@ function conditionRows(kind, c, line) {
     case 'flag': return [op(HasNone)];
     case 'attrs': {
       // A grid of boxes, each empty (either), + (has) or - (not); a click goes empty, +, -, Shift+click back
-      // (docs/plans/46-PLAN-colouring-sets.md 3.12). Every cell as wide as the others, so the boxes line up.
+      // (docs/plans/executed/46-PLAN-colouring-sets.md 3.12). Every cell as wide as the others, so the boxes line up.
       const row = el('div', { className: 'fl-attrs' });
       const Ways = ['either', 'has', 'not'], Marks = { either: '', has: '+', not: '-' };
       const hint = name => `${name}\n+ : must have it\n- : must not have it\nempty: either (not tested)\nClick: next; Shift+click: back`;

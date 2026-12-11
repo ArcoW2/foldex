@@ -51,7 +51,7 @@ public class FiltersTests
         Assert.Equal("[true,true,false,false]", Run("['KING_568', 'king_1.txt', 'kong_1', 'txt'].map((n, k) => wildTest(k < 3 ? 'king_*.*' : '*.txt')(n))").GetRawText());
     }
 
-    // An archive shown as a folder is a file to a filter, with the attribute Z (docs/plans/46-PLAN-colouring-sets.md 3.4).
+    // An archive shown as a folder is a file to a filter, with the attribute Z (docs/plans/executed/46-PLAN-colouring-sets.md 3.4).
     [Fact]
     public void AnArchiveIsAFileWithAnAttributeOfItsOwn()
     {

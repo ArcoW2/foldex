@@ -43,7 +43,7 @@ static class ShellDrag
     }
 
     /// <summary>
-    /// Whether a drop onto a pane moves the files: Shift held at the drop (docs/plans/48-PLAN-pane-memory.md 3.6), unless
+    /// Whether a drop onto a pane moves the files: Shift held at the drop (docs/plans/executed/48-PLAN-pane-memory.md 3.6), unless
     /// they are items inside an archive or copies out of one Foldex dragged (`copyOnly`): those are only ever copied.
     /// </summary>
     public static bool DropMoves(bool shift, IReadOnlyList<string> files, IReadOnlyCollection<string> copyOnly) =>
@@ -92,7 +92,7 @@ static class ShellDrag
         }
 
         // The effect the target under the mouse reports, noted when it changes (plan 47; a drag onto Foldex itself
-        // flickered between none and copy, docs/plans/48-PLAN-pane-memory.md 3.6), with the window under the mouse.
+        // flickered between none and copy, docs/plans/executed/48-PLAN-pane-memory.md 3.6), with the window under the mouse.
         uint lastEffect = uint.MaxValue;
         public int GiveFeedback(uint dwEffect)
         {

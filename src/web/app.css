@@ -1013,7 +1013,7 @@ html[data-pane-page]:not([data-floating]) .pane.active::after { display: none; }
   cursor: default;
 }
 
-/* Colouring sets (docs/plans/46-PLAN-colouring-sets.md 3.2, 3.7; colouring.js colouringOn, app.js colourPlace): a
+/* Colouring sets (docs/plans/executed/46-PLAN-colouring-sets.md 3.2, 3.7; colouring.js colouringOn, app.js colourPlace): a
    colouring for the full line puts its background on the row, tile or thumbnail; each cell, name and icon gets the
    look of the colourings for its place: its text colour mixed with the cell's own (the column intensities), bold,
    italic, and a background of its own where it is not the line's. Every background is mixed with the pane's own (so it
@@ -2589,7 +2589,7 @@ body[data-pane-inert-child] .pane:is(.tree, .list).child:not(.active) > .body * 
 /* A log for investigation being written (diag.js, plan 47 3.8). */
 #diag-log { align-self: center; margin: 0 6px; color: var(--warning); font-weight: 600; }
 
-/* Manage colouring (colouring.html, colouringpane.js; docs/plans/46-PLAN-colouring-sets.md 3.8): as Manage filters; the
+/* Manage colouring (colouring.html, colouringpane.js; docs/plans/executed/46-PLAN-colouring-sets.md 3.8): as Manage filters; the
    colourings in a list above the colouring chosen, each with a sample in its look (a row as a pane draws it). */
 .colouring-page .cs-set > .co-colourings-body { flex: none; height: var(--co-top, 9em); min-height: 48px; max-height: none; }
 /* The line between the colourings and the colouring chosen (colouringpane.js): dragged, the colourings' list higher or

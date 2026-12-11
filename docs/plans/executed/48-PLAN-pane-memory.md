@@ -1,10 +1,11 @@
 # Plan 48: A pane remembers: the focus per folder, a new tab as its copy, files copied in selected
 
-Status: partly executed; see Status and 6. As built.
+Status: executed; see Status and 6. As built.
 
 - 2026-12-11: draft.
 - 2026-12-11: partly executed: the record of copies (3.6).
 - 2026-12-11: partly executed: the focus store, opening a folder, a new tab as a copy, the selection and focus after a copy.
+- 2026-12-12: executed.
 
 Builds on the history per pane (`docs/plans/executed/17-PLAN-history-per-pane.md`: steps with focus, its place in the
 order `focusAt`, selection; `Layout.lastStepIn`, recall on Back), the tabs (`docs/plans/executed/12-PLAN-docking-and-pane-menu.md`:
@@ -48,14 +49,11 @@ What a copy brings into a list or a tree is selected, the copy of the item focus
 | Focus after a copy | The copy of the item focused at the source focused (paste, drop) | 3.7; 6.4 |
 | Selected in a tree | What a copy brings into a tree showing files selected, as in a list | 3.7; 6.4 |
 | Shift moves | A drop onto a pane copies, Shift held moves; the drag source always told copy | 3.6; 6.5 |
+| Drag between panes | A drag from one pane onto another copies (Shift moves) the files dragged | 3.6; 6.5; 6.6 |
+| Checks by hand | Each way of copying in, the store, a new tab | 3.8; 6.6 |
 | Copy/Move badge | Over a Foldex window a badge at the cursor: Copy or Move and the number of items | 3.6; 6.5 |
 
 ### Not yet built
-
-| Part | What | Waits for | Reference |
-|---|---|---|---|
-| Drag between panes | A drag from one pane onto another sometimes copies nothing | a failing drag recorded with the drag notes | 3.6 |
-| Checks by hand | Each way of copying in, the store, a new tab | a debug build | 3.8 |
 
 ## 3. Details
 
@@ -219,3 +217,11 @@ arrow cursor; hidden elsewhere, with the shell's cursors. Green for Copy, orange
 theme's. Only for drags Foldex starts: a drag in from Explorer with Shift moves, without the badge.
 
 Tests: `DropMoveTests`; the suite (381) passes. The badge not checked in the app yet.
+
+### 6.6 Checks by hand
+
+The user checked in the app (2026-12-12): a drag onto another pane brought the files, with the files dragged
+selected and the right one focused; going through the history selected and focused the right items. No failing drag
+came after the drop was made to copy with the source told copy (6.5), so the intermittent failure of 3.6 was not
+caught in a record; a new one is a defect of its own.
+

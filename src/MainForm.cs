@@ -569,7 +569,7 @@ sealed class MainForm : Form
                     ["event"] = "dropped", ["count"] = files.Length,
                     ["types"] = msg["types"]?.DeepClone(), ["target"] = msg["target"]?.DeepClone(),
                 });
-                // Shift held at the drop moves (docs/plans/48-PLAN-pane-memory.md 3.6); the drag source was told copy.
+                // Shift held at the drop moves (docs/plans/executed/48-PLAN-pane-memory.md 3.6); the drag source was told copy.
                 if (files.Length > 0 && msg["target"]?.GetValue<string>() is { } target && !RefusedReadOnly(target))
                     app.FileOps.Start(ShellDrag.DropMoves(msg["move"]?.GetValue<bool>() == true, files, dragCopyOnly) ? "move" : "copy",
                         files, target, Handle, false).Focus = FocusOf(dragFocus, files);
@@ -1348,7 +1348,7 @@ sealed class MainForm : Form
         Post(answer);
     }
 
-    // The item focused where items were copied, cut or dragged from (docs/plans/48-PLAN-pane-memory.md 3.7): its name, with the
+    // The item focused where items were copied, cut or dragged from (docs/plans/executed/48-PLAN-pane-memory.md 3.7): its name, with the
     // files that went; a paste or a drop of those same files gives it to the operation, so the copy of that item gets
     // the focus where they arrive. Files from another program (the clipboard replaced) do not match: the first arrived.
     (string[] Files, string Name)? clipboardFocus, dragFocus;

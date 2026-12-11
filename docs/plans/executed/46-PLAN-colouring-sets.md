@@ -1,6 +1,6 @@
 # Plan 46: Colouring sets
 
-Status: partly executed; see Status and 6. As built.
+Status: executed; see Status and 6. As built.
 
 - 2026-12-10: draft.
 - 2026-12-11: partly executed: the archive attribute, the archive sort.
@@ -8,6 +8,7 @@ Status: partly executed; see Status and 6. As built.
 - 2026-12-11: partly executed: the attribute picker.
 - 2026-12-11: partly executed: the colouring window, named colours, the shipped set, columns per colouring, values asked for colouring, link kinds.
 - 2026-12-12: partly executed: shipped sets beside yours, hard links, selection contrast.
+- 2026-12-12: executed.
 
 Builds on the filter sets (`docs/plans/executed/32-PLAN-filter-sets.md`: lines on name, extension, size, dates,
 attributes and more, kept by name, used per pane; the engine `src/web/filters.js`; the window Manage filters,
@@ -61,14 +62,11 @@ link only when a filter or colouring asks for it.
 | Columns per colouring | All (the full line) or a selection of columns and the icon; the look per place; the setting `colouringText` gone | 3.1; 3.6; 3.7; 3.8; 6.9 |
 | Values asked for colouring | The Git status and Windows' properties a pane's set tests, read as if their column were shown | 3.6; 6.9 |
 | Link kinds | A reparse point's kind by its tag: symbolic link, junction, cloud file, other; each its own letter | 3.13; 6.10 |
+| Checks by hand | Manage colouring, the drawing, the colours per theme | 3.11; 6.15 |
 | Selection contrast | A colouring's text colour dropped on a selected item where it reads below 3:1 on the selection background | 3.7; 6.14 |
 | Hard links | K, a file with more than one name, read only for a line that tests it, as a Windows property is; a column Hard links | 3.13; 6.13 |
 
 ### Not yet built
-
-| Part | What | Waits for | Reference |
-|---|---|---|---|
-| Checks by hand | Manage colouring docked and floating, the drawing, the palette per theme | a build | 3.11 |
 
 ## 3. Details
 
@@ -453,3 +451,9 @@ a colouring's text colour in a selected item in view, the computed colour agains
 that changes colour without a drawing (the pane losing the focus) is not measured again until the next drawing.
 Tests: `ColouringTests.TheContrastOfComputedColours`; the suite (398) passes. Not checked in the app by hand yet.
 
+### 6.15 Checks by hand
+
+The user checked the colours per theme and Manage colouring in the app and agreed with both (2026-12-12). A Git
+colouring showed the Git column's own colours over its own; those moved into the shipped set (6.11). Folders holding
+ignored files showed Ignored, and the Git status was not read again after a change in the folder; both repaired
+(plan 11 6.1).

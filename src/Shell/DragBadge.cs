@@ -1,7 +1,7 @@
 namespace Foldex.Shell;
 
 /// <summary>
-/// The badge next to the cursor while Foldex drags items over a Foldex window (docs/plans/48-PLAN-pane-memory.md 3.6):
+/// The badge next to the cursor while Foldex drags items over a Foldex window (docs/plans/executed/48-PLAN-pane-memory.md 3.6):
 /// a large Copy or Move (Shift held) and the number of items, in place of the small sign the shell draws. A topmost
 /// window that never takes the focus and that the mouse passes through. Docked or floating does not apply: it is no
 /// pane, only a sign that follows the mouse.

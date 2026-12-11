@@ -187,7 +187,7 @@ function sortComparer(sort, foldersFirst = true, archives = 'folders') {
 const groupingKey = sort => !sort?.length || sort[0].id === 'name' ? 'foldersFirstByName' : 'foldersFirst';
 const foldersFirstIn = (id, sort) => (layout.pane(id)?.grouping ?? settings[groupingKey(sort)]) !== 'mixed';
 
-// Where archives shown as folders sort when folders come first (docs/plans/46-PLAN-colouring-sets.md 3.10): among the
+// Where archives shown as folders sort when folders come first (docs/plans/executed/46-PLAN-colouring-sets.md 3.10): among the
 // folders ('folders'), a group of their own after them ('after'), or among the files ('files'); the pane's own choice in
 // the header's menu (`archivesSort`), else the setting archivesSort. Within their place they sort as any item.
 const ArchivesSorts = { folders: 'Among folders', after: 'After folders', files: 'Among files' };

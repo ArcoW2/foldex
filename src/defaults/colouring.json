@@ -1,4 +1,4 @@
-// The shipped colouring sets (docs/plans/46-PLAN-colouring-sets.md 3.9): a colouring.json in your data folder replaces
+// The shipped colouring sets (docs/plans/executed/46-PLAN-colouring-sets.md 3.9): a colouring.json in your data folder replaces
 // this one whole; Manage colouring writes that one. A colour: { named } (a theme colour: text, dimText, accent, warning,
 // background, sideBackground, bar, selection, pane1 to pane3 (the theme's first pane colours); or a Contrast colour:
 // blue, green, orange, red, purple, teal, gold, grey) or { colour: "#rrggbb" }, with an intensity 0 to 100.

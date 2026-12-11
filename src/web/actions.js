@@ -82,7 +82,7 @@ action('item.deleteDisk', { title: 'Delete from disk', hint: 'to the Recycle Bin
   enabled: deletable, run: () => deleteItems(false) });
 action('item.deletePermanent', { title: 'Delete permanently', hint: 'not to the Recycle Bin, after a question; also in a scrap', group: 'items',
   enabled: deletable, run: () => deleteItems(true) });
-// With the focused item: its copy gets the focus where they are pasted (docs/plans/48-PLAN-pane-memory.md 3.7).
+// With the focused item: its copy gets the focus where they are pasted (docs/plans/executed/48-PLAN-pane-memory.md 3.7).
 action('item.copy', { title: 'Copy', group: 'items', enabled: onDisk, run: () => post({ op: 'clipboard', kind: 'copy', ids: selectedIds(), focus: focusedItem()?.id ?? null }) });
 action('item.cut', { title: 'Cut', group: 'items', enabled: cuttable, run: () => post({ op: 'clipboard', kind: 'cut', ids: selectedIds(), focus: focusedItem()?.id ?? null }) });
 // Onto a scrap: the files on the clipboard become its entries, nothing is copied (plan 06 3.5).
@@ -316,7 +316,7 @@ action('filters.toggle', { title: 'Filter on or off', hint: 'the active pane\'s 
 // A kept set's key (Manage filters): that set on the active pane.
 action('filters.apply', { title: 'Filter by a kept set', group: 'view', enabled: params => filterable() && !!keptFilter(params[0]),
   variantTitles: {}, run: params => { const s = keptFilter(params[0]); if (s) setPaneFilter(activePane, { name: s.name, lines: s.lines }); } });
-// Colouring sets (docs/plans/46-PLAN-colouring-sets.md 3.5, 3.8): the active pane's set, Manage colouring, a set's key.
+// Colouring sets (docs/plans/executed/46-PLAN-colouring-sets.md 3.5, 3.8): the active pane's set, Manage colouring, a set's key.
 const colouringMenu = id => [
   { label: 'None', checked: !paneColouring(id), enabled: colourable(id), run: () => setPaneColouring(id, null) },
   ...colouringSets.sets.map(s => ({ label: s.name, key: s.key ?? '', checked: paneColouring(id)?.name === s.name, enabled: colourable(id),

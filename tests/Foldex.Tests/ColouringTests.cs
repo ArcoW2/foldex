@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 
 namespace Foldex.Tests;
 
-// Colouring sets (docs/plans/46-PLAN-colouring-sets.md): colouring.json (ColouringFile), the shipped set, the theme's
+// Colouring sets (docs/plans/executed/46-PLAN-colouring-sets.md): colouring.json (ColouringFile), the shipped set, the theme's
 // colouring palette (ThemeFile), and the matching (web/colouring.js with web/filters.js under Jint).
 public class ColouringTests : IDisposable
 {

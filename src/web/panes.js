@@ -10,7 +10,7 @@
 
 const Branches = [0, 1, 2, 3, 4, 5];   // as many as a theme's list (ThemeFile.BranchCount)
 const HistoryMax = 100;                 // steps per history
-const FocusStoreMax = 500;              // folders per pane in its focus store (docs/plans/48-PLAN-pane-memory.md 3.1)
+const FocusStoreMax = 500;              // folders per pane in its focus store (docs/plans/executed/48-PLAN-pane-memory.md 3.1)
 
 // The folder a step shows: a tree's focused folder, a list's location.
 const placeOf = (kind, s) => ((kind === 'tree' ? s.focus : s.location) ?? '').toLowerCase();
@@ -395,7 +395,7 @@ class Layout {
     return p;
   }
 
-  // The focus store (docs/plans/48-PLAN-pane-memory.md 3.1): per pane, per folder (a list's, a child tree's), the item
+  // The focus store (docs/plans/executed/48-PLAN-pane-memory.md 3.1): per pane, per folder (a list's, a child tree's), the item
   // focused there last, its place in the order and the selection; the folder used last at the end, the one used
   // longest ago dropped past FocusStoreMax. Kept on the pane, so it goes with the layout into the project.
   remember(id) {
@@ -410,7 +410,7 @@ class Layout {
     for (let i = 0; i < keys.length - FocusStoreMax; i++) delete store[keys[i]];
   }
 
-  // A new tab as a copy of a pane (docs/plans/48-PLAN-pane-memory.md 3.4, 3.5): its own settings (all but its
+  // A new tab as a copy of a pane (docs/plans/executed/48-PLAN-pane-memory.md 3.4, 3.5): its own settings (all but its
   // connections, id, branch, place, name and pin), the state it shows (with its selection to be selected again), its
   // focus store and its history. A child's Back uses its parent's history for its branch: when that parent goes its
   // own way, its history for the pane's branch is copied for the tab's, so Back in the tab goes where Back in the

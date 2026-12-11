@@ -211,7 +211,7 @@ static class ShellListing
     {
         entry["created"] = new DateTimeOffset(info.CreationTimeUtc).ToUnixTimeMilliseconds();
         entry["accessed"] = new DateTimeOffset(info.LastAccessTimeUtc).ToUnixTimeMilliseconds();
-        // Z: an archive file by its type, shown as a folder or not (docs/plans/46-PLAN-colouring-sets.md 3.4).
+        // Z: an archive file by its type, shown as a folder or not (docs/plans/executed/46-PLAN-colouring-sets.md 3.4).
         // The kind of a reparse point by its tag (plan 46 3.13): a link (L symbolic, J junction) is marked as one; a
         // cloud file (W) or another reparse point (X) is not.
         var reparse = Reparse.Letter(info);

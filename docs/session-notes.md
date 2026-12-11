@@ -4,7 +4,7 @@ Where the work stands, for the next session to pick up. Replaced, not added to, 
 
 ## 2026-12-11
 
-Next: plan 46, colouring sets (`docs/plans/46-PLAN-colouring-sets.md`, draft). Its four questions answered and written
+Next: plan 46, colouring sets (`docs/plans/executed/46-PLAN-colouring-sets.md`, draft). Its four questions answered and written
 into the plan (one colour with a theme palette and intensity; whole row or name as a setting; archives tested as files
 with attribute Z; bold and italic); added: archive sort. One open question left: archive sort per pane too?
 
@@ -12,7 +12,7 @@ Plan 47 (`docs/plans/47-PLAN-tree-trust-investigation.md`, partly executed): the
 Ctrl+Alt+Shift+D snapshot, self checks, Ctrl+Alt+Shift+L/O log), debug builds only. First fix built: a paged pane's
 state merged by revision (6.7; the history step lost after a drive clicked from the bar). Not yet checked in the app.
 
-Plan 48 (`docs/plans/48-PLAN-pane-memory.md`, partly executed): focus store per pane (500 folders, focus and
+Plan 48 (`docs/plans/executed/48-PLAN-pane-memory.md`, partly executed): focus store per pane (500 folders, focus and
 selection), used when a folder is opened again; new tab as an exact copy; after a copy the arrived items selected
 (list and tree) with the copy of the source's focused item focused. Left: a drag between panes copies nothing (needs
 a snapshot with the drop notes), and every part checked by hand.

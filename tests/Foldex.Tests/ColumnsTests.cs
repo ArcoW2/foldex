@@ -238,7 +238,7 @@ public class ColumnsTests : IDisposable
         Assert.Equal([true, true, false, false, false, false], r.EnumerateArray().Select(x => x.GetBoolean()));
     }
 
-    // Archives shown as folders (docs/plans/46-PLAN-colouring-sets.md 3.10): among the folders, after them or among the
+    // Archives shown as folders (docs/plans/executed/46-PLAN-colouring-sets.md 3.10): among the folders, after them or among the
     // files, by the setting or the pane's own; sorted there as any item; with folders mixed, everything together.
     [Fact]
     public void ArchivesAmongTheFoldersAfterThemOrAmongTheFiles()

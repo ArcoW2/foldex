@@ -39,7 +39,7 @@ static class ShellProps
             }
         }
         finally { Marshal.ReleaseComObject(descriptions); }
-        // Foldex's own (docs/plans/46-PLAN-colouring-sets.md 3.13): a file's number of names, read as a property is, so
+        // Foldex's own (docs/plans/executed/46-PLAN-colouring-sets.md 3.13): a file's number of names, read as a property is, so
         // only for a pane that shows its column or whose filter or colouring set tests it.
         list.Add(new JsonObject { ["name"] = HardLinks, ["title"] = "Hard links", ["kind"] = "number" });
         return list;

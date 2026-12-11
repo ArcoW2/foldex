@@ -28,7 +28,7 @@ sealed class FileOps
         /// <summary>The copies made (their parsing names), so a pane can select what was pasted or dropped.</summary>
         public List<string> Made { get; } = [];
         /// <summary>The name of the item focused where the items came from (a paste, a drop): its copy gets the focus
-        /// (docs/plans/48-PLAN-pane-memory.md 3.7).</summary>
+        /// (docs/plans/executed/48-PLAN-pane-memory.md 3.7).</summary>
         public string? Focus { get; set; }
         /// <summary>A new folder or file: its parsing name, so the page can rename it at once.</summary>
         public string? Created { get; set; }

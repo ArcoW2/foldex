@@ -16,7 +16,7 @@
     "warning": "#d29922"
   },
   "branches": ["#4fa3ff", "#ff6b6b", "#4cc76a", "#f0883e", "#b392f0", "#39c5bb"],
-  // The colouring colours (docs/plans/46-PLAN-colouring-sets.md 3.3), Contrast: each reads as text on this theme's
+  // The colouring colours (docs/plans/executed/46-PLAN-colouring-sets.md 3.3), Contrast: each reads as text on this theme's
   // background. A theme built on this one lists only the names it changes.
   "colouringColours": { "blue": "#6cb6ff", "green": "#6bd68a", "orange": "#f0a050", "red": "#ff7b72",
     "purple": "#c39bf5", "teal": "#4fd1c5", "gold": "#e3c35a", "grey": "#9aa3ad" }

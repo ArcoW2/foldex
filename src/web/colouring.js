@@ -1,5 +1,5 @@
 'use strict';
-// Colouring sets (docs/plans/46-PLAN-colouring-sets.md): three levels, the set (kept by name, used per pane), its
+// Colouring sets (docs/plans/executed/46-PLAN-colouring-sets.md): three levels, the set (kept by name, used per pane), its
 // colourings in order (each a look: text colour, background, bold, italic) and each colouring's filter (lines as a
 // filter set has them, tested by filters.js), each for the full line or a selection of columns and the icon. The
 // first colouring of the pane's set whose filter an item passes, for a place, that sets a property sets it there. The matching without a page (the tests run it under Jint); the drawing's part

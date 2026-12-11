@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 namespace Foldex;
 
 /// <summary>
-/// colouring.json (docs/plans/46-PLAN-colouring-sets.md 3.1): the colouring sets, in the order Manage colouring gives
+/// colouring.json (docs/plans/executed/46-PLAN-colouring-sets.md 3.1): the colouring sets, in the order Manage colouring gives
 /// them, each { name, key, colourings }; a colouring { name, off, columns, text, back, bold, italic, lines }: a colour is
 /// { named } (one of the theme's colours, ThemeColours, or a Contrast colour, ThemeFile.ContrastNames; a { slot } kept
 /// before is the Contrast colour of that place) or { colour: "#rrggbb" }, with an intensity 0 to 100;
@@ -134,7 +134,7 @@ static partial class ColouringFile
         var clean = Clean(own, shippedNames);
         var path = Path.Combine(dataDir, Name);
         Directory.CreateDirectory(dataDir);
-        File.WriteAllText(path + ".tmp", "// The colouring sets and the set new panes get (docs/plans/46-PLAN-colouring-sets.md). Written by Foldex.\n" +
+        File.WriteAllText(path + ".tmp", "// The colouring sets and the set new panes get (docs/plans/executed/46-PLAN-colouring-sets.md). Written by Foldex.\n" +
             clean.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
         File.Move(path + ".tmp", path, true);
         return Load(dataDir, defaultsPath);

@@ -23,12 +23,12 @@
 //   flag:  { op: 'has' | 'none' }                             (GPS)
 
 // The attributes as the Attributes column writes them (ShellListing.Attributes), with their names. Z is Foldex's own:
-// an archive file (a zip, 7z, ...), by its type, shown as a folder or not (docs/plans/46-PLAN-colouring-sets.md 3.4);
+// an archive file (a zip, 7z, ...), by its type, shown as a folder or not (docs/plans/executed/46-PLAN-colouring-sets.md 3.4);
 // A is Windows' archive bit.
 const FilterAttributes = [['R', 'Read-only'], ['H', 'Hidden'], ['S', 'System'], ['A', 'Archive bit'], ['C', 'Compressed'],
   ['E', 'Encrypted'], ['L', 'Symbolic link'], ['J', 'Junction'], ['W', 'Cloud file'], ['X', 'Other reparse point'], ['K', 'Hard link'],
   ['O', 'Offline'], ['Z', 'Archive file']];
-// The attributes not in the listing but read per file after it, as a Windows property (docs/plans/46-PLAN-colouring-sets.md
+// The attributes not in the listing but read per file after it, as a Windows property (docs/plans/executed/46-PLAN-colouring-sets.md
 // 3.13): K, a file with more than one name, from Foldex.HardLinks (ShellProps.HardLinks). Slow: only asked for a line
 // that tests it.
 const SlowAttributes = { K: 'Foldex.HardLinks' };
@@ -176,7 +176,7 @@ function filterLine(line, x, kindOf, now) {
     const pass = self === true || filterAncestors(x.id).some(up => filterLine(plain, up, kindOf, now) === true);
     return line.not ? !pass : pass;
   }
-  // An archive shown as a folder is a file to a filter (docs/plans/46-PLAN-colouring-sets.md 3.4).
+  // An archive shown as a folder is a file to a filter (docs/plans/executed/46-PLAN-colouring-sets.md 3.4).
   if (asFolder(x) ? !line.folders : !line.files) return line.not ? true : false;
   const kind = kindOf(line.field), c = line.cond ?? {};
   // Contents (plan 20 3.2): whether the file holds the text, as the host found it (x.contents, by the condition's key);

@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace Foldex.Shell;
 
 /// <summary>
-/// The kind of a reparse point (docs/plans/46-PLAN-colouring-sets.md 3.13): Windows marks symbolic links, junctions and
+/// The kind of a reparse point (docs/plans/executed/46-PLAN-colouring-sets.md 3.13): Windows marks symbolic links, junctions and
 /// the placeholders of cloud folders (OneDrive, Synology Drive: the cloud files API) alike with the reparse attribute;
 /// the tag in the item's find data tells them apart. Read only for an item that has the attribute: one call per such
 /// item, not per file. Each kind its own letter in the Attributes column: L symbolic link, J junction, W cloud file,
