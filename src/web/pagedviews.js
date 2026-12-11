@@ -22,6 +22,19 @@ const PageEvents = new Set(['settings', 'columnSets', 'bookmarks', 'searches', '
 
 const isPaged = v => !!v?.paged;
 
+// What of a pane its page and this page both write (its states, its view, ...: all but WindowFields), as a copy.
+const ownOf = pane => structuredClone(Object.fromEntries(Object.entries(pane).filter(([k]) => !WindowFields.includes(k))));
+
+// The pane as this page has it now, for its page (with init, a method, a function run, or to catch up after a merge;
+// docs/plans/47-PLAN-tree-trust-investigation.md 6.7): a new revision, and what both have from now on (the base a sync
+// is merged against).
+function sentRecord(v) {
+  const record = structuredClone(layout.pane(v.id));
+  v.rev = (v.rev ?? 0) + 1;
+  v.base = ownOf(record);
+  return { record, rev: v.rev };
+}
+
 // While this page waits for its hello, a hidden pane's page of no pane loads the scripts in the panes' process, so the
 // pages of the layout's panes load faster; gone once one of them is ready.
 let warmFrame = null;
@@ -45,7 +58,7 @@ function pagedView(id) {
   v.rows.replaceChildren();
   v.channel = paneChannel({ id, page: `view.html?pane=${id}`, title: kind, view: () => v.rows,
     // Its page shows the pane's state, unless methods sent before it was ready say what (they come after this).
-    state: () => new Map([['init', { kind: 'init', hello: pageHello, layout: layout.toJSON(), active: activePane, record: layout.pane(id),
+    state: () => new Map([['init', { kind: 'init', hello: pageHello, layout: layout.toJSON(), active: activePane, ...sentRecord(v),
       restore: ![...(v.channel.floating ? v.channel.floatQueue : v.channel.queue).keys()].some(k => k.startsWith('call:')) }]]),
     receive: m => pagedReceive(v, m), menu: () => paneMenu(id) });
   v.channel.frameEl();
@@ -84,7 +97,7 @@ function pagedView(id) {
       return (...args) => {
         const ready = t.channel.floating ? t.channel.floatReady : t.channel.ready;
         const req = ++calls;
-        t.channel.send({ kind: 'call', key: `call:${req}`, req, method: p, args: pagedArgs(args), record: ready ? layout.pane(id) : undefined });
+        t.channel.send({ kind: 'call', key: `call:${req}`, req, method: p, args: pagedArgs(args), ...(ready ? sentRecord(t) : {}) });
         return new Promise(done => t.answers.set(req, done));
       };
     },
@@ -103,7 +116,19 @@ function pagedReceive(v, m) {
     case 'sync': {
       const pane = layout.pane(id);
       if (!pane) return;
-      for (const [k, value] of Object.entries(m.fields)) if (!WindowFields.includes(k)) pane[k] = value;
+      // What its page says of the pane, merged with what this page changed since the last record it sent (plan 47 6.7):
+      // a sync made before its page took that record (an older revision) says nothing of it (the page takes the record
+      // over it); else per key the page's change, this page's, or this page's when both changed. When the result is not
+      // what the page has, it gets it (a new record), so a change made here after a method was sent is not taken back.
+      if (!(m.rev < v.rev)) {
+        const theirs = Object.fromEntries(Object.entries(m.fields).filter(([k]) => !WindowFields.includes(k)));
+        const merged = v.base ? mergeShared(v.base, ownOf(pane), theirs) : theirs;
+        for (const k of new Set([...Object.keys(theirs), ...Object.keys(merged)]))
+          if (merged[k] === undefined) delete pane[k];
+          else pane[k] = merged[k];
+        if (v.base && !sameValue(merged, theirs)) v.channel.send({ kind: 'record', key: 'record', ...sentRecord(v) });
+        else v.base = structuredClone(theirs);
+      }
       // What it holds: a scrap's ids (its watched folders, a search in it), else how many.
       Object.assign(v, { location: m.location, name: m.name, message: m.message, count: m.count, entries: m.entries, text: m.text,
         selected: new Set(m.selected), all: m.allIds ? m.allIds.map(x => ({ id: x })) : new Array(m.all), searching: m.searching, watch: m.watch });
@@ -196,7 +221,7 @@ if (!PanePage) {
       const v = views.get(id);
       if (!isPaged(v)) return here(id, ...args);
       // The pane as it was (a copy: a message kept until the page is ready must not get the change made here).
-      v.channel.send({ kind: 'run', key: `run:${++runs}`, fn: name, args, record: structuredClone(layout.pane(id)) });
+      v.channel.send({ kind: 'run', key: `run:${++runs}`, fn: name, args, ...sentRecord(v) });
       PageRecord[name](layout.pane(id), ...args);
     };
   }

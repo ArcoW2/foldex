@@ -4,6 +4,7 @@ Status: partly executed; see Status and 6. As built.
 
 - 2026-12-11: draft.
 - 2026-12-11: partly executed: the means (record, snapshot, self checks, log, debug builds only).
+- 2026-12-11: partly executed: the first fix, a pane's state merged between its page and the window (6.7).
 
 An investigation plan: it builds the means to see the defects, then fixes what they show. Builds on the tree
 (`src/web/app.js` TreeView: `reveal`, `loadNode`, `reread`, `select`, `init`), the listing channels (`list`,
@@ -49,6 +50,7 @@ there by default). The causes found are fixed one by one, each with a test that 
 | Self checks | Tree to its top, reveal not ended, cache differs from disk, history step missing, sync taking back a focus | 3.4; 6.3 |
 | Log | Ctrl+Alt+Shift+L on, Ctrl+Alt+Shift+O off: events, clicks, keys and actions to `log.jsonl`, snapshots into its folder | 3.8; 6.4 |
 | Debug builds only | The setting Investigate problems (Settings > App > Advanced), in a debug build only, on by default | 3.9; 6.5 |
+| Fix: sync merge | A pane's state, written by its page and by the window, merged by revision; the missing history step after a drive click | 1; 3.6; 6.7 |
 
 ### Not yet built
 
@@ -57,7 +59,7 @@ there by default). The causes found are fixed one by one, each with a test that 
 | Check: tree children | A tree folder whose children differ from what its last listing gave | -- | 3.4 |
 | Snapshot: rest | The place cache and StaWorker's queue in host.json; the folder one click away from the status line | -- | 3.3 |
 | Review of the code | The ways a read can be left waiting, a focus reset or a step lost, checked one by one | -- | 3.5 |
-| Fixes | Each cause found fixed, with a test that reproduces it; first the missing history step | snapshots or logs of the problems | 3.6 |
+| Fixes | Each further cause found fixed, with a test that reproduces it | snapshots or logs of the problems | 3.6 |
 
 ## 3. Details
 
@@ -265,3 +267,34 @@ window's page and every pane's page; the three actions in `actions.js`, their ke
 - The page part: parsed and checked for names declared twice on each page (`WebFilesTests`); the keys name known
   actions (`KeysAndRibbonTests`). Not run in the app by me: Ctrl+Alt+Shift+D, L and O, and a self check firing, are
   to be checked by hand.
+
+### 6.7 The first fix: a pane's state merged between its page and the window
+
+Found by the first snapshot (2026-12-11, `check: sync took back the focus the window set`): the drive E: clicked in
+the drives bar from a child list of the tree on D:. `goTo` sent the tree's page `reveal(E:\)` with the pane as the
+window had it (focus D:\), then set the focus to E:\ in the window. The tree's page took that record and, during the
+reveal, told its pane back (`sync`, focus D:\), which overwrote the window's E:\; the history recorded D:\ again and
+E:\ was never a step.
+
+The cause is not `goTo`'s order but how a paged pane's state is shared: the page and the window both write it (the
+window in `Layout.focus`, following, Back and Forward; the page for every click and move), the page got the window's
+version only with a method sent to it, and the window took every sync whole. Any change the window made after its
+last record to that page was taken back by the page's next sync.
+
+The repair:
+
+- Every record the window sends a pane's page (its init, a method, a function run, a catch-up) carries a revision; the
+  window keeps the last one sent and, as the base, the pane's fields (all but `WindowFields`) as sent.
+- The page keeps the revision it took last and sends it with every sync; a record older than the one it took (queued
+  while it loaded) it leaves.
+- A sync of an older revision than the last sent says nothing of the pane's fields: the page has not yet taken the
+  newest record and will take it over what it said.
+- A sync of the current revision is merged with the window's fields against the base (`mergeShared` in `panes.js`):
+  per key, down through objects (an array is one value), the page's change, the window's change, or the window's
+  when both changed. When the result is not what the page has, the window sends it as a new record (`record`), so the
+  page catches up; else the page's fields are the new base.
+- In the drive case: the page's focus D:\ is the base's, the window's E:\ is kept and sent to the page.
+
+Tests: `PanesTests.APagesSyncAndTheWindowsChangesAreMerged` (each rule of the merge; `sameValue` ignores the order of
+keys). The self check on a sync taking back a focus (6.3) stays, to show another way should there be one. Not yet
+checked in the app by hand: the drive case again, Back after it.

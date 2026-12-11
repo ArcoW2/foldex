@@ -519,4 +519,29 @@ public class PanesTests
             """, "[...kept, k.paneName(B), k.headName(B)]");
         Assert.Equal("""["Work","Work","Invoices - ","",null,null,"Invoices - Docs","Docs",null,""]""", r.GetRawText());
     }
+
+    // Plan 47 6.7: what a pane's page and its window both write, merged against what both last had. The drive clicked
+    // from the bar: the window set the tree's focus (E) after it sent the reveal, the page told its old focus (D) back.
+    [Fact]
+    public void APagesSyncAndTheWindowsChangesAreMerged()
+    {
+        var r = Run("""
+            const st = (focus, selection = [], location = null) => ({ states: { '': { location, focus, selection } }, view: 'details' });
+            const base = st('D');
+            const results = [
+              mergeShared(base, st('E'), st('D')),                 // the window's change kept
+              mergeShared(base, st('D'), st('Dx')),                // the page's change taken
+              mergeShared(base, st('E'), st('D', ['Da'])),         // each its own key: both
+              mergeShared(base, st('E'), st('F')),                 // both the same key: the window's
+              mergeShared(base, st('D', ['w']), st('D', ['p'])),   // an array is one value: the window's
+              mergeShared({ ...base, top: 'C' }, base, st('D')),   // a key the page dropped: gone
+            ];
+            """, "[...results, sameValue({ a: 1, b: [1, { c: 2 }] }, { b: [1, { c: 2 }], a: 1 }), sameValue({ a: [1] }, { a: [2] }), sameValue({ a: undefined }, {})]");
+        Assert.Equal("""[{"states":{"":{"location":null,"focus":"E","selection":[]}},"view":"details"},""" +
+            """{"states":{"":{"location":null,"focus":"Dx","selection":[]}},"view":"details"},""" +
+            """{"states":{"":{"location":null,"focus":"E","selection":["Da"]}},"view":"details"},""" +
+            """{"states":{"":{"location":null,"focus":"E","selection":[]}},"view":"details"},""" +
+            """{"states":{"":{"location":null,"focus":"D","selection":["w"]}},"view":"details"},""" +
+            """{"states":{"":{"location":null,"focus":"D","selection":[]}},"view":"details"},true,false,true]""", r.GetRawText());
+    }
 }

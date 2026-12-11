@@ -40,7 +40,14 @@ function takeLayout(json, active) {
 
 // The pane whole as the window has it (with a method it sends): the same object kept, its columns too when the view
 // shows its pane's own.
-function takeRecord(record) {
+// Its revision (the window's count of the records it sent this page, docs/plans/47-PLAN-tree-trust-investigation.md 6.7):
+// the one taken last, in every sync, so the window knows what this page had seen.
+let pageRev = 0;
+
+function takeRecord(record, rev) {
+  // One sent before the last taken (queued while this page loaded, sent after its init): older than what it has.
+  if (rev != null && rev < pageRev) return;
+  if (rev != null) pageRev = rev;
   const mine = layout.pane(PanePage);
   if (!mine || !record) return;
   for (const k of Object.keys(mine)) if (!(k in record)) delete mine[k];
@@ -49,7 +56,8 @@ function takeRecord(record) {
 }
 
 function init(m) {
-  if (pageView) return;
+  if (pageView) return takeRecord(m.record, m.rev);   // sent again (its frame moved): the pane as the window has it
+  pageRev = m.rev ?? 0;
   helloHere({ ...m.hello, paths: [], layout: null });   // the settings, the keys, ... as its window has them
   takeLayout(m.layout, m.active);
   pageView = makeView(PanePage);
@@ -89,7 +97,7 @@ function flush() {
   const focus = layout.state(v.id).focus;
   const shown = v instanceof ListView ? v.entries.filter(x => v.selected.has(x.id) || same(x.id, focus)).slice(0, 2000) : [];
   const scrap = v instanceof ScrapView;
-  const msg = { kind: 'sync', fields, location: v.location ?? null, name: v.name ?? null, title: v.el.querySelector('.title').textContent, crumbs: v.el.querySelector('.title').dataset.path || null,
+  const msg = { kind: 'sync', rev: pageRev, fields, location: v.location ?? null, name: v.name ?? null, title: v.el.querySelector('.title').textContent, crumbs: v.el.querySelector('.title').dataset.path || null,
     text: v.locationText(), message: v.message ?? null, count: v.itemCount?.() ?? 0, entries: shown,
     selected: v instanceof TreeView ? v.chosen() : [...(v.selected ?? [])],   // a tree's in the order of its rows
     all: v.all?.length ?? 0, allIds: scrap ? v.all.map(x => x.id) : undefined, searching: !!v.searching, watch: watchedHere(v),
@@ -229,7 +237,7 @@ function fromWindow(m) {
       takeLayout(m.layout, m.active);
       return pageView && drawHeads();
     case 'call': {   // its answer back (a promise's when it is one; nothing that cannot go in a message)
-      takeRecord(m.record);
+      takeRecord(m.record, m.rev);
       const out = pageView?.[m.method]?.(...m.args);
       return Promise.resolve(out).then(value => {
         try { value = structuredClone(value); } catch { value = undefined; }
@@ -238,8 +246,10 @@ function fromWindow(m) {
     }
     case 'action': return runAction(m.name, m.params, { from: 'window' });
     case 'global': return globalThis[m.fn](...m.args);   // a function of the window's page here as well
+    // The pane as the window merged it with what this page said (plan 47 6.7).
+    case 'record': return takeRecord(m.record, m.rev);
     case 'run':   // a function of the window's page on this pane (PageFunctions)
-      takeRecord(m.record);
+      takeRecord(m.record, m.rev);
       return globalThis[m.fn](PanePage, ...m.args);
     case 'event':
       events[m.msg.event]?.(m.msg);

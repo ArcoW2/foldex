@@ -17,6 +17,31 @@ const placeOf = (kind, s) => ((kind === 'tree' ? s.focus : s.location) ?? '').to
 // focusAt: gone on Back, the item there then is focused), and its selection.
 const stepOf = s => ({ location: s.location, focus: s.focus, ...(Number.isInteger(s.focusAt) ? { focusAt: s.focusAt } : {}), selection: [...s.selection] });
 
+// Plain values (JSON: objects, arrays, strings, numbers, booleans, null) equal, whatever the order of their keys.
+function sameValue(a, b) {
+  if (a === b) return true;
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a).filter(k => a[k] !== undefined), kb = Object.keys(b).filter(k => b[k] !== undefined);
+  return ka.length === kb.length && ka.every(k => sameValue(a[k], b[k]));
+}
+
+// What a pane's page and its window both write of that pane (its states: location, focus, selection per branch),
+// merged (docs/plans/47-PLAN-tree-trust-investigation.md 6.7): `base` as both last had it, `mine` the window's now,
+// `theirs` what the page says now. Per key, down through objects (an array is one value): changed by the page only,
+// the page's; by the window only, the window's; by both, the window's. Undefined: the key is gone.
+function mergeShared(base, mine, theirs) {
+  if (sameValue(theirs, base)) return mine;
+  if (sameValue(mine, base) || sameValue(mine, theirs)) return theirs;
+  const isObject = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+  if (!isObject(mine) || !isObject(theirs)) return mine;
+  const b = isObject(base) ? base : {}, out = {};
+  for (const k of new Set([...Object.keys(mine), ...Object.keys(theirs)])) {
+    const v = mergeShared(b[k], mine[k], theirs[k]);
+    if (v !== undefined) out[k] = v;
+  }
+  return out;
+}
+
 class Layout {
   constructor() {
     this.panes = new Map();
