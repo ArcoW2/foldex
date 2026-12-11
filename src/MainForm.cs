@@ -581,8 +581,12 @@ sealed class MainForm : Form
                 break;
             case "scrapPaste":
                 // Pasted onto a scrap (plan 06 3.5): the files on the clipboard become entries; nothing is copied.
-                await Entries(ShellClipboard.Take().Files, msg["req"]);
+            {
+                var (taken, _, error) = ShellClipboard.Take();
+                if (error is not null) Post(new JsonObject { ["event"] = "clipboardDone", ["error"] = error });
+                await Entries(taken, msg["req"]);
                 break;
+            }
             case "search":
                 await Search(msg);
                 break;
@@ -761,8 +765,8 @@ sealed class MainForm : Form
                 break;
             case "paste":
             {
-                var (onClipboard, move) = ShellClipboard.Take();
-                if (onClipboard.Count == 0) Post(new JsonObject { ["event"] = "clipboardDone", ["error"] = "no files on the clipboard" });
+                var (onClipboard, move, busy) = ShellClipboard.Take();
+                if (onClipboard.Count == 0) Post(new JsonObject { ["event"] = "clipboardDone", ["error"] = busy ?? "no files on the clipboard" });
                 else if (RefusedReadOnly(msg["target"]!.GetValue<string>())) { }
                 // Out of an archive a cut copies (3.6): the archive is never emptied by a paste.
                 else if (move && onClipboard.Any(f => Shell.Archives.ArchiveOf(f) is { } a && !f.Equals(a, StringComparison.OrdinalIgnoreCase)))
@@ -1012,7 +1016,8 @@ sealed class MainForm : Form
                 app.Cache.Shown(this, shown);   // never let go of while shown (plan 24 3.5)
                 break;
             case "copyText":
-                Clipboard.SetText(msg["text"]!.GetValue<string>());
+                // Another program may hold the clipboard: said in the status line, as for copy and cut.
+                Post(new JsonObject { ["event"] = "clipboardDone", ["error"] = ShellClipboard.PutText(msg["text"]!.GetValue<string>()) });
                 break;
             case "fileOp":
                 app.FileOps.Start(msg["kind"]!.GetValue<string>(), ids, msg["target"]?.GetValue<string>(), Handle,

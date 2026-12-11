@@ -5,6 +5,7 @@ Status: partly executed; see Status and 6. As built.
 - 2026-11-10: draft.
 - 2026-11-10: revised: option A, shell namespace, Evergreen.
 - 2026-11-10: spike executed, except the checks by hand (6.3).
+- 2026-12-11: partly executed: the clipboard held by another program (6.5).
 
 ## 1. What this is about
 
@@ -42,6 +43,7 @@ recreates the page when it fails without stopping work in progress. A spike chec
 | Own processes | the page recreated after a failure, a copy going on meanwhile | 3.5; 6.2 item 8 |
 | Outlook mails | dropped into the page, reporting what came along | 3.6; 6.2 item 9 |
 | Rename from Explorer's menu | its Rename renames the focused item in place, in the pane's own page too (app.js menuDone) | 6.4 |
+| Clipboard held elsewhere | a write waits up to half a second, then the status line says so; no crash | 6.5 |
 
 ### Not yet built
 
@@ -244,3 +246,17 @@ Start the debug build or `C:\win32app\Foldex\Foldex.exe`, then:
 - The selection is kept by position, so a batch arriving after a selection can move it; plan 03's panes keep it by id.
 - Tokens (`pidl:n`) are kept for the session and never freed.
 - Rename from Explorer's menu: built later, the focused item renamed in place (app.js menuDone).
+
+### 6.5 The clipboard held by another program (2026-12-11)
+
+Ctrl+Alt+C (Copy paths) once ended in Foldex's crash dialog: `ExternalException (0x800401D0)`, CLIPBRD_E_CANT_OPEN,
+from `Clipboard.SetText` in `MainForm` (`copyText`). Another program (a clipboard manager, Remote Desktop, Office) had
+the clipboard open; a second try worked. Copy, cut, the link source and paste were open to the same.
+
+- Every clipboard write goes through `ShellClipboard` (`Set`, `PutText`, `Put`, `PutLinkSource`): ten tries 50 ms
+  apart, half a second in all, then `ShellClipboard.Busy`: "The clipboard is in use by another program; try again."
+- `copyText` answers with `clipboardDone`, so its failure shows in the status line as copy and cut do.
+- A read (`Take`: paste, paste onto a scrap) that fails says the same; a read waits as long as WinForms' own retries,
+  which Foldex does not set.
+- Test: `ClipboardTests` holds the clipboard open on another thread; a write says Busy after waiting, and throws
+  nothing. Nothing is written to the user's clipboard by the test.
