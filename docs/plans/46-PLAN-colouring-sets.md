@@ -197,26 +197,6 @@ Within their place archives sort as any other item, on the pane's sort columns; 
 belong. As Grouping folders: the setting is the default, and a pane can choose its own in its column header's menu
 (a field on the pane beside `grouping`, kept with the layout; `foldersFirstIn` in `columns.js` is the model).
 
-### 3.12 The attribute picker
-
-A line on Attributes shows every attribute of `FilterAttributes` as a box with the attribute's name beside it. The
-box is empty (either: the attribute is not tested), `+` (the item must have it) or `-` (it must not); a click goes
-empty, `+`, `-`, empty; Shift+click goes the other way. A hint on each box says the three. Every cell has the same
-width (the longest name's), set in a CSS grid, so the boxes line up in columns: as many as fit the editor's width, up
-to three. The stored condition does not change (`attrs: { R: 'has' | 'not' }`), so kept filters and colourings read
-as before. It is the shared line editor (`filterlines.js`), so Manage filters and Manage colouring both get it.
-
-### 3.13 Link kinds
-
-`L` is set now for any reparse point (`ShellListing.Attributes`). That includes the placeholders of cloud folders
-(OneDrive, Synology Drive and the like keep files as reparse points), so a filter on Link takes those too. The kind is
-in the reparse tag, which the listing can read for an item that has the reparse attribute only (one call per such item,
-not per file): a symbolic link, a junction (a mount point), a cloud placeholder, or another tag. Each kind a letter of
-its own in the Attributes column and the picker. A shortcut (`.lnk`, `.url`) is no link to Windows but is looked for
-beside them (`Links.Shortcut`); it can be an attribute by its type, as an archive file (3.4). A hard link is a file
-with more than one name; telling it needs the file opened, one call per file, so it is not part of the listing (open
-question 3).
-
 ### 3.11 Tests
 
 - Colouring file: read, written; a pane whose set is gone uses none.
@@ -239,6 +219,26 @@ question 3).
   with different sets; a theme switch recolours palette colours; a coloured row at a low intensity in a pane of
   another branch, of the active branch and the focused pane, with each of `paneBgOther`, `paneBgBranch`,
   `paneBgFocused` set darker and lighter: the mix follows each.
+
+### 3.12 The attribute picker
+
+A line on Attributes shows every attribute of `FilterAttributes` as a box with the attribute's name beside it. The
+box is empty (either: the attribute is not tested), `+` (the item must have it) or `-` (it must not); a click goes
+empty, `+`, `-`, empty; Shift+click goes the other way. A hint on each box says the three. Every cell has the same
+width (the longest name's), set in a CSS grid, so the boxes line up in columns: as many as fit the editor's width, up
+to three. The stored condition does not change (`attrs: { R: 'has' | 'not' }`), so kept filters and colourings read
+as before. It is the shared line editor (`filterlines.js`), so Manage filters and Manage colouring both get it.
+
+### 3.13 Link kinds
+
+`L` is set now for any reparse point (`ShellListing.Attributes`). That includes the placeholders of cloud folders
+(OneDrive, Synology Drive and the like keep files as reparse points), so a filter on Link takes those too. The kind is
+in the reparse tag, which the listing can read for an item that has the reparse attribute only (one call per such item,
+not per file): a symbolic link, a junction (a mount point), a cloud placeholder, or another tag. Each kind a letter of
+its own in the Attributes column and the picker. A shortcut (`.lnk`, `.url`) is no link to Windows but is looked for
+beside them (`Links.Shortcut`); it can be an attribute by its type, as an archive file (3.4). A hard link is a file
+with more than one name; telling it needs the file opened, one call per file, so it is not part of the listing (open
+question 3).
 
 ## 4. Open questions
 
