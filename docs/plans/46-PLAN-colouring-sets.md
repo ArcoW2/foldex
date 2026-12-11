@@ -5,6 +5,7 @@ Status: partly executed; see Status and 6. As built.
 - 2026-12-10: draft.
 - 2026-12-11: partly executed: the archive attribute, the archive sort.
 - 2026-12-11: partly executed: the colouring file, the palette, a set per pane, testing, drawing, Manage colouring, the shipped set.
+- 2026-12-11: partly executed: the attribute picker.
 
 Builds on the filter sets (`docs/plans/executed/32-PLAN-filter-sets.md`: lines on name, extension, size, dates,
 attributes and more, kept by name, used per pane; the engine `src/web/filters.js`; the window Manage filters,
@@ -49,13 +50,13 @@ attributes is a grid of the attributes, each with a box that is +, - or empty; l
 | Drawing | Colours, bold, italic in trees, lists, icons and thumbnails; whole row or name | 3.7; 6.4 |
 | Manage colouring | The window (docked or floating): sets, colourings, a colouring's look and filter; copying colourings | 3.8; 6.5 |
 | Shipped set | Standard: archive files, hidden, system, compressed, encrypted | 3.9; 6.3 |
+| Attribute picker | A line on attributes as an aligned grid of boxes (+ must have, - must not, empty either), in Manage filters and Manage colouring | 3.12; 6.6 |
 
 ### Not yet built
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
 | Columns per colouring | A colouring's list of columns it is for (all by default); the look worked out per column | open questions 1, 2 | 3.1; 3.6; 3.7; 3.8 |
-| Attribute picker | A line on attributes as an aligned grid of boxes (+ must have, - must not, empty either), in Manage filters and Manage colouring | -- | 3.12 |
 | Link kinds | Attributes per kind of link instead of one Link | open question 3 | 3.13 |
 | Selection contrast | A colouring's text colour dropped on a selected row where it is too close to the selection background | -- | 3.7 |
 | Checks by hand | Manage colouring docked and floating, the drawing, the palette per theme | a build | 3.11 |
@@ -235,8 +236,8 @@ as before. It is the shared line editor (`filterlines.js`), so Manage filters an
 (OneDrive, Synology Drive and the like keep files as reparse points), so a filter on Link takes those too. The kind is
 in the reparse tag, which the listing can read for an item that has the reparse attribute only (one call per such item,
 not per file): a symbolic link, a junction (a mount point), a cloud placeholder, or another tag. Each kind a letter of
-its own in the Attributes column and the picker. A shortcut (`.lnk`, `.url`) is no link to Windows but is looked for
-beside them (`Links.Shortcut`); it can be an attribute by its type, as an archive file (3.4). A hard link is a file
+its own in the Attributes column and the picker. A shortcut (`.lnk`, `.url`) is an ordinary file with an extension,
+no link: a filter takes it by its name. A hard link is a file
 with more than one name; telling it needs the file opened, one call per file, so it is not part of the listing (open
 question 3).
 
@@ -247,8 +248,7 @@ question 3).
 2. The setting `colouringText` (the text colour on the whole row or the name only): drop it, since a colouring's list
    says it now (Name ticked: the name only), or keep it as what an empty list means? Dropping it gives one place to
    say it; keeping it lets the whole set be switched to the name only at once.
-3. Which link kinds: symbolic link, junction, cloud placeholder (by the reparse tag), shortcut (by its type)? And hard
-   links, which cost a call per file in the listing [not yet calculated what that costs in a large folder], or only
+3. Which link kinds: symbolic link, junction, cloud placeholder (by the reparse tag)? And hard links, which cost a call per file in the listing [not yet calculated what that costs in a large folder], or only
    when a filter or colouring asks for them?
 
 ## 5. Not used
@@ -310,3 +310,11 @@ Tests: `ColouringTests` (the file cleaned, yours over the shipped one, the shipp
 the first colouring per property, a waiting filter), `PanesTests.ANewTabHasItsPanesColouringSet`,
 `WebFilesTests.NoTopLevelNameIsDeclaredTwiceOnAPage` for filters.html and colouring.html; the suite (392) passes. Not
 checked in the app by hand yet.
+
+### 6.6 The attribute picker
+
+`filterlines.js` (the `attrs` case of the line editor): a button per attribute showing nothing, `+` or `-` (classes
+`either`, `has`, `not`), a click to the next, Shift+click back, the hint on the whole cell. Either removes the
+attribute from `attrs` instead of storing `either`; a stored `either` still reads as empty. `app.css` `.fl-attrs`: a
+grid of columns 10em wide, as many as fit up to three; `+` in the accent colour, `-` in the warning colour. Tests: the
+suite; not checked in the app by hand yet.

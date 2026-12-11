@@ -201,9 +201,29 @@ function conditionRows(kind, c, line) {
     case 'bool': return [op([['true', 'is yes'], ['false', 'is no'], ...HasNone])];
     case 'flag': return [op(HasNone)];
     case 'attrs': {
-      const row = el('div', { className: 'fl-row fl-attrs' });
-      for (const [a, name] of FilterAttributes) row.append(el('label', { className: 'fl-attr' }, name + ' ',
-        select([['either', 'either'], ['has', 'has'], ['not', 'has not']], c.attrs?.[a] ?? 'either', v => setCond(x => { x.attrs = { ...(x.attrs ?? {}), [a]: v }; }))));
+      // A grid of boxes, each empty (either), + (has) or - (not); a click goes empty, +, -, Shift+click back
+      // (docs/plans/46-PLAN-colouring-sets.md 3.12). Every cell as wide as the others, so the boxes line up.
+      const row = el('div', { className: 'fl-attrs' });
+      const Ways = ['either', 'has', 'not'], Marks = { either: '', has: '+', not: '-' };
+      const hint = name => `${name}
++ : must have it
+- : must not have it
+empty: either (not tested)
+Click: next; Shift+click: back`;
+      for (const [a, name] of FilterAttributes) {
+        const now = Ways.includes(c.attrs?.[a]) ? c.attrs[a] : 'either';
+        const box = el('button', { type: 'button', className: 'fl-attrbox ' + now, textContent: Marks[now] });
+        const cell = el('label', { className: 'fl-attr', title: hint(name) }, box, el('span', { textContent: name }));
+        box.addEventListener('click', e => {
+          const next = Ways[(Ways.indexOf(now) + (e.shiftKey ? 2 : 1)) % 3];
+          setCond(x => {
+            const attrs = { ...(x.attrs ?? {}) };
+            if (next === 'either') delete attrs[a]; else attrs[a] = next;
+            x.attrs = attrs;
+          });
+        });
+        row.append(cell);
+      }
       return [row];
     }
     case 'list': {

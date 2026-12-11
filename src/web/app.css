@@ -1573,8 +1573,14 @@ dialog.pick-column { width: 26em; }
 .fl-problem { color: var(--warning); }
 .fl-problem[hidden] { display: none; }
 .fl-warn { color: var(--warning); }
-.fl-attrs { gap: 6px 14px; }
-.fl-attr { white-space: nowrap; }
+/* The attribute picker (filterlines.js, plan 46 3.12): cells of one width, as many columns as fit, up to three, so
+   the boxes line up. */
+.fl-attrs { display: grid; grid-template-columns: repeat(auto-fill, 10em); gap: 4px 12px; max-width: calc(3 * 10em + 2 * 12px); }
+.fl-attr { display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; cursor: default; }
+.fl-attrbox { flex: none; width: 18px; height: 18px; padding: 0; display: inline-grid; place-items: center;
+  font-weight: 700; line-height: 1; border: 1px solid var(--border); border-radius: 3px; background: var(--bg); color: var(--fg); }
+.fl-attrbox.has { color: var(--accent); border-color: var(--accent); }
+.fl-attrbox.not { color: var(--warning); border-color: var(--warning); }
 .fl-date { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .fl-date input[type=number] { width: 4.5em; }
 .fl-picker { position: relative; display: inline-block; }
