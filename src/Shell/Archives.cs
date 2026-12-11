@@ -53,7 +53,118 @@ static class Archives
     });
 
     /// <summary>Whether a file of this extension can be shown as a folder: a reader opens it (3.2).</summary>
-    public static bool Opens(string extension) => Types.Contains(extension) && ShellOpens(extension);
+    public static bool Opens(string extension) => Types.Contains(extension) && (ShellOpens(extension) || SevenZip.Opens(extension));
+
+    // ---------- The second reader, 7z.dll (3.9): the types the shell does not open, read-only ----------
+
+    /// <summary>Passwords given for archives this session (3.8), by archive path; never written anywhere.</summary>
+    static readonly ConcurrentDictionary<string, string> passwords = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>A password for an archive read by 7z.dll, kept for the session; what was read without it forgotten.</summary>
+    public static void SetPassword(string archive, string password)
+    {
+        passwords[archive] = password;
+        read.TryRemove(archive, out _);
+    }
+
+    // What 7z.dll read of an archive, kept while the file is unchanged (a few archives): every walk into it, every
+    // size and every extraction would otherwise read its index again.
+    static readonly ConcurrentDictionary<string, (DateTime Stamp, List<SevenZip.Item> Items)> read = new(StringComparer.OrdinalIgnoreCase);
+
+    static List<SevenZip.Item>? ItemsOf(string archive, out bool needsPassword)
+    {
+        needsPassword = false;
+        var stamp = File.GetLastWriteTimeUtc(archive);
+        if (read.TryGetValue(archive, out var known) && known.Stamp == stamp) return known.Items;
+        var items = SevenZip.Items(archive, passwords.GetValueOrDefault(archive), out needsPassword);
+        if (items is null) return null;
+        if (read.Count >= 8) read.Clear();
+        read[archive] = (stamp, items);
+        return items;
+    }
+
+    /// <summary>A location at or in an archive read by 7z.dll, listed (3.4, 3.9): its direct items, folders made up from
+    /// the paths where the archive has no entry of its own. Error "wants a password" with `needsPassword` (3.8).</summary>
+    public static (JsonArray Entries, string? Error, bool NeedsPassword) ListBySevenZip(string location, bool foldersOnly, bool tree)
+    {
+        var archive = ArchiveOf(location)!;
+        var items = ItemsOf(archive, out var needsPassword);
+        if (items is null) return ([], needsPassword ? "This archive wants a password." : "7-Zip could not read this archive.", needsPassword);
+        var inside = location.TrimEnd('\\').Length > archive.Length ? location.TrimEnd('\\')[(archive.Length + 1)..] : "";
+        var prefix = inside.Length == 0 ? "" : inside + "\\";
+        var children = new Dictionary<string, (bool Folder, SevenZip.Item? Own, bool Subs, bool Files)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in items)
+        {
+            if (!item.Path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || item.Path.Length == prefix.Length) continue;
+            var rest = item.Path[prefix.Length..];
+            var cut = rest.IndexOf('\\');
+            var name = cut < 0 ? rest : rest[..cut];
+            var had = children.GetValueOrDefault(name);
+            if (cut < 0) children[name] = (item.Folder || had.Folder, item, had.Subs, had.Files);
+            else children[name] = (true, had.Own, had.Subs || rest.IndexOf('\\', cut + 1) >= 0 || item.Folder, had.Files || !item.Folder && rest.IndexOf('\\', cut + 1) < 0);
+        }
+        var entries = new JsonArray();
+        foreach (var (name, c) in children.OrderBy(c => c.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            if (foldersOnly && !c.Folder) continue;
+            var entry = new JsonObject
+            {
+                ["id"] = Path.Combine(location.TrimEnd('\\'), name), ["name"] = name, ["folder"] = c.Folder,
+                ["size"] = c.Folder ? null : (long?)c.Own?.Size,
+                ["modified"] = c.Own?.Modified is DateTime m ? new DateTimeOffset(m).ToUnixTimeMilliseconds() : null,
+                ["icon"] = ShellIcons.Of(name, c.Folder), ["hidden"] = false, ["link"] = false,
+                ["inArchive"] = true, ["canDelete"] = false, ["canRename"] = false,
+            };
+            if (c.Folder && (foldersOnly || tree)) entry["subs"] = c.Subs;
+            if (c.Folder && tree && !foldersOnly) entry["files"] = c.Files;
+            entries.Add(entry);
+        }
+        return (entries, null, false);
+    }
+
+    /// <summary>The unpacked size of an item inside an archive, as its reader knows it; null when not known.</summary>
+    public static double? SizeOf(string item)
+    {
+        if (ArchiveOf(item) is not { } archive) return null;
+        if (ByShell(archive)) return ShellProps.Values([item], ["System.Size"])[item]?["System.Size"]?[1]?.GetValue<double>();
+        var inside = item.TrimEnd('\\')[(archive.Length + 1)..];
+        return ItemsOf(archive, out _)?.FirstOrDefault(i => i.Path.Equals(inside, StringComparison.OrdinalIgnoreCase)) is { Folder: false } found
+            ? found.Size : null;
+    }
+
+    /// <summary>What Windows can copy for these items (3.6, 3.9): an item in an archive read by 7z.dll extracted first to
+    /// a temp folder of its own (a folder with all it holds), its copy given; any other id as it is. Null with what
+    /// failed. Kept until Foldex ends (a paste may come much later).</summary>
+    public static (List<string>? Paths, string? Error) CopiesFor(IReadOnlyList<string> ids)
+    {
+        var paths = new List<string>();
+        foreach (var id in ids)
+        {
+            if (ArchiveOf(id) is not { } archive || ByShell(archive) || !Inside(id)) { paths.Add(id); continue; }
+            var items = ItemsOf(archive, out var wants);
+            if (items is null) return (null, wants ? $"{Path.GetFileName(archive)} wants a password" : $"7-Zip could not read {Path.GetFileName(archive)}");
+            var inside = id.TrimEnd('\\')[(archive.Length + 1)..];
+            var dir = Path.Combine(TempRoot, Guid.NewGuid().ToString("N"));
+            var top = Path.Combine(dir, Path.GetFileName(inside));
+            var under = items.Where(i => i.Path.Equals(inside, StringComparison.OrdinalIgnoreCase)
+                || i.Path.StartsWith(inside + "\\", StringComparison.OrdinalIgnoreCase)).ToList();
+            if (under.Count == 0) return (null, $"{Path.GetFileName(inside)} is not in {Path.GetFileName(archive)}");
+            foreach (var item in under)
+            {
+                var to = Path.Combine(dir, item.Path[(inside.Length - Path.GetFileName(inside).Length)..]);
+                if (item.Folder) { Directory.CreateDirectory(to); continue; }
+                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                if (!SevenZip.Extract(archive, item.Path, to, passwords.GetValueOrDefault(archive), out var needs))
+                    return (null, needs ? $"{Path.GetFileName(archive)} wants a password" : $"{item.Path} could not be extracted");
+            }
+            if (under.All(i => i.Folder) || under.Any(i => i.Path.Length > inside.Length)) Directory.CreateDirectory(top);
+            paths.Add(top);
+        }
+        return (paths, null);
+    }
+
+    /// <summary>Whether the item could not be extracted for want of a password, by 7z.dll (its last Extract).</summary>
+    [ThreadStatic] public static bool WantedPassword;
 
     /// <summary>Whether this file is shown as a folder now (the setting on, an archive type that a reader opens).</summary>
     public static bool Is(FileSystemInfo info) => On && info is FileInfo && Opens(info.Extension);
@@ -100,6 +211,15 @@ static class Archives
         Directory.CreateDirectory(dir);
         Release(pane);
         extractedFor[pane] = dir;
+        WantedPassword = false;
+        if (ArchiveOf(item) is { } archive && !ByShell(archive))
+        {
+            // Read by 7z.dll (3.9), with the password given this session, if any (3.8).
+            var target = Path.Combine(dir, Path.GetFileName(item.TrimEnd('\\')));
+            var ok = SevenZip.Extract(archive, item.TrimEnd('\\')[(archive.Length + 1)..], target, passwords.GetValueOrDefault(archive), out var wants);
+            WantedPassword = wants;
+            return ok ? target : null;
+        }
         try
         {
             FileOps.Perform("copy", [item], dir, owner, owner == IntPtr.Zero

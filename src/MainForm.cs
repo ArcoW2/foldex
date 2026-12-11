@@ -533,7 +533,12 @@ sealed class MainForm : Form
             }
             case "dragOut":
             {
-                var (effect, error, source) = ShellDrag.Start(this, ids);
+                // Out of an archive read by 7-Zip (plan 45 3.9): extracted first, off this thread, and those copies
+                // dragged (with the mouse still down: a large item makes the drag start late).
+                var (paths, notCopied) = await Task.Run(() => Shell.Archives.CopiesFor(ids));
+                if (notCopied is not null) { Post(new JsonObject { ["event"] = "dragDone", ["effect"] = 0, ["error"] = notCopied, ["source"] = null }); break; }
+                var fromArchive = !paths!.SequenceEqual(ids);
+                var (effect, error, source) = ShellDrag.Start(this, paths!, copyOnly: fromArchive);
                 Post(new JsonObject { ["event"] = "dragDone", ["effect"] = effect, ["error"] = error, ["source"] = source });
                 break;
             }
@@ -565,8 +570,12 @@ sealed class MainForm : Form
                 break;
             case "clipboard":
                 // Copy and cut as Explorer puts them on the clipboard: the files, and whether a paste moves them.
-                Post(new JsonObject { ["event"] = "clipboardDone", ["error"] = ShellClipboard.Put(ids, msg["kind"]!.GetValue<string>() == "cut") });
+            {
+                // Out of an archive read by 7-Zip (plan 45 3.9): extracted first, off this thread, and those copies put.
+                var (paths, notCopied) = await Task.Run(() => Shell.Archives.CopiesFor(ids));
+                Post(new JsonObject { ["event"] = "clipboardDone", ["error"] = notCopied ?? ShellClipboard.Put(paths!, msg["kind"]!.GetValue<string>() == "cut") });
                 break;
+            }
             case "entries":
                 await Entries(ids, msg["req"]);
                 break;
@@ -808,6 +817,24 @@ sealed class MainForm : Form
                 Post(new JsonObject { ["event"] = "answer", ["req"] = msg["req"]?.DeepClone(), ["ok"] = ok });
                 break;
             }
+            case "archivePassword":
+            {
+                // An archive read by 7z.dll that wants a password (docs/plans/45-PLAN-archives-as-folders.md 3.8): asked
+                // as a share's log-on is, kept for the session; the pane then lists or previews it again.
+                var path = msg["path"]!.GetValue<string>();
+                var ok = false;
+                if (Shell.Archives.ArchiveOf(path) is { } archive)
+                {
+                    var (answer, typed) = AskForm.AskSecret(app, this, new AskForm.Question
+                    {
+                        Heading = Path.GetFileName(archive), Text = "This archive wants a password. Password:", Secret = true,
+                        Buttons = [("ok", "OK", null), (null, "Cancel", null)],
+                    });
+                    if (answer is not null && typed.Length > 0) { Shell.Archives.SetPassword(archive, typed); ok = true; }
+                }
+                Post(new JsonObject { ["event"] = "answer", ["req"] = msg["req"]?.DeepClone(), ["ok"] = ok });
+                break;
+            }
             case "macroRun":
             {
                 // A macro's run (plan 34 3.3): started here; the answer once it ended when it waits.
@@ -1036,15 +1063,28 @@ sealed class MainForm : Form
                         }
                     }
                     PreviewOf(pane).Unload();
-                    // Extract with password... (`password`, 3.8): Windows' own dialogs, so the shell asks for it.
-                    var owner = msg["password"]?.GetValue<bool>() == true ? Handle : IntPtr.Zero;
-                    var copy = await StaWorker.Once("extract", () => Shell.Archives.Extract(path, pane, owner));
+                    // Extract with password... (`password`, 3.8): an archive the shell reads, with Windows' own dialogs so
+                    // the shell asks for it; one 7z.dll reads, with the password asked here first and kept.
+                    var withPassword = msg["password"]?.GetValue<bool>() == true;
+                    var bySevenZip = Shell.Archives.ArchiveOf(path) is { } inArchive && !Shell.Archives.ByShell(inArchive);
+                    if (withPassword && bySevenZip)
+                    {
+                        var (answer, typed) = AskForm.AskSecret(app, this, new AskForm.Question
+                        {
+                            Heading = Path.GetFileName(Shell.Archives.ArchiveOf(path)), Text = "This file wants a password. Password:", Secret = true,
+                            Buttons = [("ok", "OK", null), (null, "Cancel", null)],
+                        });
+                        if (answer is null || typed.Length == 0) withPassword = false;
+                        else Shell.Archives.SetPassword(Shell.Archives.ArchiveOf(path)!, typed);
+                    }
+                    var owner = withPassword && !bySevenZip ? Handle : IntPtr.Zero;
+                    var (copy, needsPassword) = await StaWorker.Once("extract", () => (Shell.Archives.Extract(path, pane, owner), Shell.Archives.WantedPassword));
                     if (previewAsks.GetValueOrDefault(pane) != ask) break;   // another file meanwhile: this copy let go with it
                     if (copy is null)
                     {
-                        // Silent and failed: most likely a password (the shell does not say); asked again with its dialogs.
+                        // Silent and failed: most likely a password (the shell does not say; 7z.dll does); asked again.
                         Post(new JsonObject { ["event"] = "previewShown", ["pane"] = pane, ["path"] = path, ["error"] = null,
-                            ["own"] = owner == IntPtr.Zero
+                            ["own"] = !bySevenZip && owner == IntPtr.Zero || bySevenZip && needsPassword
                                 ? new JsonObject { ["kind"] = "protected", ["name"] = path }
                                 : new JsonObject { ["kind"] = "locked", ["name"] = path, ["error"] = "it could not be extracted from the archive" },
                             ["viewers"] = new JsonArray() });
@@ -1187,8 +1227,7 @@ sealed class MainForm : Form
     // On a thread of its own: a slow location never holds up the next one; what is read so far comes in batches.
     // A listing from the folder cache or the place cache (Network and its machines), alike.
     // The unpacked size of a file inside an archive, as the shell gives it (System.Size); null when it gives none.
-    static double? SizeInArchive(string path) =>
-        Shell.ShellProps.Values([path], ["System.Size"])[path]?["System.Size"]?[1]?.GetValue<double>();
+    static double? SizeInArchive(string path) => Shell.Archives.SizeOf(path);
 
     delegate ShellListing.Result ListFn(string location, Action<JsonArray>? batch, CancellationToken cancel, bool foldersOnly, bool tree,
         Action<int, bool>? count);

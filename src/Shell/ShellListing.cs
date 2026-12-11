@@ -30,6 +30,12 @@ static class ShellListing
         var batcher = new Batcher(batch);
         try
         {
+            // At or in an archive Windows' shell does not open: read by 7z.dll (docs/plans/45-PLAN-archives-as-folders.md 3.9).
+            if (Archives.ArchiveOf(location) is { } archive && !Archives.ByShell(archive))
+            {
+                var (entries, error, password) = Archives.ListBySevenZip(location, foldersOnly, tree);
+                return new Result(entries, error, false, clock.ElapsedMilliseconds, password ? "password" : "7-zip");
+            }
             if (Path.IsPathFullyQualified(location) && Directory.Exists(location))
             {
                 var icons = new Stopwatch();
@@ -379,6 +385,7 @@ static class ShellListing
     /// <summary>The name a location is shown by ("This PC", "Recycle Bin", or the folder's own name).</summary>
     public static string NameOf(string location)
     {
+        if (Archives.ArchiveOf(location) is { } archive && !Archives.ByShell(archive)) return Path.GetFileName(location.TrimEnd('\\'));   // 3.9
         try { return Native.DisplayName(Native.Item(location), Sigdn.NormalDisplay); }
         catch (Exception ex) when (ex is COMException or ArgumentException or IOException or UnauthorizedAccessException) { return location; }
     }

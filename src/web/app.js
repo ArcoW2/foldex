@@ -2370,6 +2370,7 @@ class ListView {
     this.name = m.name;
     if (m.denied && !m.elevated) this.message = 'denied';
     else if (m.error) this.message = m.error;
+    this.wantsPassword = m.kind === 'password';   // an archive read by 7-Zip (plan 45 3.8)
     this.render();
     window.__spike.lists.push({ location: m.location, count: this.entries.length, enumMs: m.enumMs });
     if (m.error) status(`${m.name}: ${m.error}`, true);
@@ -2427,6 +2428,9 @@ class ListView {
         // machine or share (Windows' own prompt), then read again.
         if (this.message === 'denied') msg.textContent = 'This machine or share wants you to log on.';
         button('Log on...', () => askHost({ op: 'netLogon', path: this.location }).then(m => { if (m.ok) this.refresh(); }));
+      } else if (this.wantsPassword) {
+        // An archive that wants a password (plan 45 3.8): asked as a share's log-on, then read again.
+        button('Password...', () => askHost({ op: 'archivePassword', path: this.location }).then(m => { if (m.ok) this.refresh(); }));
       } else if (this.message === 'denied') button('List as administrator', () => this.load(this.location, true));
       // Every error: read again (F5), a share that did not answer tried again at once.
       button('Try again', () => this.refresh());

@@ -7,6 +7,7 @@ Status: partly executed; see Status and 6. As built.
 - 2026-12-10: partly executed: preview of a file inside an archive, the size for an automatic preview.
 - 2026-12-10: partly executed: changes and read-only, sizes and dates inside an archive.
 - 2026-12-10: partly executed: password for archives Windows opens.
+- 2026-12-11: partly executed: the second reader, 7z.dll, with its password.
 
 Builds on the shell listing (`src/Shell/ShellListing.cs` ListShell), the folder cache (plan 24), the own preview's
 zip listing (plan 04) and the network log-on (`src/Shell/NetLogon.cs`, the pane's "Log on..." in `src/web/app.js`).
@@ -43,14 +44,15 @@ is asked in the pane, as a network log-on is.
 | Preview size | Automatic preview up to a size (100 KB); above it Show preview in the preview | 3.7; 6.5 |
 | Changes and read-only | Copy out (a drag or paste out always copies); delete where the shell allows; a zip takes copies in, any other archive is read-only with a lock in the head | 3.6; 6.6 |
 | Password, shell | A preview that cannot be extracted silently offers Extract with password..., which lets the shell ask | 3.8; 6.7 |
+| Other types, 7-Zip | Types the shell does not open read by 7z.dll when 7-Zip is installed: listed, previewed, copied and dragged out, read-only | 3.9; 6.8 |
+| Password, 7-Zip | An archive read by 7z.dll that wants a password: Password... in the pane, asked and kept for the session | 3.8; 6.8 |
 
 ### Not yet built
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
 | Open and walk | Double-click, Enter, Backspace, Up, address bar, history, reveal into and out of an archive: the generic folder code, to be checked in the app | -- | 3.5 |
-| Password, second reader | Asked in the pane like a network log-on for an archive read by 7z.dll, kept for the session | Other types | 3.8 |
-| Other types | The second reader for types the shell does not open, read-only: `7z.dll` when 7-Zip is installed, else a managed library; found as archives (3.2) and listed inside (3.4) by it | -- | 3.2; 3.4; 3.9 |
+| Managed reader | A managed library read when 7-Zip is not installed | question 1 | 3.9 |
 | Tests | Automated and by hand | the parts above | 3.10 |
 
 ## 3. Details
@@ -207,7 +209,10 @@ The reader for a type is chosen once per session. A type neither reader opens st
 
 ## 4. Open questions
 
-None.
+1. The managed reader for a PC without 7-Zip: still wanted? On Windows 11 the shell itself opens zip, cab,
+   rar, 7z, tar, gz, bz2, xz and zst, so without 7-Zip only lzh, arj, iso, wim, rpm and deb are left. Which of those
+   a managed library reads is [not yet checked] (the candidate, SharpCompress: its formats and licence too), and it is
+   a NuGet dependency shipped with Foldex. Suggestion: drop it; without 7-Zip those types stay files.
 
 ## 5. Not used
 
@@ -310,3 +315,30 @@ password...), whose click asks again with `password`, and the host extracts with
 then says it could not be extracted. Tested in `ArchivesTests`: a zip with a password, made with 7-Zip when it is
 installed, is not extracted silently, and nothing is asked. The shell's prompt itself is [not yet checked in the
 app].
+
+### 6.8 The second reader: 7z.dll
+
+`src/Shell/SevenZip.cs`: 7z.dll of the installed 7-Zip (the 7-Zip registry key, Path), loaded with NativeLibrary;
+its formats and their extensions read once (GetNumberOfFormats, GetHandlerProperty2); an archive opened through
+CreateObject with the format of its extension, IInArchive declared by hand (classic COM interop, `[ComImport]`, the
+callbacks and streams `[ComVisible]` classes as `FileOps.Sink`). Opened per call and closed again, so the file is
+never locked; what was read kept per archive while its date is unchanged (a few archives, `Archives.ItemsOf`).
+`Archives.Opens` takes a type when the shell or 7z.dll opens it; the shell first.
+
+Listing (`Archives.ListBySevenZip`, from `ShellListing.List`): the direct items of a path inside, folders made up from
+the paths where the archive has no entry for them (a wim has none), with size, date, an icon by type, `subs` and
+`files` for a tree, and read-only flags. Preview: `Archives.Extract` writes the item through 7z.dll; the size for an
+automatic preview from the index (`Archives.SizeOf`). Copy and drag out (`Archives.CopiesFor`, MainForm `clipboard`
+and `dragOut`): the items extracted first to a temp folder, a folder with all it holds, off the window's thread, and
+those copies put on the clipboard or dragged (copy only); kept until Foldex ends, so a paste after that finds
+nothing. A large item makes a drag start late.
+
+Password: 7z.dll asks through ICryptoGetTextPassword; without one given the call is aborted and the listing answers
+kind `password`, "This archive wants a password.", which the pane shows with Password... (as Log on...): AskForm's
+password box, kept in memory per archive for the session (`Archives.SetPassword`), and listed again. A preview whose
+extraction wanted one offers Extract with password..., which asks the same way first.
+
+Tested in `ArchivesTests`: a wim (no shell handler here) made with 7-Zip: a folder, its top and a folder two deep
+listed, sizes and dates, read-only, an item extracted, a folder and a file copied out with their contents; a 7z with
+encrypted names read straight through `SevenZip`: says it wants a password, a wrong one fails, the right one lists
+and extracts. Both skipped without 7-Zip. The Password... button and a drag out are [not yet checked in the app].
