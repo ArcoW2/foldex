@@ -384,6 +384,7 @@ function setPaneColouring(id, name) {
   if (!pane || !colourable(id)) return;
   if (name) pane.colouring = name;
   else delete pane.colouring;
+  views.get(id)?.askColumnValues?.();
   views.get(id)?.render?.();
   tellLayout();
   ribbonRefresh();
@@ -407,14 +408,26 @@ function colouringLookOf(id, x) {
   if (t?.v !== colouringVersion || t.name !== set.name)
     colouringTestsOf.set(id, t = { v: colouringVersion, name: set.name, tests: colouringTests(set, filterKindOf) });
   const memo = colouringMemo.get(x);
-  if (memo?.v === t.v && memo.name === t.name) return memo.look;
-  const { look, wait } = colouringLook(t.tests, x);
-  if (!wait) colouringMemo.set(x, { v: t.v, name: t.name, look });
-  return look;
+  if (memo?.v === t.v && memo.name === t.name) return memo.parts;
+  const { matched, wait } = colouringLook(t.tests, x);
+  const parts = colouringParts(matched);
+  if (!wait) colouringMemo.set(x, { v: t.v, name: t.name, parts });
+  return parts;
 }
-const colouringNameOnly = () => settings.colouringText === 'name';
-// A drawn row, tile or thumbnail of item `x` in pane `id` coloured.
-const colourRow = (el, id, x) => colouringOn(el, colouringLookOf(id, x), colouringNameOnly());
+// A drawn row, tile or thumbnail of item `x` in pane `id`: the full line's background on it (3.7); its looks returned,
+// for its cells, its name and its icon (colourPlace).
+function colourRow(el, id, x) {
+  const parts = colouringLookOf(id, x);
+  if (parts) colouringOn(el, parts.line, { back: true });
+  return parts;
+}
+// A cell (`col` its column), a name ('name') or an icon ('icon') of a coloured item: its look; a background only where
+// it is not the full line's already. An icon takes no text colour.
+function colourPlace(el, parts, col) {
+  if (!parts) return;
+  const look = parts.at(col);
+  colouringOn(el, look, { text: col !== 'icon', back: !!look.back && look.back !== parts.line.back });
+}
 
 // The sets came or changed: every pane drawn again; a pane using a set that is gone uses none.
 function colouringCame(m) {
@@ -423,8 +436,15 @@ function colouringCame(m) {
   colouringVersion++;
   if (!PanePage) for (const pane of layout.panes.values()) if (pane.colouring && !colouringNamed(pane.colouring)) delete pane.colouring;
   buildKeys();   // their keys (keys.js)
-  for (const v of views.values()) if ((v instanceof TreeView || v instanceof ListView) && !isPaged(v)) v.render();
+  for (const v of views.values()) if ((v instanceof TreeView || v instanceof ListView) && !isPaged(v)) { v.askColumnValues(); v.render(); }
   if (!PanePage) { ribbonRefresh(); paneOfKind('colouring')?.render(); }
+}
+
+// The fields a pane's colouring set tests (3.6): the ones read after the listing (the Git status, Windows' properties)
+// are read for it as if the pane showed their column.
+function colouringFields(id) {
+  const set = paneColouring(id);
+  return set ? [...new Set(set.colourings.filter(c => !c.off).flatMap(c => (c.lines ?? []).map(l => l.field)))] : [];
 }
 
 // Manage colouring (ColouringView; its page colouringpane.js; 3.8), opened for a pane (Colouring..., the pane menu):
@@ -438,12 +458,12 @@ function openManageColouring(paneId = null) {
 }
 
 // What its page is sent: the sets, the fields a line can test (as Manage filters has them, without Contents: it reads
-// the file, left out of colouring), the kept filter sets (Lines from filter...), the setting colouringText (its
-// samples), and the pane it is for with the set it uses.
+// the file, left out of colouring), the kept filter sets (Lines from filter...), and the pane it is for with the set it
+// uses.
 function colouringForPage(view, paneFirst = false) {
   const p = colouringFor && layout.pane(colouringFor.id) ? colouringFor : null;
   return { kind: 'colouring', colouring: colouringSets, fields: filtersForPage(view).fields.filter(f => f.id !== 'contents'),
-    filters: filterSets.sets.map(s => ({ name: s.name, lines: s.lines })), nameOnly: colouringNameOnly(), split: layout.pane(view.id)?.split,
+    filters: filterSets.sets.map(s => ({ name: s.name, lines: s.lines })), split: layout.pane(view.id)?.split,
     splitTop: layout.pane(view.id)?.splitTop,
     pane: p ? { id: p.id, title: views.get(p.id)?.tabTitle() ?? p.id, set: paneColouring(p.id)?.name ?? null, before: p.before } : null, paneFirst };
 }
@@ -1462,7 +1482,7 @@ class TreeView {
     const [first, last] = visibleRange(this.body, this.flat.length);
     const focus = this.focused();
     const missing = [], nodes = [], noProps = [];
-    const propNames = cols.flatMap(c => propsFor(c.id));
+    const propNames = [...new Set([...cols.flatMap(c => propsFor(c.id)), ...colouringFields(this.id).flatMap(propsFor)])];
     for (let i = first; i < last; i++) {
       const n = this.flat[i];
       if (propNames.length && /^[A-Za-z]:\\|^\\\\/.test(n.id) && propsToAsk(n, propNames)) noProps.push(n);
@@ -1473,7 +1493,7 @@ class TreeView {
         + (isCompanion(this, n.id) ? ' companion' : '') + (n.qa ? ` qa-${n.qa}` : '') + (n.inQa ? ' qa' : '')
         + (n.missing || n.bm && !n.bmGroup && bookmarkMissing(n.id) ? ' missing' : '')
         + (n.filterUnknown ? ' filter-unknown' : '');   // the host not yet knows whether something under it passes (plan 36 3.7)
-      colourRow(row, this.id, n);   // its colouring set's look (plan 46)
+      const colours = colourRow(row, this.id, n);   // its colouring set's look (plan 46)
       // An entry of the area can be dragged; where a drag would go: a line before or after a row, a quick access folder
       // lit (plan 27 3.3).
       if (n.bm) row.draggable = true;
@@ -1498,6 +1518,7 @@ class TreeView {
           if (n.qa || n.up) { /* the area's head and hint, "..": no icon */ }
           else if (n.bm && bookmarkById(n.bm)) cell.append(bookmarkIcon(bookmarkById(n.bm), n));
           else cell.append(iconImage(n, missing));
+          if (colours) colourPlace(cell.lastChild, colours, 'icon');
           if (n.link && c.id !== 'name') cell.append(linkMark());
         }
         if (c.id === 'name') {
@@ -1511,6 +1532,7 @@ class TreeView {
           if (n.archive) name.after(archiveMark());
           if (n.link && k === 0) cell.append(linkMark());
         } else columnValue(cell, k, n.qa || n.up ? '' : columnText(n, c.id));
+        colourPlace(cell, colours, c.id);
         row.append(cell);
       });
       // Its tree lines: the expander of level k is centred at 14 + 14k px (padding 8 + 14 per level, 12 wide).
@@ -1821,9 +1843,9 @@ class TreeView {
     this.flatten();
   }
 
-  // The Git status of the folders read so far (once each), when the Git column is there.
+  // The Git status of the folders read so far (once each), when the Git column is there or the colouring set tests it.
   askColumnValues() {
-    if (!wantsGit(this.cols)) return;
+    if (!wantsGit(this.cols) && !colouringFields(this.id).includes('git')) return;
     const top = this.folder && this.root && this.gitRootAsked !== this.root ? [{ id: this.root, top: true }] : [];
     for (const f of [...top, ...this.allNodes().filter(n => n.children)]) {
       if (f.gitAsked || !/^[A-Za-z]:\\|^\\\\/.test(f.id)) continue;
@@ -2037,7 +2059,7 @@ class ListView {
   // The values that are not in the listing: the Git status of the folder's items, Windows' properties for the rows in
   // view (as they come).
   askColumnValues(forFilter = false) {
-    if ((forFilter || wantsGit(this.cols)) && this.location && !this.gitAsked && /^[A-Za-z]:\\|^\\\\/.test(this.location)) {
+    if ((forFilter || wantsGit(this.cols) || colouringFields(this.id).includes('git')) && this.location && !this.gitAsked && /^[A-Za-z]:\\|^\\\\/.test(this.location)) {
       this.gitAsked = true;
       const at = this.location;
       askHost({ op: 'git', folder: at }).then(m => {
@@ -2156,7 +2178,7 @@ class ListView {
       const tile = document.createElement('div');
       tile.className = 'tile' + (this.selected.has(x.id) ? ' selected' : '') + (same(x.id, focus) ? ' focused' : '') + (x.hidden ? ' hidden' : '')
         + (isCompanion(this, x.id) ? ' companion' : '');
-      colourRow(tile, this.id, x);
+      const colours = colourRow(tile, this.id, x);
       Object.assign(tile.style, { left: `${(i % perRow) * width}px`, top: `${Math.floor(i / perRow) * height}px`,
         width: `${width}px`, height: `${height}px` });
       tile.dataset.index = i;
@@ -2167,6 +2189,8 @@ class ListView {
       name.textContent = shownName(x);
       if (x.archive) name.append(archiveMark());
       tile.append(iconImage(x, missing, 48), name);
+      colourPlace(tile.firstChild, colours, 'icon');
+      colourPlace(name, colours, 'name');
       nodes.push(tile);
     }
     this.rows.replaceChildren(...nodes);
@@ -2198,7 +2222,7 @@ class ListView {
       const t = thumbStore.get(`${bucket}:${x.id.toLowerCase()}`);
       el.className = `thumb thumb-${kind}` + (this.selected.has(x.id) ? ' selected' : '') + (same(x.id, focus) ? ' focused' : '') + (x.hidden ? ' hidden' : '')
         + (t?.url ? '' : ' no-image');   // its icon instead of an image (a folder, a file without a thumbnail)
-      colourRow(el, this.id, x);
+      const colours = colourRow(el, this.id, x);
       Object.assign(el.style, { left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px` });
       el.dataset.index = i;
       el.draggable = true;
@@ -2219,11 +2243,13 @@ class ListView {
         pic.append(bar);
       }
       el.append(pic);
+      colourPlace(pic, colours, 'icon');
       if (b.th > 0) {
         const text = document.createElement('div');
         text.className = 'thumb-text';
         Object.assign(text.style, { left: `${b.tx}px`, top: `${b.ty}px`, width: `${b.tw}px`, height: `${b.th}px` });
         text.append(Object.assign(document.createElement('div'), { className: 'thumb-name', textContent: x.name }));
+        colourPlace(text.lastChild, colours, 'name');
         if (kind === 'details' || kind === 'cards')
           for (const n of info) {
             const v = columnText(x, n);
@@ -2585,7 +2611,7 @@ class ListView {
     const [first, last] = visibleRange(this.body, this.entries.length);
     const focus = layout.state(this.id).focus;
     const missing = [], own = [], nodes = [], noProps = [];
-    const propNames = cols.flatMap(c => propsFor(c.id));
+    const propNames = [...new Set([...cols.flatMap(c => propsFor(c.id)), ...colouringFields(this.id).flatMap(propsFor)])];
     for (let i = first; i < last; i++) {
       const x = this.entries[i];
       if (x.own) { own.push(x.id); x.own = false; }   // its own icon asked once, when in view
@@ -2593,13 +2619,14 @@ class ListView {
       const row = document.createElement('div');
       row.className = 'row cols' + (this.selected.has(x.id) ? ' selected' : '') + (same(x.id, focus) ? ' focused' : '')
         + (x.hidden ? ' hidden' : '') + (i % 2 ? ' odd' : '') + (isCompanion(this, x.id) ? ' companion' : '');
-      colourRow(row, this.id, x);   // its colouring set's look (plan 46)
+      const colours = colourRow(row, this.id, x);   // its colouring set's look (plan 46)
       row.style.top = `${i * RowHeight}px`;
       row.dataset.index = i;
       row.draggable = true;
       cols.forEach((c, k) => {
         const cell = columnCell(c, k, x, sorted);
         if (k === 0) cell.append(iconImage(x, missing));
+        if (k === 0) colourPlace(cell.lastChild, colours, 'icon');
         if (k === 0 && x.link && c.id !== 'name') cell.append(linkMark());
         if (c.id === 'name') {
           const name = document.createElement('span');
@@ -2609,6 +2636,7 @@ class ListView {
           if (x.archive) cell.append(archiveMark());
           if (x.link && k === 0) cell.append(linkMark());
         } else columnValue(cell, k, columnText(x, c.id));
+        colourPlace(cell, colours, c.id);
         row.append(cell);
       });
       nodes.push(row);
@@ -5183,7 +5211,7 @@ function settingsChanged(before) {
   } else if (before.showHidden !== settings.showHidden) {
     for (const v of views.values()) if (layout.pane(v.id)?.hidden === undefined && !isPaged(v)) if (v instanceof TreeView) v.flatten(); else v.refresh();
   } else if (before.treeExpanders !== settings.treeExpanders || before.showExtensions !== settings.showExtensions
-    || before.sizeFormat !== settings.sizeFormat || before.dateFormat !== settings.dateFormat || before.colouringText !== settings.colouringText) {
+    || before.sizeFormat !== settings.sizeFormat || before.dateFormat !== settings.dateFormat) {
     for (const v of views.values()) if ((v instanceof TreeView || v instanceof ListView) && !isPaged(v)) v.render();
   }
   // The previews show their dates so too (they got the format with the look, applyTheme).

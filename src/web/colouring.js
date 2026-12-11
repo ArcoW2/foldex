@@ -1,8 +1,8 @@
 'use strict';
 // Colouring sets (docs/plans/46-PLAN-colouring-sets.md): three levels, the set (kept by name, used per pane), its
 // colourings in order (each a look: text colour, background, bold, italic) and each colouring's filter (lines as a
-// filter set has them, tested by filters.js). The first colouring of the pane's set whose filter an item passes that
-// sets a property sets it. The matching without a page (the tests run it under Jint); the drawing's part
+// filter set has them, tested by filters.js), each for the full line or a selection of columns and the icon. The
+// first colouring of the pane's set whose filter an item passes, for a place, that sets a property sets it there. The matching without a page (the tests run it under Jint); the drawing's part
 // (colouringOn) puts the look on a row as classes and CSS variables, so app.css mixes the colours with the row's own.
 
 // The sets and the set new panes get (colouring.json, from the host: hello, the event colouring).
@@ -38,40 +38,55 @@ function colouringTests(set, kindOf, now = Date.now()) {
     .map(c => ({ test: filterTestOf({ lines: c.lines }, kindOf, now), c }));
 }
 
-// An item's look by a set's tests: { look: { text, back, bold, italic } (each only when a colouring set it), wait }:
+// An item's colourings by a set's tests: { matched: the colourings whose filter it passes, in the set's order, wait }:
 // `wait` when a filter waited for a value not read yet (Windows' properties, Git): worked out again when it comes.
 function colouringLook(tests, x) {
-  const look = {};
+  const matched = [];
   let wait = false;
   for (const { test, c } of tests) {
-    if (look.text && look.back && look.bold !== undefined && look.italic !== undefined) break;
     const r = test(x);
-    if (r === 'wait') { wait = true; continue; }
-    if (r !== true) continue;
+    if (r === 'wait') wait = true;
+    else if (r === true) matched.push(c);
+  }
+  return { matched, wait };
+}
+
+// The look for one place of an item (3.6, 3.7): `col` a column id or 'icon', null for the full line (the colourings
+// for All only). Each property from the first colouring that is for that place and sets it.
+const colouringIsFor = (c, col) => !Array.isArray(c.columns) || col != null && c.columns.includes(col);
+function colouringMerge(matched, col) {
+  const look = {};
+  for (const c of matched) {
+    if (col == null ? Array.isArray(c.columns) : !colouringIsFor(c, col)) continue;
     if (!look.text && c.text) look.text = c.text;
     if (!look.back && c.back) look.back = c.back;
     if (look.bold === undefined && typeof c.bold === 'boolean') look.bold = c.bold;
     if (look.italic === undefined && typeof c.italic === 'boolean') look.italic = c.italic;
   }
-  return { look, wait };
+  return look;
 }
 
-// The look put on a drawn row, tile or thumbnail: classes and the colours with their intensities as CSS variables;
-// app.css mixes them with what the row has (3.2). `nameOnly`: the text colour, bold and italic on the name only
-// (the setting colouringText).
-function colouringOn(el, look, nameOnly) {
+// An item's looks: `line` the full line's, `at(col)` a column's or the icon's (kept per place).
+function colouringParts(matched) {
+  if (!matched?.length) return null;
+  const at = new Map();
+  return { line: colouringMerge(matched, null), at: col => at.get(col) ?? at.set(col, colouringMerge(matched, col)).get(col) };
+}
+
+// A look put on a drawn line, cell, icon or name: classes and the colours with their intensities as CSS variables;
+// app.css mixes them with what the row has (3.2). `parts`: which of it (text, back; bold and italic go with text).
+function colouringOn(el, look, parts = { text: true, back: true }) {
   if (!look) return;
-  if (look.text) {
+  if (parts.text && look.text) {
     el.classList.add('c-text');
     el.style.setProperty('--c-text', colouringCss(look.text));
     el.style.setProperty('--c-text-i', `${look.text.intensity ?? 100}%`);
   }
-  if (look.back) {
+  if (parts.back && look.back) {
     el.classList.add('c-back');
     el.style.setProperty('--c-back', colouringCss(look.back));
     el.style.setProperty('--c-back-i', `${look.back.intensity ?? 100}%`);
   }
-  if (look.bold !== undefined) el.classList.add(look.bold ? 'c-bold' : 'c-unbold');
-  if (look.italic !== undefined) el.classList.add(look.italic ? 'c-italic' : 'c-upright');
-  if (nameOnly) el.classList.add('c-name-only');
+  if (parts.text && look.bold !== undefined) el.classList.add(look.bold ? 'c-bold' : 'c-unbold');
+  if (parts.text && look.italic !== undefined) el.classList.add(look.italic ? 'c-italic' : 'c-upright');
 }

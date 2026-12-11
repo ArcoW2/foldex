@@ -11,7 +11,6 @@
 let colouring = { sets: [], default: null };
 let fields = [];         // [{ id, title, kind (filters.js filterKind), slow }]: for the lines
 let filterKept = [];     // the kept filter sets, [{ name, lines }]: Lines from filter...
-let nameOnly = false;    // the setting colouringText: the sample's text colour on the name only
 let pane = null;         // { id, title, set, before }: the pane it was opened for, the set it uses now and when it opened
 let chosen = null;       // the set chosen: its name
 let chosenC = 0;         // the colouring chosen (its editor shows); picked: the colourings chosen for Copy to set
@@ -31,7 +30,6 @@ paneHandlers.colouring = m => {
   colouring.sets ??= [];
   fields = m.fields ?? fields;
   filterKept = m.filters ?? filterKept;
-  nameOnly = !!m.nameOnly;
   if (m.pane !== undefined) {
     pane = m.pane;
     // Opened for a pane: the set it uses chosen.
@@ -255,12 +253,44 @@ function copyTo(name) {
   saveColouring({ ...colouring, sets: colouring.sets.map(s => s === target ? { ...s, colourings: [...s.colourings, ...copies] } : s) });
 }
 
-// A sample in a colouring's look, as a row draws it (colouring.js colouringOn; app.css).
-function sample(c, look = { text: c.text, back: c.back, bold: c.bold, italic: c.italic }) {
-  const row = el('div', { className: 'row co-sample' },
-    el('span', { className: 'cell has-name', textContent: 'name.ext' }), el('span', { className: 'cell', textContent: '12 KB' }));
-  colouringOn(row, look, nameOnly);
+// A sample in a colouring's look, as a row draws it (colouring.js colouringParts, colouringOn; app.css): an icon, the
+// name and the size, each coloured when the colouring is for it.
+function sample(c) {
+  const icon = el('span', { className: 'co-sampleicon' });
+  const name = el('span', { className: 'cell has-name', textContent: 'name.ext' }), size = el('span', { className: 'cell', textContent: '12 KB' });
+  const row = el('div', { className: 'row co-sample' }, icon, name, size);
+  const parts = colouringParts([c]);
+  if (!parts) return row;
+  colouringOn(row, parts.line, { back: true });
+  for (const [place, col] of [[icon, 'icon'], [name, 'name'], [size, 'size']]) {
+    const look = parts.at(col);
+    colouringOn(place, look, { text: col !== 'icon', back: !!look.back && look.back !== parts.line.back });
+  }
   return row;
+}
+
+// The places a colouring can be for: the icon, then every column (the fields that are a column); Foldex's own columns
+// as boxes, Windows' properties (many) picked from a list and shown as boxes once ticked.
+const columnFields = () => fields.filter(f => !FilterOnlyFields.some(o => o.id === f.id));
+const columnPlaces = c => [['icon', 'Icon'], ...columnFields().filter(f => !f.id.includes('.') || c.columns.includes(f.id)).map(f => [f.id, f.title])];
+
+// A colouring's columns (3.1, 3.8): All, the full line; or Selection, the places ticked.
+function columnsEditor(c) {
+  const chosen = Array.isArray(c.columns);
+  const which = select([['all', 'All (the full line)'], ['some', 'Selection']], chosen ? 'some' : 'all',
+    v => change(x => { if (v === 'all') delete x.columns; else x.columns = ['name']; }), 'The full line, or only the columns and the icon ticked');
+  const rows = [el('div', { className: 'fl-row' }, el('span', { className: 'cs-caption', textContent: 'Columns' }), which)];
+  if (chosen) {
+    const grid = el('div', { className: 'fl-attrs co-columns' });
+    const tick = (id, on) => change(x => { x.columns = on ? [...new Set([...(x.columns ?? []), id])] : (x.columns ?? []).filter(k => k !== id); });
+    for (const [id, title] of columnPlaces(c)) grid.append(check(title, c.columns.includes(id), on => tick(id, on)));
+    rows.push(grid);
+    const more = columnFields().filter(f => f.id.includes('.') && !c.columns.includes(f.id)).sort((p, q) => p.title.localeCompare(q.title));
+    if (more.length) rows.push(el('div', { className: 'fl-row' }, select([['', 'A Windows property column...'], ...more.map(f => [f.id, f.title])], '',
+      v => { if (v) tick(v, true); }, 'A column of a Windows property, ticked')));
+    if (!c.columns.length) rows.push(el('div', { className: 'fl-note', textContent: 'Nothing ticked: this colouring colours nothing.' }));
+  }
+  return rows;
 }
 
 // ---------- The colouring chosen: its name and look ----------
@@ -275,6 +305,7 @@ function drawLook() {
     v => change(x => set(x, v === '' ? undefined : v === 'on')));
   const lines = [
     el('div', { className: 'fl-row' }, el('span', { className: 'cs-caption', textContent: 'Name' }), nameBox),
+    ...columnsEditor(c),
     el('div', { className: 'fl-row' }, el('span', { className: 'cs-caption', textContent: 'Text' }), picker(c.text, v => change(x => { if (v) x.text = v; else delete x.text; }))),
     el('div', { className: 'fl-row' }, el('span', { className: 'cs-caption', textContent: 'Background' }), picker(c.back, v => change(x => { if (v) x.back = v; else delete x.back; }))),
     el('div', { className: 'fl-row' }, el('span', { className: 'cs-caption', textContent: 'Bold' }),

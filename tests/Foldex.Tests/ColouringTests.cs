@@ -29,7 +29,7 @@ public class ColouringTests : IDisposable
                   { "name": "x", "off": true, "text": { "slot": 2, "intensity": 140 }, "back": { "colour": "#AABBCC" },
                     "bold": true, "italic": "yes", "lines": [{ "field": "name" }] },
                   { "name": "y", "text": { "slot": 8 }, "back": { "colour": "red" } },
-                  { "name": "z", "text": { "named": "dimText", "intensity": 40 }, "back": { "named": "pink" } },
+                  { "name": "z", "columns": ["size", "icon", 3, "size"], "text": { "named": "dimText", "intensity": 40 }, "back": { "named": "pink" } },
                   "not a colouring" ] },
                 { "name": "a", "colourings": [] },
                 { "colourings": [] } ],
@@ -50,6 +50,8 @@ public class ColouringTests : IDisposable
         Assert.Empty(c[1]!["lines"]!.AsArray());
         Assert.Equal("""{"named":"dimText","intensity":40}""", c[2]!["text"]!.ToJsonString());
         Assert.Null(c[2]!["back"]);
+        Assert.Equal("""["size","icon"]""", c[2]!["columns"]!.ToJsonString());
+        Assert.Null(c[0]!["columns"]);
         Assert.Null(clean["default"]);
     }
 
@@ -141,6 +143,8 @@ public class ColouringTests : IDisposable
             const attr = (a, how = 'has') => L({ field: 'attributes', cond: { op: 'attrs', attrs: { [a]: how } } });
             const name = text => L({ cond: { op: 'wild', text } });
             const look = (colourings, x) => colouringLook(colouringTests({ colourings }, kindOf), x);
+            const line = (colourings, x) => colouringParts(look(colourings, x).matched)?.line ?? {};
+            const at = (colourings, x, col) => colouringParts(look(colourings, x).matched)?.at(col) ?? {};
             """);
         return JsonDocument.Parse(engine.Evaluate($"JSON.stringify({expr})").ToString()).RootElement;
     }
@@ -161,7 +165,7 @@ public class ColouringTests : IDisposable
                 { name: 'sql read-only', text: { slot: 3, intensity: 80 }, bold: true, lines: [name('*.sql'), attr('R')] },
                 { name: 'all', text: { slot: 1 }, back: { colour: '#112233', intensity: 30 }, bold: false, italic: true, lines: [name('*')] },
               ];
-              return [look(set, sql).look, look(set, txt).look];
+              return [line(set, sql), line(set, txt)];
             })()
             """);
         Assert.Equal("""[{"text":{"slot":3,"intensity":80},"bold":true,"back":{"colour":"#112233","intensity":30},"italic":true},{"text":{"slot":1},"back":{"colour":"#112233","intensity":30},"bold":false,"italic":true}]""",
@@ -176,6 +180,27 @@ public class ColouringTests : IDisposable
             [look([{ name: 't', text: { slot: 0 }, lines: [L({ field: 'System.Title', cond: { op: 'has' } })] }], { name: 'a.doc', folder: false, attributes: '' }),
              colouringCss({ slot: 2 }), colouringCss({ named: 'gold' }), colouringCss({ named: 'dimText' }), colouringCss({ named: 'pink' }), colouringCss({ colour: '#123456' })]
             """);
-        Assert.Equal("""[{"look":{},"wait":true},"var(--colouring-orange)","var(--colouring-gold)","var(--fg-dim)",null,"#123456"]""", r.GetRawText());
+        Assert.Equal("""[{"matched":[],"wait":true},"var(--colouring-orange)","var(--colouring-gold)","var(--fg-dim)",null,"#123456"]""", r.GetRawText());
+    }
+
+    // A colouring for a selection of columns (3.1, 3.7): its look only there, not on the full line; for the others the
+    // full line's colourings; one item two colours in two columns; the icon a place of its own; nothing ticked: nowhere.
+    [Fact]
+    public void AColouringForColumnsColoursOnlyThose()
+    {
+        var r = Run("""
+            (() => {
+              const x = { name: 'a.cs', folder: false, attributes: 'A' };
+              const set = [
+                { name: 'size', columns: ['size'], text: { named: 'red' }, back: { named: 'gold', intensity: 20 }, lines: [name('*.cs')] },
+                { name: 'icon', columns: ['icon'], back: { named: 'teal' }, lines: [name('*')] },
+                { name: 'none', columns: [], text: { named: 'grey' }, lines: [name('*')] },
+                { name: 'all', text: { named: 'blue' }, bold: true, lines: [name('*')] },
+              ];
+              return [line(set, x), at(set, x, 'size'), at(set, x, 'name'), at(set, x, 'icon')];
+            })()
+            """);
+        Assert.Equal("""[{"text":{"named":"blue"},"bold":true},{"text":{"named":"red"},"back":{"named":"gold","intensity":20},"bold":true},{"text":{"named":"blue"},"bold":true},{"back":{"named":"teal"},"text":{"named":"blue"},"bold":true}]""",
+            r.GetRawText());
     }
 }

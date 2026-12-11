@@ -6,6 +6,7 @@ Status: partly executed; see Status and 6. As built.
 - 2026-12-11: partly executed: the archive attribute, the archive sort.
 - 2026-12-11: partly executed: the colouring file, the palette, a set per pane, testing, drawing, Manage colouring, the shipped set.
 - 2026-12-11: partly executed: the attribute picker.
+- 2026-12-11: partly executed: the colouring window, named colours, the shipped set, columns per colouring, values asked for colouring.
 
 Builds on the filter sets (`docs/plans/executed/32-PLAN-filter-sets.md`: lines on name, extension, size, dates,
 attributes and more, kept by name, used per pane; the engine `src/web/filters.js`; the window Manage filters,
@@ -56,13 +57,13 @@ link only when a filter or colouring asks for it.
 | Attribute picker | A line on attributes as an aligned grid of boxes (+ must have, - must not, empty either), in Manage filters and Manage colouring | 3.12; 6.6 |
 | Colouring window | A splitter between the colourings and the colouring chosen; the line editor framed as the line chosen's | 3.8; 6.7 |
 | Named colours | The theme's own colours and the Contrast colours by name, values per theme that read on its background | 3.3; 6.8 |
+| Columns per colouring | All (the full line) or a selection of columns and the icon; the look per place; the setting `colouringText` gone | 3.1; 3.6; 3.7; 3.8; 6.9 |
+| Values asked for colouring | The Git status and Windows' properties a pane's set tests, read as if their column were shown | 3.6; 6.9 |
 
 ### Not yet built
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
-| Columns per colouring | A colouring's list of columns it is for (all by default, the icon one of them); the look per column; the setting `colouringText` gone | -- | 3.1; 3.6; 3.7; 3.8 |
-| Values asked for colouring | The Git status and Windows' properties a pane's set tests, read as if their column were shown | -- | 3.6 |
 | Link kinds | Attributes per kind of link instead of one Link; a hard link only when asked | -- | 3.13 |
 | Selection contrast | A colouring's text colour dropped on a selected row where it is too close to the selection background | -- | 3.7 |
 | Checks by hand | Manage colouring docked and floating, the drawing, the palette per theme | a build | 3.11 |
@@ -361,4 +362,23 @@ Standard the default for new panes.
 Tests: `ColouringTests.EveryThemeHasTheContrastColoursAndTheyRead` (4.5:1 for every theme; a theme's own names over
 its base's; a wrong name or colour reported), `TheShippedSetIsStandardWithNamedColours`, `TheFileIsCleaned` (a slot
 read as its name, a name not known left out); the suite (392) passes. Not checked in the app by hand yet.
+
+### 6.9 Columns per colouring, values asked
+
+A colouring's `columns`: absent for All, else the ids ticked (`ColouringFile.Clean` keeps a list of names).
+`colouringLook` (`colouring.js`) gives the colourings an item matches, in order; `colouringParts` puts them together
+per place, kept per place: `line` from the colourings for All, `at(col)` from those for that column or the icon and
+those for All. `colourRow` (`app.js`) puts the line's background on the row, tile or thumbnail; `colourPlace` each
+cell's, the name's (icons and thumbnails) and the icon's look, a background only where it is not the line's. `app.css`:
+a place's own background gives way on a selected or hovered item. The setting `colouringText` is gone (settings.json,
+settingrows.js); a colouring for the name only is a Selection with Name. Manage colouring: Columns, All (the full line)
+or Selection, the icon and Foldex's columns as boxes in the attribute picker's grid, Windows' property columns added
+from a list; the sample has an icon, the name and the size, each coloured when the colouring is for it.
+
+`colouringFields` (`app.js`): the fields of a pane's set (colourings switched on); a list and a tree read the Git
+status when it holds `git` (`askColumnValues`) and the Windows properties it holds for the rows in view, as for a
+column; a set chosen for a pane or changed asks them.
+
+Tests: `ColouringTests.AColouringForColumnsColoursOnlyThose`, `TheFileIsCleaned` (columns kept, without doubles or
+what is no name); the suite (393) passes. Not checked in the app by hand yet.
 

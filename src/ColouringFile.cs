@@ -6,7 +6,7 @@ namespace Foldex;
 
 /// <summary>
 /// colouring.json (docs/plans/46-PLAN-colouring-sets.md 3.1): the colouring sets, in the order Manage colouring gives
-/// them, each { name, key, colourings }; a colouring { name, off, text, back, bold, italic, lines }: a colour is
+/// them, each { name, key, colourings }; a colouring { name, off, columns, text, back, bold, italic, lines }: a colour is
 /// { named } (one of the theme's colours, ThemeColours, or a Contrast colour, ThemeFile.ContrastNames; a { slot } kept
 /// before is the Contrast colour of that place) or { colour: "#rrggbb" }, with an intensity 0 to 100;
 /// bold and italic true, false or absent (unset); lines in the filter set format (web/filters.js), kept as they come.
@@ -65,6 +65,9 @@ static partial class ColouringFile
             ["lines"] = o["lines"] is JsonArray lines ? lines.DeepClone() : new JsonArray(),
         };
         if (o["off"]?.GetValueKind() == JsonValueKind.True) kept["off"] = true;
+        // The columns it is for (plan 46 3.1): absent, the full line; a list of column ids and "icon", the ones named.
+        if (o["columns"] is JsonArray columns)
+            kept["columns"] = new JsonArray([.. columns.Select(Text).OfType<string>().Where(id => id.Length > 0).Distinct().Select(id => (JsonNode)id)]);
         foreach (var field in new[] { "text", "back" }) if (Colour(o[field]) is { } colour) kept[field] = colour;
         foreach (var field in new[] { "bold", "italic" })
             if (o[field]?.GetValueKind() is JsonValueKind.True or JsonValueKind.False) kept[field] = o[field]!.GetValue<bool>();

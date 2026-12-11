@@ -51,7 +51,6 @@
   "otherColumnsIntensity": 160,   // the text of every other column, the name too, the same way
   "foldersFirstByName": "first",  // sorted on name: folders before the files (first), or mixed with them (mixed); a pane can choose its own (its header's menu)
   "foldersFirst": "first",        // the same when sorted on any other column first
-  "colouringText": "row",         // a colouring set's text colour, bold and italic (plan 46): on every column of the row (row) or the name only (name)
   "archivesSort": "folders",      // archives shown as folders, with folders first: among the folders (folders), after them (after) or among the files (files); a pane can choose its own
   "dateFormat": "",               // every date column: "" Windows' short date and time, else a pattern (yyyy MM dd HH mm ss, ...; dates.js)
   "sizeFormat": "short",         // the Size columns: short (1.9 MB) or bytes (1,966,080); sorted by the bytes either way
