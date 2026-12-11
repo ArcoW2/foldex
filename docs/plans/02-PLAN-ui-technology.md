@@ -23,7 +23,9 @@ does all shell work: icons, Explorer's context menu, starting drags, file operat
 own preview handlers, all asynchronous to the page. The panes show the whole shell namespace (This PC, Network, Recycle
 Bin as well as folders on disk), which the host walks as shell items. WebView2 (the Evergreen runtime) runs in
 processes of Foldex's own and is never elevated; elevated work is the host's or the helper's (plan 05). The host
-recreates the page when it fails without stopping work in progress. A spike checks the risky parts before plans 03 to
+recreates the page when it fails without stopping work in progress. Closing the last window while a file operation
+runs closes the window and its project as any close does, without a question; the process stays in the background
+until the operations are done, and a start of Foldex meanwhile opens the project closed last, as after a real exit. A spike checks the risky parts before plans 03 to
 05 go into detail on screen behaviour, and records how each is solved.
 
 ## Status
@@ -51,7 +53,7 @@ recreates the page when it fails without stopping work in progress. A spike chec
 |---|---|---|---|
 | Checks by hand | drag out and in, Explorer's menu with the mouse and its submenus, Outlook, listing through UAC | -- | 6.3 |
 | Outlook virtual files | a drop target of the host's own, only if WebView2 does not pass them | the check by hand of Outlook | 3.6 |
-| Closing during a file operation | what happens to a running copy when the last window closes | open question 1 | 6.2 item 8 |
+| Closing during a file operation | the last window closed, its project closed; the process in the background until the operations are done; a start meanwhile opens the project closed last | -- | 3.9; 6.2 item 8 |
 | Freeing `pidl:n` tokens | | -- | 6.4 |
 
 Moved out: Explorer's menu for items from different folders (the shell makes none) to Foldex's own menu, plan 06 3.4.
@@ -186,11 +188,26 @@ until plan 03. Each check pass or fail, timings only from what was measured; the
 The spike is its own test (6). Unit tests for the host services (`tests/Foldex.Tests/ShellTests.cs`), and the
 CDP-driven test copy as in LexPen.
 
+### 3.9 Closing during a file operation
+
+Closing the last window now ends the process, and with it a copy that is running (6.2, item 8). Instead, without a
+question:
+
+- The window closes as always: its layout written and its project marked closed (`ProjectStore`: not open, the time
+  it closed), so no project stays open in a process without windows.
+- The process keeps running in the background, without a window, while file operations run (`FileOps`); Windows' own
+  progress dialog of each stays. When the last one is done, the process ends.
+- A start of Foldex meanwhile goes to that process (one per profile), which opens a window as at a fresh start: the
+  project closed last on that desktop (`LastClosedOn`), the one just closed included. Not a window kept hidden: the
+  closed window is gone.
+- Ending Windows' session (log-off, shutdown) stops the operations as Windows ends the process; nothing changes there.
+
+Tests: a copy running when the last window closes goes on to the end and the process ends after it; the project is
+marked closed at once; a start meanwhile opens a window with the project closed last.
+
 ## 4. Open questions
 
-1. **Closing Foldex while a file operation runs.** Closing the last window ends the process, and with it the copy
-   (6.2, item 8). Foldex keeps running without a window until the operations are done (Windows' own progress dialog
-   stays), or asks first, or both? Suggestion: ask, with "Keep running until done" as the default answer.
+None.
 
 ## 6. As built (spike, 2026-11-10)
 
