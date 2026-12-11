@@ -53,7 +53,10 @@ an intensity you set, and a height relative to the pane font.
   modified, created, accessed, attributes (as letters: R H S A ...), extension, link target, path (the folder an item
   is in: for search results and scraps, plan 06), and for drives in This PC: total and free size.
 - **Git status**: per file and folder in a Git working tree (modified, added, untracked, ignored, ...), from LexPen's
-  git status code (plan 01 3.3), read per folder shown; empty outside a working tree.
+  git status code (plan 01 3.3), read per folder shown; empty outside a working tree. A folder: a conflict under it;
+  else, with changes under it, Added when every change is an added file and Modified otherwise; else Untracked;
+  Untracked or Ignored when git names the folder itself so; ignored files in a folder whose other files are tracked
+  give it no status.
 - **Shell properties**: any property of Windows' property system (`System.Image.Dimensions`, `System.Media.Duration`,
   `System.Author`, ...), listed with their display names by the host (`PSEnumeratePropertyDescriptions`) and read per
   item through `IShellItem2` / the property store. These are slower: read only for the rows in view, on the shell
@@ -198,3 +201,6 @@ None.
   dimensions, sorted by them; More columns offered the properties of Windows; Manage sets renamed a set; stripes,
   lines at 25%, rows at 250% with larger icons (screenshots).
 - Not tried: the light theme, a folder of thousands of pictures (the speed of reading properties).
+- A folder's Git status (`GitStatus.Of`, `FolderStatus`): ignored files under it no longer make it Ignored (only a
+  folder git names as ignored is), and a folder with only added files under it is Added. Test:
+  `ColumnsTests.TheGitStatusOfAFoldersItems`.

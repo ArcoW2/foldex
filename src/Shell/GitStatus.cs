@@ -8,8 +8,9 @@ namespace Foldex.Shell;
 /// <summary>
 /// The Git status column (docs/plans/executed/11-PLAN-columns.md 3.1), from LexPen's git status code: per item of a folder its
 /// status in the working tree it is in. A file: M (modified), A (added), D (deleted), R (renamed), U (untracked),
-/// I (ignored) or ! (a conflict); a folder: the strongest status of what is under it (a conflict, then a change, then
-/// untracked, then ignored). Null outside a working tree or without git.
+/// I (ignored) or ! (a conflict); a folder: from what is under it, a conflict; else a change, A when every change is an
+/// added file and M otherwise; else untracked; or U or I when git names the folder itself as untracked or ignored as a
+/// whole; ignored items under a folder that is not do not make it ignored, as its other files are tracked. Null outside a working tree or without git.
 /// </summary>
 static class GitStatus
 {
@@ -21,7 +22,8 @@ static class GitStatus
         var output = Git(folder, "status", "--porcelain=v1", "-z", "--untracked-files=normal", "--ignored", "--", ".");
         if (output is null) return null;
         var here = Path.GetFullPath(folder).TrimEnd('\\') + "\\";
-        var result = new JsonObject();
+        var own = new Dictionary<string, char>(StringComparer.OrdinalIgnoreCase);
+        var under = new Dictionary<string, HashSet<char>>(StringComparer.OrdinalIgnoreCase);
         var entries = output.Split('\0');
         for (var i = 0; i < entries.Length; i++)
         {
@@ -36,13 +38,36 @@ static class GitStatus
             var rest = path[here.Length..];
             var cut = rest.IndexOf('\\');
             var name = cut < 0 ? rest : rest[..cut];
-            var under = cut >= 0 || entry.EndsWith('/');
-            var shown = under && status is not ('U' or 'I') ? 'M' : status;
-            if (result[name]?.GetValue<string>() is { } was && Rank(was[0]) >= Rank(shown)) continue;
+            if (cut < 0)
+            {
+                // The item itself (a file, or a folder git names as a whole: untracked or ignored).
+                if (!own.TryGetValue(name, out var was) || Rank(status) > Rank(was)) own[name] = status;
+            }
+            // Something ignored deeper in a folder of this one: the folder holds tracked files too (else git names the
+            // folder itself as ignored), so no status from it.
+            else if (status != 'I')
+            {
+                if (!under.TryGetValue(name, out var set)) under[name] = set = [];
+                set.Add(status);
+            }
+        }
+        var result = new JsonObject();
+        foreach (var (name, status) in own) result[name] = status.ToString();
+        foreach (var (name, set) in under)
+        {
+            var shown = FolderStatus(set);
+            if (own.TryGetValue(name, out var was) && Rank(was) >= Rank(shown)) continue;
             result[name] = shown.ToString();
         }
         return result;
     }
+
+    // A folder's status from what is under it: a conflict; else a change: Added when every change is an added file,
+    // else Modified; else untracked.
+    static char FolderStatus(HashSet<char> under) =>
+        under.Contains('!') ? '!'
+        : under.Any(s => s is not 'U') ? (under.All(s => s is 'A' or 'U') ? 'A' : 'M')
+        : 'U';
 
     static char Code(char x, char y) =>
         x == '?' ? 'U'

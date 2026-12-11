@@ -334,19 +334,31 @@ public class ColumnsTests : IDisposable
         File.WriteAllText(Path.Combine(dir, "changed.txt"), "a");
         Directory.CreateDirectory(Path.Combine(dir, "sub"));
         File.WriteAllText(Path.Combine(dir, "sub", "inner.txt"), "a");
-        File.WriteAllText(Path.Combine(dir, ".gitignore"), "skip.log\n");
+        Directory.CreateDirectory(Path.Combine(dir, "project", "bin"));
+        File.WriteAllText(Path.Combine(dir, "project", "code.cs"), "a");
+        Directory.CreateDirectory(Path.Combine(dir, "grown"));
+        File.WriteAllText(Path.Combine(dir, "grown", "old.txt"), "a");
+        File.WriteAllText(Path.Combine(dir, ".gitignore"), "skip.log\nbin/\nbuild/\n");
         Git(dir, "add", ".");
         Git(dir, "commit", "-q", "-m", "first");
         File.WriteAllText(Path.Combine(dir, "changed.txt"), "b");
         File.WriteAllText(Path.Combine(dir, "sub", "inner.txt"), "b");
         File.WriteAllText(Path.Combine(dir, "new.txt"), "a");
         File.WriteAllText(Path.Combine(dir, "skip.log"), "a");
+        File.WriteAllText(Path.Combine(dir, "project", "bin", "out.dll"), "a");   // ignored, in a tracked folder
+        Directory.CreateDirectory(Path.Combine(dir, "build"));
+        File.WriteAllText(Path.Combine(dir, "build", "out.dll"), "a");   // a folder ignored as a whole
+        File.WriteAllText(Path.Combine(dir, "grown", "new.txt"), "a");
+        Git(dir, "add", Path.Combine("grown", "new.txt"));   // only an added file in it
         var status = GitStatus.Of(dir)!;
         Assert.Equal("M", status["changed.txt"]!.GetValue<string>());
         Assert.Equal("M", status["sub"]!.GetValue<string>());   // a folder: something under it changed
         Assert.Equal("U", status["new.txt"]!.GetValue<string>());
         Assert.Equal("I", status["skip.log"]!.GetValue<string>());
         Assert.Null(status["kept.txt"]);
+        Assert.Null(status["project"]);   // ignored files in it, its other files tracked: no status
+        Assert.Equal("I", status["build"]!.GetValue<string>());
+        Assert.Equal("A", status["grown"]!.GetValue<string>());   // only added under it
         Assert.Null(GitStatus.Of(Path.GetTempPath() is var t && Directory.Exists(Path.Combine(t, ".git")) ? dir : t));
     }
 
