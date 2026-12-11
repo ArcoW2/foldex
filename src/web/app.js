@@ -22,8 +22,26 @@ let version = '';  // Foldex's, for F1 (palette.js)
 window.__spike = { lists: [], events: [] };
 
 function post(msg) {
+  if (msg?.op === 'dragOut') draggingOut = true;
   host.postMessage(msg);
 }
+
+// A drag of Foldex's own going on (from dragOut until the host's dragDone): Escape stops the drag (the host's drag loop
+// sees it) and does nothing else here, not what Escape does in a pane (the filter on or off). The page gets the key
+// all the same, as WebView2's window is in another process. Its key up too, so a moment after the drag. A press of the
+// mouse ends it, should dragDone not come.
+let draggingOut = false, draggingOutTimer = 0;
+function dragOutEnded() {
+  clearTimeout(draggingOutTimer);
+  draggingOutTimer = setTimeout(() => { draggingOut = false; }, 300);
+}
+for (const type of ['keydown', 'keyup'])
+  addEventListener(type, e => {
+    if (!draggingOut || e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+addEventListener('pointerdown', () => { draggingOut = false; }, true);
 
 // Light or dark, the theme of that mode and the fonts (look.js).
 function applyTheme() {
@@ -5485,6 +5503,8 @@ const events = {
   clipboardDone(m) { if (m.error) status(m.error, true); },
   settingFailed(m) { status(`settings.json: ${m.error}`, true); },
   dragDone(m) {
+    dragOutEnded();
+    if (PanePage) return;   // a pane's page: only that its drag is over (PageEvents)
     window.__spike.events.push({ dragDone: m.effect, error: m.error, source: m.source });
     qaDragging = null;
     if (m.error) status(m.error, true);

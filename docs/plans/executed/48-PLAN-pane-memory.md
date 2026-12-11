@@ -240,6 +240,11 @@ drag, and the icon was not always there in time. Now the image is set before the
 the window's DPI, the mouse at its bottom middle); without one (an item in an archive) the shell's own as before. Not
 checked in the app by hand yet.
 
+Escape during a drag stopped the drag and also reached the page, which turned the active pane's filter off or on
+(WebView2's window is in another process, so the host's drag loop does not take the key from it). Now a page ignores
+Escape, down and up, from its dragOut until the host's dragDone (also sent to the panes' pages, `PageEvents`) and a
+moment after it, or until a press of the mouse (`draggingOut`, `app.js`). Not checked in the app by hand yet.
+
 ### 6.6 Checks by hand
 
 The user checked in the app (2026-12-12): a drag onto another pane brought the files, with the files dragged
