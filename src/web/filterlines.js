@@ -205,11 +205,7 @@ function conditionRows(kind, c, line) {
       // (docs/plans/46-PLAN-colouring-sets.md 3.12). Every cell as wide as the others, so the boxes line up.
       const row = el('div', { className: 'fl-attrs' });
       const Ways = ['either', 'has', 'not'], Marks = { either: '', has: '+', not: '-' };
-      const hint = name => `${name}
-+ : must have it
-- : must not have it
-empty: either (not tested)
-Click: next; Shift+click: back`;
+      const hint = name => `${name}\n+ : must have it\n- : must not have it\nempty: either (not tested)\nClick: next; Shift+click: back`;
       for (const [a, name] of FilterAttributes) {
         const now = Ways.includes(c.attrs?.[a]) ? c.attrs[a] : 'either';
         const box = el('button', { type: 'button', className: 'fl-attrbox ' + now, textContent: Marks[now] });
