@@ -175,7 +175,9 @@ the whole row, the room between the cells too. Icon: the background behind the i
 the start of the first cell, in an icon view the icon or the thumbnail); a text colour, bold or italic does nothing
 there. In an icon view the name's look is Name's.
 
-The backgrounds lie under the row's own states. Selected and focused rows keep
+The backgrounds lie under the row's own states. The stripes of odd rows (`rowLines` stripes) and the sort columns'
+tint lie over a colouring's background as over the pane's, so coloured odd and even rows still differ and a coloured
+sorted cell keeps its tint. Selected and focused rows keep
 the theme's selection background, so a selection always shows; the text colour stays unless it is too close to the
 selection background [not yet checked how to measure that; a contrast ratio per theme is the candidate].
 
@@ -377,7 +379,8 @@ while it could still fill an empty property of a place it is for (the icon and t
 full item tests no more filters; `{ parts: { line, at(place) }, wait }`, kept per entry with the places as part of the
 key. `colourRow` (`app.js`) puts the line's background on the row, tile or thumbnail; `colourPlace` each
 cell's, the name's (icons and thumbnails) and the icon's look, a background only where it is not the line's. `app.css`:
-a place's own background gives way on a selected or hovered item. The setting `colouringText` is gone (settings.json,
+a place's own background gives way on a selected or hovered item; the stripe (`--c-stripe` on an odd row with
+stripes) and the sort tint (`--c-sort` on a sorted cell) are laid over a colouring's background as gradients. The setting `colouringText` is gone (settings.json,
 settingrows.js); a colouring for the name only is a Selection with Name. Manage colouring: Columns, All (the full line)
 or Selection, the icon and Foldex's columns as boxes in the attribute picker's grid, Windows' property columns added
 from a list; the sample has an icon, the name and the size, each coloured when the colouring is for it.

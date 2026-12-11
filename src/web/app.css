@@ -1019,11 +1019,19 @@ html[data-pane-page]:not([data-floating]) .pane.active::after { display: none; }
    italic, and a background of its own where it is not the line's. Every background is mixed with the pane's own (so it
    follows the pane's state colours) and lies before hover and the selection, which come after and keep theirs; a
    place's own background gives way on a selected or hovered item, so the selection always shows. */
+/* The stripes and the sort columns' tint lie over a colouring's background as over the row's own (--c-stripe on an odd
+   row with stripes, --c-sort on a sorted cell; transparent elsewhere), so a coloured odd row still differs from the
+   even one and a coloured sorted cell keeps its tint. */
+:root[data-row-lines="stripes"] .row.odd { --c-stripe: color-mix(in srgb, var(--fg) var(--row-line-mix, 8%), transparent); }
+.row .cell.sorted { --c-sort: var(--sort-cell-bg, transparent); }
 :is(.row, .tile, .thumb).c-back {
-  background: color-mix(in srgb, var(--c-back) var(--c-back-i, 100%), var(--pane-bg, var(--bg)));
+  background: linear-gradient(var(--c-stripe, transparent), var(--c-stripe, transparent)),
+    color-mix(in srgb, var(--c-back) var(--c-back-i, 100%), var(--pane-bg, var(--bg)));
 }
 :is(.row, .tile, .thumb):not(.selected):not(:hover) .c-back {
-  background: color-mix(in srgb, var(--c-back) var(--c-back-i, 100%), var(--pane-bg, var(--bg)));
+  background: linear-gradient(var(--c-sort, transparent), var(--c-sort, transparent)),
+    linear-gradient(var(--c-stripe, transparent), var(--c-stripe, transparent)),
+    color-mix(in srgb, var(--c-back) var(--c-back-i, 100%), var(--pane-bg, var(--bg)));
 }
 .row .cell.c-back { align-self: stretch; }
 .row img.c-back, .tile img.c-back { border-radius: 3px; }
