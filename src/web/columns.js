@@ -155,9 +155,13 @@ function sortValue(x, id, kind) {
 
 // Sorting by several columns (plan 28 3.4): folders first (unless `foldersFirst` is false: mixed with the files); then
 // by each column of the sort in turn (`sort`: [{ id, desc }]), empty values last; equal in all of them, by name.
-function sortComparer(sort, foldersFirst = true) {
+// `archives`: where archives shown as folders go when folders come first (archivesSortIn).
+function sortComparer(sort, foldersFirst = true, archives = 'folders') {
   return (a, b) => {
-    if (foldersFirst && a.folder !== b.folder) return a.folder ? -1 : 1;
+    if (foldersFirst) {
+      const r = groupRank(a, archives) - groupRank(b, archives);
+      if (r) return r;
+    }
     for (const { id, desc } of sort) {
       const sign = desc ? -1 : 1;
       if (id === 'name') {
@@ -182,6 +186,14 @@ function sortComparer(sort, foldersFirst = true) {
 // foldersFirstByName), one for a sort on any other column (foldersFirst).
 const groupingKey = sort => !sort?.length || sort[0].id === 'name' ? 'foldersFirstByName' : 'foldersFirst';
 const foldersFirstIn = (id, sort) => (layout.pane(id)?.grouping ?? settings[groupingKey(sort)]) !== 'mixed';
+
+// Where archives shown as folders sort when folders come first (docs/plans/46-PLAN-colouring-sets.md 3.10): among the
+// folders ('folders'), a group of their own after them ('after'), or among the files ('files'); the pane's own choice in
+// the header's menu (`archivesSort`), else the setting archivesSort. Within their place they sort as any item.
+const ArchivesSorts = { folders: 'Among folders', after: 'After folders', files: 'Among files' };
+const archivesSortIn = id => [layout.pane(id)?.archivesSort, settings.archivesSort].find(v => v in ArchivesSorts) ?? 'folders';
+// An item's group when folders come first: folders 0, archives where `archives` puts them, files 2.
+const groupRank = (x, archives) => !x.folder ? 2 : !x.archive ? 0 : archives === 'after' ? 1 : archives === 'files' ? 2 : 0;
 
 // Sorting by one column (3.1).
 const columnComparer = (id, kind, desc) => sortComparer([{ id, desc }]);
@@ -676,12 +688,25 @@ function columnHeaderMenu(view) {
     view.sortEntries();
   };
   const now = settings[groupingKey(cols.sort)] === 'mixed' ? 'mixed' : 'first';
+  // Where archives shown as folders go (plan 46 3.10), the same way: as the setting, or the pane's own.
+  const placeArchives = v => {
+    if (v) pane.archivesSort = v;
+    else delete pane.archivesSort;
+    tellLayout();
+    view.sortEntries();
+  };
+  const archivesNow = ArchivesSorts[settings.archivesSort] ? settings.archivesSort : 'folders';
   return [
     { label: 'Grouping folders', items: [
       { label: `As settings (${mixed[now]})`, checked: !pane.grouping, run: () => placeFolders(null) },
       '-',
       { label: mixed.first, checked: pane.grouping === 'first', run: () => placeFolders('first') },
       { label: mixed.mixed, checked: pane.grouping === 'mixed', run: () => placeFolders('mixed') } ] },
+    { label: 'Archives', items: [
+      { label: `As settings (${ArchivesSorts[archivesNow]})`, checked: !pane.archivesSort, run: () => placeArchives(null) },
+      '-',
+      ...Object.entries(ArchivesSorts).map(([v, label]) =>
+        ({ label, checked: pane.archivesSort === v, run: () => placeArchives(v) })) ] },
     '-',
     { label: 'Select columns...', run: () => selectColumns(view) },
     { label: 'Fit columns', key: 'Ctrl+R', run: () => view.fitColumns('fit') },

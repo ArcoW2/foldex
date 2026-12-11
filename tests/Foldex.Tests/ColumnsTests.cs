@@ -238,6 +238,28 @@ public class ColumnsTests : IDisposable
         Assert.Equal([true, true, false, false, false, false], r.EnumerateArray().Select(x => x.GetBoolean()));
     }
 
+    // Archives shown as folders (docs/plans/46-PLAN-colouring-sets.md 3.10): among the folders, after them or among the
+    // files, by the setting or the pane's own; sorted there as any item; with folders mixed, everything together.
+    [Fact]
+    public void ArchivesAmongTheFoldersAfterThemOrAmongTheFiles()
+    {
+        var r = Run("""
+            (() => {
+              globalThis.settings = { archivesSort: 'after' };
+              const panes = { p: {}, q: { archivesSort: 'files' }, r: { archivesSort: 'nonsense' } };
+              globalThis.layout = { pane: id => panes[id] };
+              const items = [
+                { name: 'm.txt', size: 5, folder: false }, { name: 'b.zip', size: 9, folder: true, archive: true },
+                { name: 'z', folder: true }, { name: 'a.txt', size: 1, folder: false }, { name: 'c', folder: true } ];
+              const by = (archives, first = true) => [...items].sort(sortComparer([{ id: 'name', desc: false }], first, archives)).map(x => x.name).join(' ');
+              return [by('folders'), by('after'), by('files'), by('files', false),
+                archivesSortIn('p'), archivesSortIn('q'), archivesSortIn('r')];
+            })()
+            """);
+        Assert.Equal(["b.zip c z a.txt m.txt", "c z b.zip a.txt m.txt", "c z a.txt b.zip m.txt", "a.txt b.zip c m.txt z",
+            "after", "files", "after"], r.EnumerateArray().Select(x => x.GetString()));
+    }
+
     // A click on a title (3.4): one column (or none) sorts by it, again the other way; several: only that one turned,
     // or null (the Sort window) for a column not in the sort.
     [Fact]

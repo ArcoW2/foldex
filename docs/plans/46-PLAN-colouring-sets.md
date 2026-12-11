@@ -1,9 +1,9 @@
 # Plan 46: Colouring sets
 
-Status: not started; see Status.
+Status: partly executed; see Status and 6. As built.
 
 - 2026-12-10: draft.
-- 2026-12-11: revised: three levels, a colouring set, its colourings, each colouring's filter (lines); a set per pane.
+- 2026-12-11: partly executed: the archive attribute, the archive sort.
 
 Builds on the filter sets (`docs/plans/executed/32-PLAN-filter-sets.md`: lines on name, extension, size, dates,
 attributes and more, kept by name, used per pane; the engine `src/web/filters.js`; the window Manage filters,
@@ -37,6 +37,8 @@ tested as a file with an attribute of its own; a setting and each pane say where
 
 | Part | What | Reference |
 |---|---|---|
+| Archive attribute | An archive is a file to a filter, with an attribute of its own | 3.4; 6.1 |
+| Archive sort | Archives as folders sorted among the folders, after them, or among the files; a setting and per pane | 3.10; 6.2 |
 
 ### Not yet built
 
@@ -44,13 +46,11 @@ tested as a file with an attribute of its own; a setting and each pane say where
 |---|---|---|---|
 | Colouring file | `colouring.json`: the sets, each its ordered colourings, read and written whole | -- | 3.1 |
 | Colouring palette | Each theme's colours for the picker: like the theme, and contrasting | -- | 3.3 |
-| Archive attribute | An archive is a file to a filter, with an attribute of its own | -- | 3.4 |
 | Set per pane | A pane uses a set or none; a default for new panes; a key per set | Colouring file | 3.5 |
 | Testing | Each item drawn tested against its pane's set on the page, first match per property | Colouring file; Archive attribute | 3.6 |
 | Drawing | Colours, bold, italic in trees, lists and icon views; whole row or name; selection stays readable | Testing; Colouring palette | 3.7 |
 | Manage colouring | The window (docked or floating): sets, colourings, a colouring's look and filter; copying colourings | Colouring file; Colouring palette | 3.8 |
 | Shipped set | Archives, hidden, system, compressed, encrypted | Colouring file; Archive attribute | 3.9 |
-| Archive sort | Archives as folders sorted among the folders, after them, or among the files; a setting and per pane | Archive attribute | 3.10 |
 | Tests | Automated and by hand | the parts above | 3.11 |
 
 ## 3. Details
@@ -108,8 +108,9 @@ everything but archives: a letter in the Attributes column and in the filter's a
 Windows' archive bit, already in the list (`filters.js` FilterAttributes). `Z`, named Archive file.
 
 An archive is an archive file whether or not archives are shown as folders (`archivesAsFolders`): the attribute is
-set by its type (`Archives.Types`). [not yet checked whether the listing marks an archive when `archivesAsFolders` is
-off; `Archives.Is` and `Archives.Mark` in `ShellListing.ListFolder`.]
+set by its type (`Archives.Types`). The listing marks an archive as a folder (`archive`, `Archives.Mark`) only while
+archives are shown as folders and a reader opens it (`Archives.Is`), so `Z` is set apart from that, by the type
+alone.
 
 This changes every filter, not only colouring: the filter bar and searches test an archive as a file too.
 
@@ -202,9 +203,24 @@ None.
 
 ## 5. Not used
 
-- A text field per colouring (`*.sql +readonly`: names separated by `;`, attributes with `+` or `-`, all joined with and):
-  its filter's lines say the same (Name matches, And Attributes), so there is one way to write a filter, as the
-  filter sets have.
-- One list of colourings for everything (the first draft): colouring can grow large; sets let a pane use what fits it
-  and colourings be copied between them.
-- One set for the window or for all: a set per pane, as filters are, lets two panes side by side colour differently.
+## 6. As built
+
+### 6.1 The archive attribute
+
+`Archives.IsArchiveType` (the type alone); `ShellListing.OwnColumns` appends `Z` to the attribute letters of a file of
+such a type, so every listing, the folder cache and the background filter test (`FilterEntry`) have it.
+`FilterAttributes` (`filters.js`) lists `Z` as Archive file, and `A` is named Archive bit there now, so the two are
+told apart in the filter editor. `asFolder` (`filters.js`): an item marked `archive` is a file to a line's folders /
+files checks and to the fields a folder has no value for.
+
+Tests: `FiltersTests.AnArchiveIsAFileWithAnAttributeOfItsOwn`.
+
+### 6.2 The archive sort
+
+`groupRank`, `archivesSortIn`, `ArchivesSorts` (`columns.js`); `sortComparer` takes where archives go; `nameComparer`
+(`app.js`) groups by the same rank. The pane's own choice: Archives in the column header's menu, beside Grouping
+folders (`pane.archivesSort`, kept with the layout); the setting `archivesSort` in Settings, Contents, Columns; a
+change of the setting sorts every pane again. A pane's value that is not one of the three falls back to the setting.
+
+Tests: `ColumnsTests.ArchivesAmongTheFoldersAfterThemOrAmongTheFiles`; the suite (383) passes. Not checked in the app
+by hand yet.

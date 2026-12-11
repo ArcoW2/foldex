@@ -51,6 +51,25 @@ public class FiltersTests
         Assert.Equal("[true,true,false,false]", Run("['KING_568', 'king_1.txt', 'kong_1', 'txt'].map((n, k) => wildTest(k < 3 ? 'king_*.*' : '*.txt')(n))").GetRawText());
     }
 
+    // An archive shown as a folder is a file to a filter, with the attribute Z (docs/plans/46-PLAN-colouring-sets.md 3.4).
+    [Fact]
+    public void AnArchiveIsAFileWithAnAttributeOfItsOwn()
+    {
+        var r = Run("""
+            (() => {
+              const zip = { name: 'b.zip', folder: true, archive: true, size: 900, attributes: 'AZ', ext: 'zip', props: {} };
+              const test = lines => [zip, items[0], items[1]].map(x => filterTestOf({ lines }, kindOf, now)(x) === true);
+              return [test([L({ folders: false, cond: { op: 'wild', text: '*' } })]),
+                test([L({ files: false, cond: { op: 'wild', text: '*' } })]),
+                test([L({ field: 'attributes', cond: { op: 'attrs', attrs: { Z: 'has' } } })]),
+                test([L({ field: 'attributes', cond: { op: 'attrs', attrs: { Z: 'not' } } })]),
+                test([L({ field: 'size', cond: { op: 'range', from: 500, to: null } })]),
+                FilterAttributes.map(a => a[0]).join('')];
+            })()
+            """);
+        Assert.Equal("""[[true,false,true],[false,true,false],[true,false,false],[false,true,true],[true,true,true],"RHSACELOZ"]""", r.GetRawText());
+    }
+
     // A folder has no size: a line on Size is left out for it (it shows); a drive's Total size is only a drive's.
     [Fact]
     public void NumberRangesAndFieldsThatDoNotApply()

@@ -22,9 +22,11 @@
 //   list:  { op: 'in' | 'has' | 'none', values: [...] }       (Git status: its words)
 //   flag:  { op: 'has' | 'none' }                             (GPS)
 
-// The attributes as the Attributes column writes them (ShellListing.Attributes), with their names.
-const FilterAttributes = [['R', 'Read-only'], ['H', 'Hidden'], ['S', 'System'], ['A', 'Archive'], ['C', 'Compressed'],
-  ['E', 'Encrypted'], ['L', 'Link'], ['O', 'Offline']];
+// The attributes as the Attributes column writes them (ShellListing.Attributes), with their names. Z is Foldex's own:
+// an archive file (a zip, 7z, ...), by its type, shown as a folder or not (docs/plans/46-PLAN-colouring-sets.md 3.4);
+// A is Windows' archive bit.
+const FilterAttributes = [['R', 'Read-only'], ['H', 'Hidden'], ['S', 'System'], ['A', 'Archive bit'], ['C', 'Compressed'],
+  ['E', 'Encrypted'], ['L', 'Link'], ['O', 'Offline'], ['Z', 'Archive file']];
 const FilterUnits = { minutes: 60e3, hours: 3600e3, days: 86400e3, weeks: 7 * 86400e3 };
 // Fields read per item after the listing (Windows' properties, the Git status, GPS, a file's contents): slow in a large
 // folder; Contents slower than any (docs/plans/executed/20-PLAN-extended-search.md 3.2).
@@ -124,13 +126,17 @@ function hasGps(x) {
   return Number.isFinite(lat) && Number.isFinite(lon) && (Math.abs(lat) > 1e-7 || Math.abs(lon) > 1e-7);
 }
 
+// Whether a filter takes an item as a folder: an archive shown as a folder (`archive`) is a file to it (plan 46 3.4).
+const asFolder = x => !!x.folder && !x.archive;
+
 // An item's value of a field for a filter: { applies: false } (the field is not an item's of this sort: a drive's for
 // a file, one a folder has no value for), { wait: true } (a value not read yet), or { value } (null: none). `kind`: the
 // field's filter kind.
 function filterValue(x, id, kind) {
   let v;
+  const folder = asFolder(x);
   // Windows' properties are read for files (app.js askProps): a folder has none of them.
-  if (x.folder && (id.includes('.') || id === 'gps' || id === 'gpsLocation') && !(x.props && id in x.props)) return { applies: false };
+  if (folder && (id.includes('.') || id === 'gps' || id === 'gpsLocation') && !(x.props && id in x.props)) return { applies: false };
   if (id.includes('.')) {
     if (!x.props || !(id in x.props)) return { wait: true };
     const p = x.props[id];
@@ -145,7 +151,7 @@ function filterValue(x, id, kind) {
   else v = x[id];
   if (v === undefined || v === '') v = null;
   if (DriveFields.has(id) && v == null) return { applies: false };
-  if (x.folder && v == null && id !== 'name' && id !== 'git' && id !== 'attributes') return { applies: false };
+  if (folder && v == null && id !== 'name' && id !== 'git' && id !== 'attributes') return { applies: false };
   return { value: v };
 }
 // Git's letters as the column's words (columns.js GitWords), here without the page.
@@ -162,7 +168,8 @@ function filterLine(line, x, kindOf, now) {
     const pass = self === true || filterAncestors(x.id).some(up => filterLine(plain, up, kindOf, now) === true);
     return line.not ? !pass : pass;
   }
-  if (x.folder ? !line.folders : !line.files) return line.not ? true : false;
+  // An archive shown as a folder is a file to a filter (docs/plans/46-PLAN-colouring-sets.md 3.4).
+  if (asFolder(x) ? !line.folders : !line.files) return line.not ? true : false;
   const kind = kindOf(line.field), c = line.cond ?? {};
   // Contents (plan 20 3.2): whether the file holds the text, as the host found it (x.contents, by the condition's key);
   // a folder has none: the line left out.

@@ -420,11 +420,12 @@ function scrollIntoView(body, index) {
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 // Folders first, then by name; drives (in This PC) by their letter and before the rest, as Explorer has them.
 const isDrive = x => /^[A-Za-z]:\\$/.test(x.id);
-const byName = (a, b) => (b.folder - a.folder) || byNameMixed(a, b);
+// Archives shown as folders among the folders, after them or among the files (columns.js groupRank).
+const byNameGrouped = archives => (a, b) => (groupRank(a, archives) - groupRank(b, archives)) || byNameMixed(a, b);
 // The same with the folders among the files (a pane's or the setting foldersFirstByName: mixed).
 const byNameMixed = (a, b) => (isDrive(b) - isDrive(a))
   || (isDrive(a) && isDrive(b) ? collator.compare(a.id, b.id) : collator.compare(a.name, b.name));
-const nameComparer = id => foldersFirstIn(id) ? byName : byNameMixed;
+const nameComparer = id => foldersFirstIn(id) ? byNameGrouped(archivesSortIn(id)) : byNameMixed;
 
 function formatSize(n) {
   if (n == null) return '';
@@ -1684,7 +1685,7 @@ class TreeView {
 
   // By the sort's columns in turn (plan 28 3.4); without a sort as always (drives first).
   comparer() {
-    return this.cols.sort.length ? sortComparer(this.cols.sort, foldersFirstIn(this.id, this.cols.sort)) : nameComparer(this.id);
+    return this.cols.sort.length ? sortComparer(this.cols.sort, foldersFirstIn(this.id, this.cols.sort), archivesSortIn(this.id)) : nameComparer(this.id);
   }
 
   // Sorted again: every level read so far; Windows' properties sorted by are read first.
@@ -1883,7 +1884,7 @@ class ListView {
 
   // By the sort's columns in turn (plan 28 3.4); the ".." row (plan 26 3.11) first whatever the sort.
   comparer() {
-    const by = this.cols.sort.length ? sortComparer(this.cols.sort, foldersFirstIn(this.id, this.cols.sort)) : nameComparer(this.id);
+    const by = this.cols.sort.length ? sortComparer(this.cols.sort, foldersFirstIn(this.id, this.cols.sort), archivesSortIn(this.id)) : nameComparer(this.id);
     return (a, b) => (isUpRow(b) - isUpRow(a)) || by(a, b);
   }
 
@@ -5053,7 +5054,8 @@ function settingsChanged(before) {
   }
   // The previews show their dates so too (they got the format with the look, applyTheme).
   if (before.dateFormat !== settings.dateFormat) for (const v of views.values()) if (v instanceof PreviewView && !(v instanceof PageView)) v.refresh();
-  if (before.foldersFirst !== settings.foldersFirst || before.foldersFirstByName !== settings.foldersFirstByName)
+  if (before.foldersFirst !== settings.foldersFirst || before.foldersFirstByName !== settings.foldersFirstByName
+    || before.archivesSort !== settings.archivesSort)
     for (const v of views.values()) if ((v instanceof TreeView || v instanceof ListView) && !isPaged(v)) v.sortEntries();
   // Folder sizes counted by themselves switched on (plan 37 3.2): the lists here count theirs now.
   if (settings.folderSizesAuto && !before.folderSizesAuto)

@@ -213,7 +213,8 @@ static class ShellListing
     {
         entry["created"] = new DateTimeOffset(info.CreationTimeUtc).ToUnixTimeMilliseconds();
         entry["accessed"] = new DateTimeOffset(info.LastAccessTimeUtc).ToUnixTimeMilliseconds();
-        entry["attributes"] = Attributes(info.Attributes);
+        // Z: an archive file by its type, shown as a folder or not (docs/plans/46-PLAN-colouring-sets.md 3.4).
+        entry["attributes"] = Attributes(info.Attributes) + (!folder && Archives.IsArchiveType(info.Extension) ? "Z" : "");
         entry["ext"] = folder ? "" : info.Extension.TrimStart('.');
         entry["type"] = TypeName(folder ? null : info.Extension);
         entry["path"] = Path.GetDirectoryName(info.FullName.TrimEnd('\\'));
