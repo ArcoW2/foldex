@@ -31,7 +31,9 @@ optional) and the columns it is for (all by default); and each colouring's filte
 of the set whose filter an item passes that sets a property for a column sets it there, so one item can have other
 colours in other columns. Each pane uses a set or none, as it uses a filter. A window Manage colouring, laid out as Manage filters: the sets
 at the left, the set chosen at the right, its colourings, the colouring chosen with its look and its filter's lines;
-colourings copied to another set. Colours from the theme's colouring palette or of their own, mixed with the row's own colours. An archive is
+colourings copied to another set. Colours from the theme's named colours (some in the theme's tone, some contrasting,
+and the theme's own text and background colours), each theme with values that read on its own background, or of
+their own; mixed with the row's own colours. An archive is
 tested as a file with an attribute of its own; a setting and each pane say where archives sort. A filter line on
 attributes is a grid of the attributes, each with a box that is +, - or empty; links get attributes per kind.
 
@@ -44,7 +46,7 @@ attributes is a grid of the attributes, each with a box that is +, - or empty; l
 | Archive attribute | An archive is a file to a filter, with an attribute of its own | 3.4; 6.1 |
 | Archive sort | Archives as folders sorted among the folders, after them, or among the files; a setting and per pane | 3.10; 6.2 |
 | Colouring file | `colouring.json`: the sets, each its ordered colourings, read and written whole | 3.1; 6.3 |
-| Colouring palette | Each theme's colours for the picker, eight slots | 3.3; 6.3 |
+| Colouring palette | Eight colours per base theme for the picker, by place (the first form of the named colours) | 3.3; 6.3 |
 | Set per pane | A pane uses a set or none; a default for new panes; a key per set | 3.5; 6.4 |
 | Testing | Each item drawn tested against its pane's set on the page, first match per property | 3.6; 6.4 |
 | Drawing | Colours, bold, italic in trees, lists, icons and thumbnails; whole row or name | 3.7; 6.4 |
@@ -58,6 +60,9 @@ attributes is a grid of the attributes, each with a box that is +, - or empty; l
 |---|---|---|---|
 | Columns per colouring | A colouring's list of columns it is for (all by default); the look worked out per column | open questions 1, 2 | 3.1; 3.6; 3.7; 3.8 |
 | Link kinds | Attributes per kind of link instead of one Link | open question 3 | 3.13 |
+| Named colours | Each theme's colours by name, tone and contrasting, plus the theme's own colours; values per theme that read on its background | open question 4 | 3.3 |
+| Colouring window | A splitter between the colourings and the colouring chosen; the line editor framed as the line chosen's | -- | 3.8 |
+| Shipped set as set | The shipped Standard set made the user's present one | Named colours | 3.9 |
 | Selection contrast | A colouring's text colour dropped on a selected row where it is too close to the selection background | -- | 3.7 |
 | Checks by hand | Manage colouring docked and floating, the drawing, the palette per theme | a build | 3.11 |
 
@@ -71,8 +76,8 @@ by and / or, brackets, not). Colouring has three:
 1. The colouring set: a name, an optional key (as a filter set's), and its colourings in order; the order is the
    priority.
 2. A colouring: a name, on/off, and its look: a text colour, a background colour, bold, italic. Each may be unset:
-   the colouring leaves it to a later colouring or the theme. Bold and italic are on, off or unset. A colour is a slot
-   of the theme's colouring palette (3.3) or a colour of its own (`#rrggbb`), with an intensity (3.2). And the
+   the colouring leaves it to a later colouring or the theme. Bold and italic are on, off or unset. A colour is one of
+   the theme's named colours (3.3) or a colour of its own (`#rrggbb`), with an intensity (3.2). And the
    columns the look is for: a list of column ids (`columns.js`), empty meaning every column. A column the pane does
    not show gets nothing; in a tree and an icon view only the name is shown, so there a colouring counts only when
    its list is empty or holds Name.
@@ -89,7 +94,7 @@ set it uses (3.5); a pane whose set was deleted uses none.
 ### 3.2 Intensity and the row's colours
 
 100% is the colour itself; lower mixes it with what the row would have without the colouring (its text colour for the
-text, its background for the background), down to 0%: no change. One colour serves every theme: a palette slot
+text, its background for the background), down to 0%: no change. One colour serves every theme: a named colour
 follows the theme, a colour of its own stays the same in each.
 
 What the row would have differs per pane and per moment: a pane's background is its own (`--pane-bg`, `app.css`),
@@ -100,17 +105,29 @@ the mix is a `color-mix` with the row's own background and text (`var(--pane-bg)
 coloured row follows the pane as it becomes focused, joins or leaves the active branch, or a theme or those settings
 change, without the filters being tested again.
 
-### 3.3 The colouring palette
+### 3.3 The named colours
 
-Each theme gets a list of colours for the picker, `colouringPalette`, beside `branches` in the theme file: some in the
-theme's own tone (for a quiet mark), some that stand out against its background (for a loud one). The base themes
-(`dark.json`, `light.json`) set the whole list; a theme built on them lists it only when it changes it, as with
-`colors`. A colouring refers to a slot by its place in the list, so a theme switch recolours every colouring that uses the
-palette, and each theme can pick slots that read on its own background.
+The picker offers colours by name, in three groups:
 
-Eight slots, in this order in every theme, so a slot means the same kind of colour in each: blue, green, orange, red,
-purple, teal, gold, grey (`ThemeFile.PaletteCount`; the picker's names, `colouring.js` ColouringSlots). Dark and Light
-set them for a dark and a light background; the other themes take their base's.
+- Theme: the theme's own colours (Text, Dim text, Accent, Warning, Background, Side background, Bar, Selection), the
+  same variables the rest of the app uses, so a colouring in them always fits the theme.
+- Tone: shades of the theme's accent, lighter and darker, for a quiet mark.
+- Contrast: colours that stand out against the theme's background (blue, green, orange, red, purple, teal, gold,
+  grey), for a loud one.
+
+Every theme has every name, each with a value chosen for that theme's background: a text colour reads on it, a
+background colour keeps the theme's text readable. A colouring stores the name, so a theme switch recolours it and
+Gold is a light gold in a dark theme and a dark gold in a light one. The base themes (`dark.json`, `light.json`) set
+the whole list in `colouringColours`; a theme built on them lists only the names whose value it changes, as with
+`colors`, and does so where its own background makes the base's value read badly. The Theme group needs no values: it
+is the theme's colours. The Tone group is worked out from the accent (`color-mix` with the background and the text),
+so a theme only overrides it when the result reads badly.
+
+Checked by a test, not by eye only: each Contrast and Tone colour as text against the theme's background, and the
+theme's text against it as background, meets a contrast ratio of at least 3:1 (WCAG's ratio for large text and
+interface parts) in every theme; a theme that fails is listed.
+
+A colouring stored with a slot number (the eight-slot palette) reads as the Contrast colour of that place.
 
 ### 3.4 Archives to a filter
 
@@ -174,7 +191,13 @@ Copying colourings: one or more chosen (Ctrl and Shift clicks), Copy to set... p
 filter, at the end of the set picked, in their order; dragging them onto a set at the left does the same. A filter
 set's filter can be taken as a colouring's (Lines from filter...: a copy of its lines, not a link to it).
 
-The colour picker: the theme's colouring palette as swatches, a colour of its own (a picker), none (unset), and the
+The colourings list and the colouring chosen below it have a splitter between them (dragged as the one between the
+sets and the set, kept with the window's other sizes). The line editor under the filter's lines is framed as the
+chosen line's: a box round it headed "Line n: <what it tests>", and the chosen line in the list marked with the same
+edge, so the fields under the list are seen to belong to that line. The editor is shared (`filterlines.js`), so
+Manage filters gets the same frame.
+
+The colour picker: the theme's named colours as swatches in their groups, a colour of its own (a picker), none (unset), and the
 intensity (a slider, 0 to 100%), with a sample row showing the result on the current theme.
 
 Every change is written and the panes using that set follow at once, as with Manage filters. Opened for a pane (from
@@ -182,10 +205,11 @@ its menu or View), the set it uses is chosen, with Use in pane / None in pane at
 
 ### 3.9 Shipped set
 
-One set, Standard: archives (the attribute of 3.4), hidden, system, compressed, encrypted (attribute lines). Colours
-from the colouring palette, so they read in every theme: archive files gold, hidden grey and italic, system red at 80 %,
-compressed blue, encrypted green (blue and green as Explorer has them). New panes get no set until the user picks one
-as default.
+One set, Standard, the user's own set as made in Manage colouring: archive files (the attribute of 3.4) gold at 70 %
+and bold; hidden (the attribute, or a name starting with a dot) grey and italic; system red at 80 %; code
+(`*.cs;*.pas;*.dfm;*.yml`) teal; a project's main files (`*.sln;*.slnx;*.proj;*.dproj;*.dpr`) teal and bold;
+compressed blue; encrypted green. Colours by name (3.3), so they read in every theme. Standard is the default for new
+panes.
 
 ### 3.10 Archive sort
 
@@ -208,7 +232,8 @@ belong. As Grouping folders: the setting is the default, and a pane can choose i
   colours; an empty list colours every column; in a tree and an icon view only a list with Name (or empty) counts.
 - Copying colourings: copies at the end of the other set, in their order; the source unchanged; lines from a filter set are
   a copy.
-- Colours: a palette slot resolves per theme; an intensity mixes with the row's text and background; 0% changes
+- Colours: every theme has every name; each Contrast and Tone colour meets 3:1 against the theme's background, the
+  theme's text 3:1 against each as background; a slot number reads as its Contrast name; a name resolves per theme; an intensity mixes with the row's text and background; 0% changes
   nothing.
 - Archive attribute: a line for files matches an archive, one for folders does not; `Z` takes only archives, Not `Z`
   leaves them out; with `archivesAsFolders` off and on.
@@ -217,7 +242,7 @@ belong. As Grouping folders: the setting is the default, and a pane can choose i
 - Link kinds: a symbolic link, a junction, a cloud placeholder each get their own letter; a plain file none.
 - Archive sort: each of the three, with folders first and mixed, sorted on name and on another column.
 - By hand: Manage colouring docked and floating; a change shows at once in a tree and a list using the set; two panes
-  with different sets; a theme switch recolours palette colours; a coloured row at a low intensity in a pane of
+  with different sets; a theme switch recolours named colours; a coloured row at a low intensity in a pane of
   another branch, of the active branch and the focused pane, with each of `paneBgOther`, `paneBgBranch`,
   `paneBgFocused` set darker and lighter: the mix follows each.
 
@@ -250,6 +275,9 @@ question 3).
    say it; keeping it lets the whole set be switched to the name only at once.
 3. Which link kinds: symbolic link, junction, cloud placeholder (by the reparse tag)? And hard links, which cost a call per file in the listing [not yet calculated what that costs in a large folder], or only
    when a filter or colouring asks for them?
+4. The Tone group: how many shades of the accent, and do they stand as text colours or only as backgrounds (a shade
+   near the background reads badly as text)? The proposal: three lighter for backgrounds, two darker for text (in a
+   dark theme the other way round), named Tone light 1-3 and Tone strong 1-2.
 
 ## 5. Not used
 
