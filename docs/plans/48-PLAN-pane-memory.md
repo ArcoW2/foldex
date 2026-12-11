@@ -52,7 +52,7 @@ What a copy brings into a list or a tree is selected, the copy of the item focus
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
-| Drag between panes | A drag from one pane onto another copies nothing | a snapshot with the drop's notes | 3.6 |
+| Drag between panes | A drag from one pane onto another sometimes copies nothing | a failing drag recorded with the drag notes | 3.6 |
 | Checks by hand | Each way of copying in, the store, a new tab | a debug build | 3.8 |
 
 ## 3. Details
@@ -128,6 +128,13 @@ target).
   at the drag's start) as it comes back over Foldex. The record now notes per page the drag's enter, leave and over
   (whether the page took it), and in the drag source each change of the effect the target reports with the window
   under the mouse; one more drag and a snapshot confirm it or not.
+- The snapshots of 16:54 and 16:55, the same build as 14:14 (`babf5cd`, so without those notes): two drags of 3
+  files from a list onto the E: list both worked. The page under the mouse got the drop, the host copied the 3 files,
+  they arrived selected; the second drag's source focus (one of the 3) arrived focused, the first's (not one of the
+  3) did not match and the first arrived was focused. So the failure is intermittent, not a drag onto Foldex as such.
+  What differed at 14:14, not known which matters: another project, the source a tab among others, Office files
+  (.docx, .xlsx) of which one has an apostrophe in its name. The candidate above is not confirmed; the repair waits
+  for a failing drag recorded with the drag notes (a build from `f6cd424` on).
 - The repair, once confirmed: a drop onto Foldex from Foldex itself not left to WebView2. When the drag ends with the
   button released over a Foldex window (docked or floating) and nothing took it, the host asks that window's page for
   the pane and folder under the mouse, and copies the files there (Shift held: moves), selected and focused as after a

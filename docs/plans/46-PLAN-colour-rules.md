@@ -48,7 +48,7 @@ sorts archives shown as folders among the folders, after them, or among the file
 | Manage colours | A pane (docked or floating) to add, order, edit and switch rules; the colour picker | Rules file; Rule palette | 3.6 |
 | Switch | View > Colours on and off for the window | Drawing | 3.7 |
 | Shipped rules | Archives, hidden, system, compressed, encrypted | Rules file; Archive attribute | 3.8 |
-| Archive sort | Archives as folders sorted among the folders, after them, or among the files | Archive attribute | 3.9 |
+| Archive sort | Archives as folders sorted among the folders, after them, or among the files; a setting and per pane | Archive attribute | 3.9 |
 | Tests | Automated and by hand | the parts above | 3.10 |
 
 ## 3. Details
@@ -138,6 +138,10 @@ their own between folders and files), or among the files. Among the files an arc
 its place in the sort changes. With folders mixed with the files (`foldersFirst`, `foldersFirstByName`: mixed), the
 setting changes nothing: everything sorts together. In `sortComparer` (`columns.js`) beside the folders-first test.
 
+Within their place archives sort as any other item, on the pane's sort columns; the setting only says where they
+belong. As Grouping folders: the setting is the default, and a pane can choose its own in its column header's menu
+(a field on the pane beside `grouping`, kept with the layout; `foldersFirstIn` in `columns.js` is the model).
+
 ### 3.10 Tests
 
 - Rules file: read, written, a missing set marked broken.
@@ -154,4 +158,4 @@ setting changes nothing: everything sorts together. In `sortComparer` (`columns.
 
 ## 4. Open questions
 
-1. Archive sort: only a setting, or also per pane in the column header's menu, as Grouping folders is?
+None.
