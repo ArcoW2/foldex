@@ -2,31 +2,37 @@
 
 Where the work stands, for the next session to pick up. Replaced, not added to, at each save.
 
-## 2026-12-11
+## 2026-12-12
 
-Next: plan 46, colouring sets (`docs/plans/executed/46-PLAN-colouring-sets.md`, draft). Its four questions answered and written
-into the plan (one colour with a theme palette and intensity; whole row or name as a setting; archives tested as files
-with attribute Z; bold and italic); added: archive sort. One open question left: archive sort per pane too?
+Next: plan 49, Foldex in the background (`docs/plans/49-PLAN-background-and-tray.md`, draft). Not to be built until
+asked. Three open questions wait for the user:
 
-Plan 47 (`docs/plans/47-PLAN-tree-trust-investigation.md`, partly executed): the means are built (event record,
-Ctrl+Alt+Shift+D snapshot, self checks, Ctrl+Alt+Shift+L/O log), debug builds only. First fix built: a paged pane's
-state merged by revision (6.7; the history step lost after a drive clicked from the bar). Not yet checked in the app.
+1. The tray icon only while no window is open, or always while keep running is on.
+2. Profiles: only the default profile starts with Windows, or every profile open when Windows ended; one tray icon per
+   profile or one with a submenu.
+3. A hidden window kept ready for an instant start (its memory and WebView2 processes while waiting).
 
-Plan 48 (`docs/plans/executed/48-PLAN-pane-memory.md`, partly executed): focus store per pane (500 folders, focus and
-selection), used when a folder is opened again; new tab as an exact copy; after a copy the arrived items selected
-(list and tree) with the copy of the source's focused item focused. Left: a drag between panes copies nothing (needs
-a snapshot with the drop notes), and every part checked by hand.
+Plan 02 (`docs/plans/02-PLAN-ui-technology.md`, partly executed): closing the last window during a file operation is
+built (3.9, 6.6; `AppHost.ExitWhenOperationsDone`): the project closes, the process waits until the operations are
+done, then ends. Not yet checked by hand: close the last window during a large copy; the progress dialog and the copy
+go on (its owner window is gone: the risk noted in 6.6), the process ends after, a start meanwhile opens the project
+closed last. Still open in plan 02: the older checks by hand (drag, Explorer's menu, Outlook, UAC), Outlook virtual
+files (waits for the Outlook check), freeing the `pidl:n` tokens (no design yet).
 
-Done this session, all on `main`:
+Done this session (on `main` up to `802c232`, pushed):
 
-- Plan 45, archives as folders: executed (`docs/plans/executed/45-PLAN-archives-as-folders.md`).
-- A reveal no longer waits for ever on a folder changed during its first read (`a61e81e`). The temporary trace used
-  for it is in the scratchpad of that session, not in the repository; plan 47 3.2 makes a permanent one.
+- Plan 46, colouring sets: executed (`docs/plans/executed/46-PLAN-colouring-sets.md`): columns per colouring, the
+  attribute grid, link kinds and hard links, Git statuses in the default set, named theme colours, shipped sets beside
+  the user's own, folder-set columns saved.
+- Plan 48, pane memory: executed (`docs/plans/executed/48-PLAN-pane-memory.md`), with the drag fixes: Add to scrap,
+  no window or badge flicker, the drag image set before the drag, Escape during a drag only stops it.
+- Git status of folders: ignored only when wholly ignored; mixed: empty; any modified or added under it: Modified;
+  only added: Added; refreshed on changes in the folder.
 
-Not yet checked in the app (plan 45): Windows' own password prompt for a zip, the Password... button for an archive
-read by 7-Zip, a drag out of such an archive, the lock and the greyed commands in a read-only archive.
+Local only, not pushed (branch `plan01-foundation`): `c39cd80` and `482e209` (plan 02), `61d31b0` (plan 49 draft),
+and this note.
 
-Flaky: `ThumbnailTests.AThumbnailIsMadeOnceKeptAndMadeAgainWhenTheFileChanges` failed once (2026-12-11) and passed on three
-runs after; probably the one test seen failing once before.
+Tests: the full suite passed after the plan 02 build (398 of 398). Flaky, seen once each:
+`ThumbnailTests.AThumbnailIsMadeOnceKeptAndMadeAgainWhenTheFileChanges`, a `FilterResultsTests` test.
 
 Untracked and not ours: `Examples/`.
