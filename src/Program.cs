@@ -26,7 +26,9 @@ static class Program
         }
         ApplicationConfiguration.Initialize();
         var (profileArg, afterProfile) = ParseProfile(args);
-        var (newWindow, rest) = ParseArgs(afterProfile);
+        // Started with Windows (docs/plans/49-PLAN-background-and-tray.md 3.2): in the background, no window.
+        var background = afterProfile.Contains(Startup.Switch);
+        var (newWindow, rest) = ParseArgs([.. afterProfile.Where(a => a != Startup.Switch)]);
         var shift = newWindow || (Control.ModifierKeys & Keys.Shift) != 0;
         var paths = rest.Select(FullName).ToArray();
 
@@ -53,13 +55,20 @@ static class Program
         using var mutex = new Mutex(true, @"Local\" + name, out var owner);
         if (!owner)
         {
+            if (background) return;   // running already: nothing to start
             if (Send(name, Launch(paths, shift))) return;
             // The running instance is closing: wait for it, then take over.
             try { owner = mutex.WaitOne(TimeSpan.FromSeconds(5)); }
             catch (AbandonedMutexException) { owner = true; }
         }
 
-        // A profile with a password asks it before any window (3.4); Cancel: it stays closed.
+        // A profile with a password asks it before any window (3.4); Cancel: it stays closed. Started with Windows it
+        // does not start at all (plan 49 3.6): no password asked at log-on.
+        if (background && store.Get(profile) is { Locked: true })
+        {
+            if (owner) mutex.ReleaseMutex();
+            return;
+        }
         if (store.Get(profile) is { Locked: true } locked && !ProfileProcesses.AskToOpen(locked))
         {
             if (owner) mutex.ReleaseMutex();
@@ -71,8 +80,9 @@ static class Program
         // something to show.
         if (owner && profileArg is null && !store.Listed.Any(p => p.Number != profile && ProfileProcesses.Running(p.Number)))
         {
-            foreach (var p in store.StartProfiles()) ProfileProcesses.Start(p.Number);
-            if (!store.DefaultAtStart() && paths.Length == 0)
+            // Started with Windows: the others in the background too, those with a password not (plan 49 3.6).
+            foreach (var p in store.StartProfiles().Where(p => !background || !p.Locked)) ProfileProcesses.Start(p.Number, background);
+            if (!background && !store.DefaultAtStart() && paths.Length == 0)
             {
                 mutex.ReleaseMutex();
                 return;
@@ -85,8 +95,9 @@ static class Program
 
         var app = new AppHost();
         Shell.Archives.CleanUp(atStart: true);   // extractions left by a Foldex that ended without cleaning up (plan 45 3.7)
-        app.Launch(paths, shift);
+        if (!background) app.Launch(paths, shift);
         if (owner) app.Listen(name);
+        Tray.Start(app);   // the tray icon, when no other profile's process shows it (plan 49 3.3)
         Application.Run(app);
         Shell.Archives.CleanUp(atStart: false);
         if (owner) mutex.ReleaseMutex();
@@ -139,6 +150,21 @@ static class Program
         }
         catch (Exception ex) when (ex is TimeoutException or IOException) { return false; }
     }
+    /// <summary>A question to the running instance (plan 49 3.3: the work of another profile): its answer, the line after
+    /// "ok"; null when it does not answer.</summary>
+    internal static JsonNode? Ask(string name, JsonObject msg)
+    {
+        try
+        {
+            using var client = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.CurrentUserOnly);
+            client.Connect(3000);
+            client.Write(Encoding.UTF8.GetBytes(msg.ToJsonString() + "\n"));
+            using var reader = new StreamReader(client);
+            return reader.ReadLine() == "ok" && reader.ReadLine() is { } line ? JsonNode.Parse(line) : null;
+        }
+        catch (Exception ex) when (ex is TimeoutException or IOException or System.Text.Json.JsonException) { return null; }
+    }
+
     [DllImport("user32.dll")]
     static extern bool AllowSetForegroundWindow(int processId);
 }

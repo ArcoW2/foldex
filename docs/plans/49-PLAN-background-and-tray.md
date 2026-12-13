@@ -1,8 +1,9 @@
 # Plan 49: Foldex in the background: started with Windows, a tray icon, little memory while waiting
 
-Status: not started; see Status.
+Status: partly executed; see Status.
 
 - 2026-12-12: draft.
+- 2026-12-13: partly executed: keep running, start with Windows, the tray icon, Exit, the background memory.
 
 Builds on closing during a file operation (`docs/plans/02-PLAN-ui-technology.md` 3.9: the last window closes its
 project, the process waits in the background), the folder cache and its budget (`docs/plans/executed/24-PLAN-folder-cache.md`,
@@ -38,18 +39,24 @@ window opens.
 
 | Part | What | Reference |
 |---|---|---|
+| Keep running | `keepRunning`; the last window closed: its project closed, the process in the background | 3.1; 6.1 |
+| Start with Windows | `startWithWindows`; the Run entry; `--background`: no window; the profiles open at the end without a password | 3.2; 3.6; 6.2 |
+| Tray icon | One icon for every profile; New window and Exit per profile (a submenu each when several run); Exit Foldex; a click opens a window | 3.3; 6.3 |
+| Exit | Exit Foldex, a profile's Exit, the action `app.exit`: the file operations listed, Don't close the default, Stop and close cancels them | 3.4; 6.4 |
+| Background memory | The cache cut to `backgroundCacheMB`, read ahead paused, a full collection, the working set given back | 3.5; 6.5 |
+| Tests | A copy running stopped by Exit's cancel; in a debug copy: kept running, a start opening a window in it, Exit, `--background` | 3.8; 6.6 |
 
 ### Not yet built
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
-| Keep running | The setting; the last window closed: its project closed, the process in the background | -- | 3.1 |
-| Start with Windows | The setting; Windows' Run entry for the user, `--background`: the profiles open at the end, no password, no window | -- | 3.2; 3.6 |
-| Tray icon | Always while Foldex runs; one icon for every profile; a submenu per profile | -- | 3.3 |
-| Exit | Exit Foldex and a profile's Exit: windows closed, running work listed, then cancelled, the process ends | -- | 3.4 |
 | Window kept ready | The setting; a hidden window with its WebView2 made, shown at a start, a new one made behind it | -- | 3.7 |
-| Background memory | The cache cut to `backgroundCacheMB` without a window; the rest given back; measured | -- | 3.5 |
-| Tests | | -- | 3.8 |
+| Tray: more items | The projects closed last and Settings... per profile | -- | 3.3 |
+| Exit: macros | Running macros in the warning (they run in the windows' pages; they end with them now) | -- | 3.4; 6.4 |
+| Exit: the list follows | Work that ends while the warning is open taken off its list | -- | 3.4 |
+| Startup apps state | Windows' Startup apps switch (`StartupApproved\Run`) shown with the setting | -- | 3.2 |
+| Measured | A start with and without the process running; the memory without a window over a day | -- | 3.1; 3.5 |
+| Checks by hand | The tray icon and its menu with two profiles; the warning with a copy running; a log-on with Start with Windows | -- | 3.8 |
 
 ## 3. Details
 
@@ -181,3 +188,56 @@ counted as the last window (closing the last shown window still means the proces
 None.
 
 ## 5. Not used
+
+## 6. As built
+
+Built 2026-12-13 on branch `plan01-foundation`.
+
+### 6.1 Keep running
+
+`AppHost.KeepRunning` (`keepRunning`, or `startWithWindows`, which implies it), read with the cache's settings
+(`ConfigureCache`). The last window closed (`Closed`): its project closed as before, then `InBackground` instead of
+`ExitWhenOperationsDone`. A start reaches the process over its pipe as before (`Launch`, `Route`: no window, so a new
+one with the project closed last on that desktop). Settings, App: a group Start (Keep running without a window, Start
+with Windows) and in Memory Folder cache without a window.
+
+### 6.2 Start with Windows
+
+`Startup.Sync` writes or removes the Run value `Foldex` = `"<exe>" --background`, from the Default profile's process at
+each start and change of the settings; it removes only an entry of its own exe, and a debug build writes nothing (it
+shares the data folder and would take the published Foldex's place). Differs from 3.2: the setting is each profile's
+own, and Default's decides the Run entry (a setting shared by every profile does not exist yet). `--background`
+(Program): no window; a process running already makes it end; a profile with a password does not start; Default starts
+the profiles open at the end the same way.
+
+### 6.3 The tray icon
+
+`Tray.cs`: the process that holds the mutex `<Default's pipe name>-tray` shows a `NotifyIcon` (the exe's icon); the others
+try every 3 seconds, so one takes over when it ends. The menu is made when it opens: per running profile New window and
+Exit (directly in the menu when only one runs), then Exit Foldex. Another profile is reached over its pipe (`op`:
+`newWindow`, `exit`, `work`; `Program.Ask` reads an answer after "ok"). A left click: a window of the tray's profile.
+
+### 6.4 Exit
+
+`AppHost.Exit`: the warning (`ConfirmExit`, AskForm) lists the file operations running (what, how many items, the first
+one, how far), per profile when several; Don't close is the default. Stop and close: the windows closed as by hand, every
+operation asked to stop (`FileOps.CancelAll`: the progress sink refuses the next item, E_ABORT, so Windows ends the
+operation there; marked aborted, not failed), up to 10 seconds for them to end, then the process ends. Differs from 3.4:
+macros are not listed (they run in the windows' pages and end with them); an operation of the elevated helper (its own
+process) is not reached; the list does not follow work that ends while it is open. The action `app.exit` (Exit Foldex,
+group app: the command palette, keys, the ribbon by Customize); Foldex has no File menu.
+
+### 6.5 Memory in the background
+
+`InBackground`: the cache's budget `backgroundCacheMB` (16 to the normal budget), read ahead paused
+(`ReadAhead.Paused`), a full blocking compacting collection, `SetProcessWorkingSetSize(-1, -1)`. A window opening
+(`Open`) sets the normal budget again and read ahead on. One sample in a debug copy (Task Manager's working set by
+`Get-Process`, the Foldex process only, a few folders read): 121 MB with a window, 63 MB four seconds after the last
+window closed; the WebView2 processes not counted. Not measured over a day: see Status.
+
+### 6.6 Tests
+
+`FileOpsTests.ACopyRunningIsStoppedByCancelAll` (2000 files: aborted, fewer copied, no error). The full suite passes. In a
+debug copy with keep running on: the last window closed, the process stayed (no window); a second start opened a window
+in the same process (a window handle after 520 ms, one sample); Exit ended the process (exit code 0); `--background`
+started it without a window. The tray icon itself was not seen (not reachable over CDP); not checked by hand.

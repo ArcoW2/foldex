@@ -20,6 +20,9 @@ sealed class FileOps
         public uint Done { get; set; }
         public bool Finished { get; set; }
         public bool Aborted { get; set; }
+        /// <summary>Stopped from Foldex (Exit, docs/plans/49-PLAN-background-and-tray.md 3.4): the next item it comes to is
+        /// refused, so Windows ends the operation there, as its own Cancel does.</summary>
+        public volatile bool CancelAsked;
         public string? Error { get; set; }
         /// <summary>The items it was given; told once it is finished, so a scrap can check them (plan 06 3.1).</summary>
         public IReadOnlyList<string> Ids { get; init; } = [];
@@ -131,7 +134,8 @@ sealed class FileOps
         try { op.Aborted = Perform(op.Kind, ids, target, owner, flags, name, new Sink(this, op)); }
         catch (Exception ex) when (ex is COMException or ArgumentException or IOException or UnauthorizedAccessException)
         {
-            op.Error = ex.Message;
+            if (op.CancelAsked) op.Aborted = true;   // stopped by Exit: aborted, as by Windows' own Cancel
+            else op.Error = ex.Message;
         }
         op.Finished = true;
         Report(op);
@@ -219,7 +223,8 @@ sealed class FileOps
         }
         catch (Exception ex) when (ex is COMException or ArgumentException or IOException or UnauthorizedAccessException)
         {
-            op.Error = ex.Message;
+            if (op.CancelAsked) op.Aborted = true;   // stopped by Exit: aborted, as by Windows' own Cancel
+            else op.Error = ex.Message;
         }
         op.Finished = true;
         Report(op);
@@ -249,11 +254,27 @@ sealed class FileOps
         if (op.Finished) op.Completion.TrySetResult();
     }
 
+    /// <summary>Every operation still running stopped (Exit, plan 49 3.4); true once all have ended within `wait`. One
+    /// the elevated helper runs (in its own process) is not reached: it ends when the helper does.</summary>
+    public async Task<bool> CancelAll(TimeSpan wait)
+    {
+        foreach (var op in operations.Where(o => !o.Finished)) op.CancelAsked = true;
+        var until = DateTime.UtcNow + wait;
+        while (operations.Any(o => !o.Finished) && DateTime.UtcNow < until) await Task.Delay(100);
+        return !operations.Any(o => !o.Finished);
+    }
+
     // Windows' progress, passed on to the page.
     [ComVisible(true)]
     sealed class Sink(FileOps owner, Operation op) : IFileOperationProgressSink
     {
         DateTime last;
+
+        // Asked to stop (CancelAll): an error from a Pre... call makes Windows end the operation (E_ABORT).
+        void Stop()
+        {
+            if (op.CancelAsked) throw new COMException("Stopped by Exit", unchecked((int)0x80004004));
+        }
 
         public void UpdateProgress(uint iWorkTotal, uint iWorkSoFar)
         {
@@ -269,10 +290,10 @@ sealed class FileOps
         // A moved or renamed item's path, taken before: afterwards the old item no longer has one.
         string? before;
 
-        public void PreRenameItem(uint dwFlags, IShellItem psiItem, string pszNewName) => Before(psiItem);
+        public void PreRenameItem(uint dwFlags, IShellItem psiItem, string pszNewName) { Stop(); Before(psiItem); }
         public void PostRenameItem(uint dwFlags, IShellItem psiItem, string pszNewName, int hrRename, IShellItem psiNewlyCreated) =>
             Moved(hrRename, psiNewlyCreated);
-        public void PreMoveItem(uint dwFlags, IShellItem psiItem, IShellItem psiDestinationFolder, string pszNewName) => Before(psiItem);
+        public void PreMoveItem(uint dwFlags, IShellItem psiItem, IShellItem psiDestinationFolder, string pszNewName) { Stop(); Before(psiItem); }
         public void PostMoveItem(uint dwFlags, IShellItem psiItem, IShellItem psiDestinationFolder, string pszNewName, int hrMove, IShellItem psiNewlyCreated) =>
             Moved(hrMove, psiNewlyCreated);
 
@@ -288,14 +309,14 @@ sealed class FileOps
             try { op.Moved.Add([before, Native.IdOf(to)]); }
             catch (COMException) { }
         }
-        public void PreCopyItem(uint dwFlags, IShellItem psiItem, IShellItem psiDestinationFolder, string pszNewName) { }
+        public void PreCopyItem(uint dwFlags, IShellItem psiItem, IShellItem psiDestinationFolder, string pszNewName) => Stop();
         public void PostCopyItem(uint dwFlags, IShellItem psiItem, IShellItem psiDestinationFolder, string pszNewName, int hrCopy, IShellItem psiNewlyCreated)
         {
             if (hrCopy < 0 || psiNewlyCreated is null) return;
             try { op.Made.Add(Native.IdOf(psiNewlyCreated)); }
             catch (COMException) { }
         }
-        public void PreDeleteItem(uint dwFlags, IShellItem psiItem) { }
+        public void PreDeleteItem(uint dwFlags, IShellItem psiItem) => Stop();
         public void PostDeleteItem(uint dwFlags, IShellItem psiItem, int hrDelete, IShellItem psiNewlyCreated) { }
         public void PreNewItem(uint dwFlags, IShellItem psiDestinationFolder, string pszNewName) { }
         public void PostNewItem(uint dwFlags, IShellItem psiDestinationFolder, string pszNewName, string pszTemplateName, uint dwFileAttributes, int hrNew, IShellItem psiNewItem)

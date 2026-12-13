@@ -506,6 +506,9 @@ sealed class MainForm : Form
             case "helperEnd":
                 app.Elevated.End();
                 break;
+            case "appExit":   // Exit (docs/plans/49-PLAN-background-and-tray.md 3.4)
+                app.Exit(this);
+                break;
             case "helperState":
                 Post(new JsonObject { ["event"] = "helper", ["running"] = app.Elevated.Running });
                 break;

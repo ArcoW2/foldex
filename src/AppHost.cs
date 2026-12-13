@@ -124,8 +124,15 @@ sealed class AppHost : ApplicationContext
     void ConfigureCache()
     {
         var values = SettingsFile.Load(DataDir)["values"];
-        var mb = values?["folderCacheMB"]?.GetValue<double>() ?? 256;
-        Cache.BudgetBytes = (long)(Math.Clamp(mb, 16, 4096) * 1024 * 1024);
+        var mb = Math.Clamp(values?["folderCacheMB"]?.GetValue<double>() ?? 256, 16, 4096);
+        // In the background (docs/plans/49-PLAN-background-and-tray.md 3.1, 3.2, 3.5): kept running, started with Windows,
+        // and without a window a budget of its own, no larger than the normal one.
+        StartWithWindows = values?["startWithWindows"]?.GetValue<bool>() == true;
+        KeepRunning = StartWithWindows || values?["keepRunning"]?.GetValue<bool>() == true;
+        var background = Math.Clamp(values?["backgroundCacheMB"]?.GetValue<double>() ?? 64, 16, mb);
+        Cache.BudgetBytes = (long)((windows.Count == 0 && KeepRunning ? background : mb) * 1024 * 1024);
+        if (readAhead is not null) readAhead.Paused = windows.Count == 0;
+        if (Profile == ProfileStore.Default) Startup.Sync(StartWithWindows);
         Cache.CacheNetwork = values?["cacheNetwork"]?.GetValue<bool>() != false;
         Shell.Archives.On = values?["archivesAsFolders"]?.GetValue<bool>() == true;
         Diagnostics.On = Diagnostics.Available && values?["investigateProblems"]?.GetValue<bool>() != false;   // plan 47 3.9
@@ -134,6 +141,11 @@ sealed class AppHost : ApplicationContext
     }
 
     int helperMinutes = 5;
+
+    /// <summary>The settings keepRunning and startWithWindows (which implies it): the last window closed, the process stays
+    /// (plan 49 3.1, 3.2).</summary>
+    public bool KeepRunning { get; private set; }
+    public bool StartWithWindows { get; private set; }
 
     /// <summary>The elevated helper as every window uses it (docs/plans/executed/31-PLAN-elevated-helper-tasks.md 3.3): one UAC
     /// start, kept for the minutes of the setting helperMinutes after its last operation; every window is told whether
@@ -509,8 +521,10 @@ sealed class AppHost : ApplicationContext
         {
             foreach (var window in shown.OfType<MainForm>()) window.Tell(new JsonObject { ["event"] = "folderChanged", ["folder"] = folder });
         });
+        var fromBackground = windows.Count == 0;
         windows.Add(w);
         recent.Add(w);
+        if (fromBackground) ConfigureCache();   // the normal budget again, read ahead on (plan 49 3.5)
         w.Activated += (_, _) =>
         {
             recent.Remove(w);
@@ -620,8 +634,74 @@ sealed class AppHost : ApplicationContext
                     if (s.Get(Profile) is { } me && s.Listed.Any(p => p.Number != Profile && ProfileProcesses.Running(p.Number))) me.WasOpen = false;
                 });
             listers?.Dispose();   // the plugin helper goes too
-            ExitWhenOperationsDone();
+            if (KeepRunning && !exiting) InBackground();
+            else ExitWhenOperationsDone();
         }
+    }
+
+    // ---------- In the background (docs/plans/49-PLAN-background-and-tray.md) ----------
+
+    // Without a window (3.5): the cache cut to its background budget, read ahead paused, what .NET keeps given back to
+    // Windows. A window opening (Open) sets the normal budget again.
+    void InBackground()
+    {
+        Diagnostics.Note("app.background", "cacheBytes", Cache.Info().Bytes);
+        ConfigureCache();
+        GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        GC.WaitForPendingFinalizers();
+        SetProcessWorkingSetSize(System.Diagnostics.Process.GetCurrentProcess().Handle, -1, -1);
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    static extern bool SetProcessWorkingSetSize(IntPtr process, nint min, nint max);
+
+    bool exiting;
+
+    /// <summary>The work that Exit stops (3.4): the file operations running, as a line each.</summary>
+    public List<string> RunningWork() => [.. FileOps.All.Where(o => !o.Finished).Select(o =>
+    {
+        var what = o.Kind switch { "copy" => "Copying", "move" => "Moving", "delete" or "deletePermanent" => "Deleting", _ => o.Kind };
+        var first = o.Ids.FirstOrDefault();
+        var done = o.Total > 0 ? $", {100L * o.Done / o.Total}% done" : "";
+        return $"{what} {o.Items} item{(o.Items == 1 ? "" : "s")}{(first is null ? "" : $" ({Path.GetFileName(first.TrimEnd('\\'))}{(o.Items > 1 ? ", ..." : "")})")}{done}";
+    })];
+
+    /// <summary>Asks before Exit when work runs (3.4): the work listed, per profile; true for Stop and close. Don't close
+    /// is the default: Enter, Escape and closing the question answer it.</summary>
+    public bool ConfirmExit(IWin32Window? owner, IReadOnlyList<(string Profile, List<string> Work)> work)
+    {
+        var busy = work.Where(w => w.Work.Count > 0).ToList();
+        if (busy.Count == 0) return true;
+        var lines = busy.SelectMany(w => (busy.Count > 1 ? [$"{w.Profile}:"] : Array.Empty<string>()).Concat(w.Work.Select(l => (busy.Count > 1 ? "    " : "") + "- " + l)));
+        return AskForm.Answer(this, owner, new AskForm.Question
+        {
+            Sign = AskForm.Sign.Warning, Heading = "Work is running",
+            Text = "These will be stopped when you go on:\n\n" + string.Join("\n", lines),
+            Buttons = [(null, "Don't close", null), ("stop", "Stop and close", null)],
+        }) == "stop";
+    }
+
+    /// <summary>Exit (3.4): this profile ends, windows open or not: its windows closed as by hand (their projects closed),
+    /// its file operations stopped, then the process. `ask`: the warning first when work runs (false: asked already).</summary>
+    public async void Exit(IWin32Window? owner = null, bool ask = true)
+    {
+        if (ask && !ConfirmExit(owner, [(ProfileName, RunningWork())])) return;
+        exiting = true;
+        Diagnostics.Note("app.exit", "windows", windows.Count, "running", FileOps.All.Count(o => !o.Finished));
+        foreach (var w in windows.ToList()) w.Close();
+        await FileOps.CancelAll(TimeSpan.FromSeconds(10));
+        ExitThread();
+    }
+
+    /// <summary>The tray icon, when this process shows it (Tray.cs).</summary>
+    public Tray? Tray { get; set; }
+
+    // The process ends: its tray icon goes at once (else it stays in the tray until the mouse passes over it).
+    protected override void ExitThreadCore()
+    {
+        Tray?.Dispose();
+        Tray = null;
+        base.ExitThreadCore();
     }
 
     // The last window closed (docs/plans/02-PLAN-ui-technology.md 3.9): the process ends, but not while file operations
@@ -1001,6 +1081,13 @@ sealed class AppHost : ApplicationContext
                 switch (msg["op"]?.GetValue<string>())
                 {
                     case "close": CloseProfile(); break;
+                    // The tray of another profile's process (plan 49 3.3, 3.4).
+                    case "exit": Exit(ask: msg["ask"]?.GetValue<bool>() != false); break;
+                    case "newWindow": Launch([], shift: windows.Count > 0); break;
+                    case "work":
+                        await writer.WriteLineAsync(new JsonObject { ["name"] = ProfileName,
+                            ["work"] = new JsonArray([.. RunningWork().Select(l => (JsonNode?)l)]) }.ToJsonString());
+                        break;
                     case "profileChanged": TellProfile(); break;
                     case "removeDeleted": _ = ProfileProcesses.RemoveDeleted(TopDir); break;
                     default:

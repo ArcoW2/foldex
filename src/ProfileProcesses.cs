@@ -25,12 +25,14 @@ static class ProfileProcesses
         return true;
     }
 
-    /// <summary>Starts the profile's process (it asks its password itself).</summary>
-    public static void Start(int profile)
+    /// <summary>Starts the profile's process (it asks its password itself); `background`: without a window (started with
+    /// Windows, docs/plans/49-PLAN-background-and-tray.md 3.6).</summary>
+    public static void Start(int profile, bool background = false)
     {
         var info = new ProcessStartInfo(Exe) { UseShellExecute = false };
         info.ArgumentList.Add("--profile");
         info.ArgumentList.Add(profile.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        if (background) info.ArgumentList.Add(Startup.Switch);
         using var _ = Process.Start(info);
     }
 

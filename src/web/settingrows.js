@@ -8,7 +8,7 @@
 // The tabs of the settings window, each with its groups in order: the app itself, the panes, what is in them, and
 // searching and scraps.
 const SETTING_TABS = [
-  ['App', ['Theme', 'Fonts', 'Mouse', 'Ribbon', 'Status line', 'Memory', 'Administrator rights', 'Advanced']],
+  ['App', ['Theme', 'Fonts', 'Mouse', 'Ribbon', 'Status line', 'Start', 'Memory', 'Administrator rights', 'Advanced']],
   ['Panes', ['Colours', 'Behaviour', 'New panes', 'Scrollbars']],
   ['Contents', ['Rows', 'Columns', 'Highlights', 'Trees', 'Items', 'Thumbnails', 'Preview']],
   ['Search and scrap', ['Search bar', 'Find']],
@@ -41,6 +41,13 @@ const SETTING_ROWS = [
     hint: 'A debug build only. Foldex keeps a record of what happens in trees, listings and histories; Ctrl+Alt+Shift+D writes it with a snapshot of its state to Diagnostics in the data folder; a wrong state Foldex catches itself writes one too; Ctrl+Alt+Shift+L starts a log of every event, click and key, Ctrl+Alt+Shift+O stops it.' },
   { tab: 'App', group: 'Administrator rights', name: 'helperMinutes', kind: 'range', range: [0, 120, 1], unit: ' min', title: 'Keep the elevated helper',
     hint: 'After its last task (List as administrator, Take ownership, a symbolic link without developer mode) the helper stays this long, so the next task does not ask Windows again; 0: ended after each task. While it runs, a shield shows at the right of the tabs of the ribbon; a click on it ends it at once.' },
+  // In the background (docs/plans/49-PLAN-background-and-tray.md 3.1, 3.2, 3.5).
+  { tab: 'App', group: 'Start', name: 'keepRunning', kind: 'toggle', title: 'Keep running without a window',
+    hint: 'Closing the last window closes its project, but Foldex keeps running in the background, so the next start opens at once. Exit Foldex in the tray icon ends it.' },
+  { tab: 'App', group: 'Start', name: 'startWithWindows', kind: 'toggle', title: 'Start with Windows',
+    hint: 'Foldex starts when you log on, in the background, without a window, with the profiles that were open (not those with a password). It keeps running too.' },
+  { tab: 'App', group: 'Memory', name: 'backgroundCacheMB', kind: 'range', range: [16, 4096, 16], unit: ' MB', title: 'Folder cache without a window',
+    hint: 'How much of the folder cache stays while Foldex runs in the background without a window; the rest is given back to Windows. A window opening lets it grow again.' },
   { tab: 'App', group: 'Memory', name: 'cacheNetwork', kind: 'toggle', title: 'Cache network shares',
     hint: 'On: folders on network shares are kept after they are shown, read ahead, and checked again when shown again. Off: they are kept only while shown, and read anew when opened again. Either way their changes come in item by item, as on a local drive.' },
   { tab: 'App', group: 'Fonts', name: 'appFont', kind: 'font', title: 'Window font',

@@ -106,13 +106,16 @@ sealed class ReadAhead : IDisposable
     /// <summary>Folders read ahead so far (for the tests and the settings window).</summary>
     public int Done;
 
+    /// <summary>No folders read ahead while Foldex runs without a window (docs/plans/49-PLAN-background-and-tray.md 3.5).</summary>
+    public volatile bool Paused;
+
     void Run()
     {
         var tried = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         while (!stopping)
         {
             Thread.Sleep(1000);
-            if (cache.Busy || !cache.Room()) continue;
+            if (Paused || cache.Busy || !cache.Room()) continue;
             var next = Next(tried);
             if (next is null) { tried.Clear(); Thread.Sleep(30_000); continue; }   // all done: look again later
             tried.Add(next);
