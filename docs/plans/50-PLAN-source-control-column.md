@@ -26,9 +26,9 @@ folder is in by looking upward for `.git` or `.svn`, then asks `git status` or `
 letters, with the folder roll-up the Git column already has. Every column of a column set gets a Show when: filter
 lines, written and worked out as a filter's (any field, And, Or, Not, brackets), edited with the same editor as
 Manage colouring's. A column with them is shown while at least one of the pane's items passes, a scrap's and a search
-result's included; no lines: always shown. Two new filter fields make the folder conditions:
-Source control system (the system of the working copy an item lies in) and Folder or above holds (an item named ... in the item's folder or a
-folder above it). The shipped sets move to the new column, shown when an item is in source control. The old id `git`
+result's included; no lines: always shown. Two new filter fields make the folder conditions: Source control
+system (the system of the working copy an item lies in) and Folder or above holds (an item named ... in the item's
+folder or a folder above it). The shipped sets move to the new column, shown when an item is in source control. The old id `git`
 is read as `scm` wherever it is saved.
 
 ## Status
