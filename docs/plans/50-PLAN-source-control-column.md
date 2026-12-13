@@ -204,6 +204,9 @@ In `columnsets.json` a column's `"showWhen": [lines]`, each line as in `filters.
 generic columns (plan 11 3.2) are a copy of a set's, so they carry it too. Select columns (plan 28 3.7) lists a column
 whose filter does not pass among the shown ones, marked "(not here)", so it is not added a second time.
 
+The combo box, the group box and the splitter are the choice group of plan 51 (`choicegroup.js`), shared with the
+other windows where a choice brings fields.
+
 What can be: Manage sets stays a modal floating window (plan 14 3.7); the group box is part of it, not a window.
 
 ### 3.5 The id
