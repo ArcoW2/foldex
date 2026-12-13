@@ -29,7 +29,7 @@ gets a Show when beside it: Always (the default) or Filter: filter lines, writte
 field, And, Or, Not, brackets), edited in Manage sets in a group box under the column whose header is the Show when
 choice itself, with a splitter under it to size it. A shown column with a filter is shown while at least one of the
 pane's items passes, a scrap's and a search result's included. New filter fields make the folder conditions: Source
-control system (the system of the working copy an item lies in), and Folder holds, Parent holds and Above holds (an
+control system (the system of the working copy an item lies in), and Folder holds, Parent folder holds and A folder above holds (an
 item named ... in the item's folder, the folder above it, or any folder above it), joined with Or where more than one
 is wanted. The shipped sets move to the new column, shown when an item is in source control. The old id `git` is read
 as `scm` wherever it is saved.
@@ -45,7 +45,7 @@ as `scm` wherever it is saved.
 | SVN status | `svn status --xml` into the same letters and folder roll-up; externals and locks | 3.3; 6.1 |
 | Show when | Per column of a set: Always or Filter; shown while any item of the pane passes | 3.4; 6.2 |
 | Show when in Manage sets | The choice in the column's row; Filter: the group box with the lines, its splitter | 3.4; 6.3 |
-| New filter fields | Source control system (Git, SVN); Folder holds, Parent holds, Above holds | 3.6; 6.2 |
+| New filter fields | Source control system (Git, SVN); Folder holds, Parent folder holds, A folder above holds | 3.6; 6.2 |
 | Id `scm` | The column renamed; `git` read as `scm` in sets, sorts, filters, colourings, panes | 3.5; 6.4 |
 | Two words in a filter | `in` true when any of the item's words is in the list | 3.6 |
 | Shipped sets | The colourings and the column set on the new column, Show when in source control | 3.7; 6.4 |
@@ -149,8 +149,8 @@ An empty folder has no items, so a column with lines is not shown there.
 |---|---|
 | The pane shows anything in source control | `Source control has a value` |
 | The folder holds a project file | `Files, Name matches *.csproj;*.dproj` |
-| A folder above holds a `.sln` | `Above holds *.sln` |
-| The folder or one above holds a `.sln` | `Folder holds *.sln` Or `Above holds *.sln` |
+| A folder above holds a `.sln` | `A folder above holds *.sln` |
+| The folder or one above holds a `.sln` | `Folder holds *.sln` Or `A folder above holds *.sln` |
 | The folder holds a project file, also in a scrap | `Folder holds *.csproj;*.dproj` |
 | Any item has a value in this column (Date taken) | `Date taken has a value` |
 | Pictures are shown | `Files, Extension matches jpg;jpeg;heic` |
@@ -166,11 +166,11 @@ the start, its cells empty until their values come. By the fields the lines test
 | Fields | Known | The column |
 |---|---|---|
 | In the listing (Name, Extension, Size, the dates, Attributes, Full path, ...) | with the listing | decided at the first draw |
-| Source control system, Folder holds, Parent holds, Above holds | with the listing: the host adds them to its answer (3.2), kept per folder | decided at the first draw |
+| Source control system, Folder holds, Parent folder holds, A folder above holds | with the listing: the host adds them to its answer (3.2), kept per folder | decided at the first draw |
 | Source control (the letters), Windows' properties | after `git status` / `svn status`, or per row in view | decided when read; then kept |
 
 The second row costs, per folder of the pane: for Folder holds, nothing in a list (its listing has the names), one
-look in the folder for a scrap's or a search's items; for Parent holds one look; for Source control system and Above
+look in the folder for a scrap's or a search's items; for Parent folder holds one look; for Source control system and Above
 holds one look per folder up to the drive or share; each on the listing's own thread, before the listing is answered; kept per folder in the folder cache
 (plan 24) with the listing, so a folder read from the cache has it at once [not yet measured: the time of the look on a
 local disk and on a share]. On a share that is not reachable the listing waits as it does now (`NetworkGuard`).
@@ -238,12 +238,12 @@ Filter-only fields (as Full path and Contents are: in filters, colourings and Sh
   in one, changed or not; no value outside one. `Source control system has a value` is "in source control". From the
   upward look made with the listing (3.2): no `git` or `svn` started for it.
 - **Folder holds**: the item's own folder holds a file or folder whose name matches.
-- **Parent holds**: the folder above the item's folder holds one.
-- **Above holds**: any folder above the item's folder, up to the drive or share, holds one.
+- **Parent folder holds**: the folder above the item's folder holds one.
+- **A folder above holds**: any folder above the item's folder, up to the drive or share, holds one.
 
 The three Holds fields take wildcards (`;` between them) as their condition, matched against the names of the files
 and folders there, hidden ones included (`.git`, `.svn` are hidden). Not, Or and brackets join them as any line: "this
-folder or any above it" is `Folder holds` Or `Above holds`, which costs no more than one field doing both would (the
+folder or any above it" is `Folder holds` Or `A folder above holds`, which costs no more than one field doing both would (the
 same looks, each kept per folder), so there is no such field. Every item of a folder gets the same answer, so in a
 filter they keep or drop a folder's items together (all files of folders holding a `.csproj`). They are looked up by
 the host with the listing, for the patterns the pane's Show when, filter and colouring use, and kept with the listing
@@ -274,7 +274,7 @@ in the folder cache (3.4); a change in a folder looked at (the watcher) looks ag
 - No shift: a list going into a working copy with the shipped set has the column at its first draw, before the letters
   come; a folder read from the folder cache the same; lines with a slow field bring the column in once, and at the
   next visit at the first draw.
-- The new fields: Source control system in a Git, an SVN and a plain folder; Folder holds, Parent holds and Above
+- The new fields: Source control system in a Git, an SVN and a plain folder; Folder holds, Parent folder holds and Above
   holds each with the name in the folder, its parent, a folder higher up, and nowhere; a hidden `.git`; two joined with
   Or; Folder holds for a scrap's items from two folders.
 - Filters: `in` with two words on an item.
@@ -316,12 +316,18 @@ shows the column, also in an empty folder. The time of the upward look: [not yet
 
 ### 6.3 Manage sets
 
+The column chosen marks its two lines only, not its Show when box, so the field with the focus in the box shows as
+anywhere (asked after the first build).
+
 Show when is a combo box on a column's second line; Filter draws the box under the column with `choicegroup.js` (plan
 51's choice group, built here: the row, the box headed by the same combo box, the splitter for a list) and the line
 editor of `filterlines.js`, loaded by `columnsets.html` with `filters.js`. Differs from 3.4: only the chosen column's box
 edits (its lines, arrows, Add, Remove, Lines from filter..., the editor); another column's box shows its lines in short,
 and a click on it chooses that column. Removing the last line makes it Always (a column set keeps no empty Show when).
 The box's height is kept per set and column with the Manage sets pane (`boxHeights`, as its `split`).
+
+The Holds fields are titled Folder holds, Parent folder holds and A folder above holds, so typing "folder" finds all
+three (asked after the first build).
 
 ### 6.4 The id and the shipped sets
 
@@ -332,7 +338,7 @@ control; your order and your folders' choices naming Git follow it, unless you h
 ### 6.5 Tests
 
 `SourceControlTests` (Git letters with a conflict and a rename; SVN with an external, locks, a missing file, ignored,
-from a lower folder; nesting both ways and `.git` as a file; Folder, Parent and Above holds, a hidden name);
+from a lower folder; nesting both ways and `.git` as a file; Folder, Parent and A folder above holds, a hidden name);
 `FiltersTests.FolderFactsTwoWordsAndTheOldId`; `ColumnsTests.ShowWhenLeavesOutAColumnNoItemOfThePanePasses`; the column
 set tests for the renamed set and the old id. The full suite: 403 of 403 passed. The SVN test ran (svn 1.9.4 here); it
 writes a line and passes when `svn` or `svnadmin` is not on PATH. Not checked by hand yet: see Status.

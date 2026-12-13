@@ -20,7 +20,7 @@
 //   bool:  { op: 'true' | 'false' | 'has' | 'none' }
 //   attrs: { op: 'attrs', attrs: { R: 'has' | 'not', ... } }   (a letter of the Attributes column: R H S A C E L O)
 //   list:  { op: 'in' | 'has' | 'none', values: [...] }       (Source control: its words; Source control system)
-//   holds: { op: 'wild', text }                               (Folder holds, Parent holds, Above holds: names there)
+//   holds: { op: 'wild', text }                               (Folder holds, Parent folder holds, A folder above holds)
 //   flag:  { op: 'has' | 'none' }                             (GPS)
 
 // The attributes as the Attributes column writes them (ShellListing.Attributes), with their names. Z is Foldex's own:
@@ -55,7 +55,7 @@ const filterInside = line => !!line.inside && line.folders !== false && InsideFi
 // folder above it holds.
 const FilterOnlyFields = [{ id: 'contents', title: 'Contents', kind: 'contents' }, { id: 'fullPath', title: 'Full path', kind: 'text' },
   { id: 'scmSystem', title: 'Source control system', kind: 'list' }, { id: 'folderHolds', title: 'Folder holds', kind: 'holds' },
-  { id: 'parentHolds', title: 'Parent holds', kind: 'holds' }, { id: 'aboveHolds', title: 'Above holds', kind: 'holds' }];
+  { id: 'parentHolds', title: 'Parent folder holds', kind: 'holds' }, { id: 'aboveHolds', title: 'A folder above holds', kind: 'holds' }];
 const HoldsFields = new Set(['folderHolds', 'parentHolds', 'aboveHolds']);
 // The source control states as words (the column shows their letters; filters and colourings test the words; plan 50
 // 3.1), and the systems.

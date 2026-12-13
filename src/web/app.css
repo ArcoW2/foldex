@@ -1509,6 +1509,10 @@ dialog.pick-column { width: 26em; }
 /* The choice group (choicegroup.js; plan 51 3.1, plan 50 3.4): a label and its choice as a row; or a group box whose
    header is that label and choice, the fields it brings inside; a splitter under a box that holds a list. */
 .cg-row { display: inline-flex; align-items: center; gap: 4px; }
+/* The column chosen in Manage sets: its two lines marked, not its Show when box, so the field with the focus in the box
+   shows as it does anywhere. */
+.cs-colrow.selected { background: none; }
+.cs-colrow.selected > .cs-line { background: var(--select); margin: 0 -6px; padding: 0 6px; }
 .cg-wrap { display: flex; flex-direction: column; margin: 4px 0 2px; }
 .cg-box { display: flex; flex-direction: column; gap: 4px; min-height: 0; margin: 4px 0 2px; padding: 4px 8px 6px;
   border: 1px solid var(--border); border-radius: 4px; }
