@@ -27,10 +27,11 @@ letters, with the folder roll-up the Git column already has. Every column of a c
 gets a Show when beside it: Always (the default) or Filter: filter lines, written and worked out as a filter's (any
 field, And, Or, Not, brackets), edited in Manage sets in a group box under the column whose header is the Show when
 choice itself, with a splitter under it to size it. A shown column with a filter is shown while at least one of the
-pane's items passes, a scrap's and a search result's included. Two new filter fields make the folder conditions: Source control
-system (the system of the working copy an item lies in) and Folder or above holds (an item named ... in the item's
-folder or a folder above it). The shipped sets move to the new column, shown when an item is in source control. The
-old id `git` is read as `scm` wherever it is saved.
+pane's items passes, a scrap's and a search result's included. New filter fields make the folder conditions: Source
+control system (the system of the working copy an item lies in), and Folder holds, Parent holds and Above holds (an
+item named ... in the item's folder, the folder above it, or any folder above it), joined with Or where more than one
+is wanted. The shipped sets move to the new column, shown when an item is in source control. The old id `git` is read
+as `scm` wherever it is saved.
 
 ## Status
 
@@ -48,7 +49,7 @@ old id `git` is read as `scm` wherever it is saved.
 | SVN status | `svn status` into the same letters and folder roll-up; externals and locks | Find the system | 3.3 |
 | Show when | Per column of a set: Always or Filter; shown while any item of the pane passes | -- | 3.4 |
 | Show when in Manage sets | The choice in the column's row; Filter: the group box with the lines, its splitter | Show when | 3.4 |
-| New filter fields | Source control (Git, SVN); Folder or above holds | Find the system | 3.6 |
+| New filter fields | Source control system (Git, SVN); Folder holds, Parent holds, Above holds | Find the system | 3.6 |
 | Id `scm` | The column renamed; `git` read as `scm` in sets, sorts, filters, colourings, panes | -- | 3.5 |
 | Two words in a filter | `in` true when any of the item's words is in the list | Letters | 3.6 |
 | Shipped sets | The colourings and the column set on the new column, Show when in source control | Id `scm`; Show when | 3.7 |
@@ -123,7 +124,7 @@ when beside it. Shown off: never shown, whatever Show when says; so Show when ha
 Always (the default: shown, as now) or Filter (shown when the filter lets it, below).
 
 **What it is.** Filter lines, as a filter's (plan 32 3.1, 3.2): any field Foldex has (its own columns, Windows'
-properties, the filter-only fields such as Full path, and the two of 3.6), each line for folders, files or both, with
+properties, the filter-only fields such as Full path, and those of 3.6), each line for folders, files or both, with
 And, Or, Not and brackets, worked out as a filter is (`filters.js`). Filter with no lines yet: shown, as Always. They
 are written in place, in the column set, as a colouring's lines are in its set (plan 46), not a kept filter named by
 it.
@@ -145,7 +146,9 @@ An empty folder has no items, so a column with lines is not shown there.
 |---|---|
 | The pane shows anything in source control | `Source control has a value` |
 | The folder holds a project file | `Files, Name matches *.csproj;*.dproj` |
-| The folder or one above holds a `.sln` | `Folder or above holds *.sln` |
+| A folder above holds a `.sln` | `Above holds *.sln` |
+| The folder or one above holds a `.sln` | `Folder holds *.sln` Or `Above holds *.sln` |
+| The folder holds a project file, also in a scrap | `Folder holds *.csproj;*.dproj` |
 | Any item has a value in this column (Date taken) | `Date taken has a value` |
 | Pictures are shown | `Files, Extension matches jpg;jpeg;heic` |
 
@@ -160,11 +163,12 @@ the start, its cells empty until their values come. By the fields the lines test
 | Fields | Known | The column |
 |---|---|---|
 | In the listing (Name, Extension, Size, the dates, Attributes, Full path, ...) | with the listing | decided at the first draw |
-| Source control system, Folder or above holds | with the listing: the host adds them to its answer (3.2), kept per folder | decided at the first draw |
+| Source control system, Folder holds, Parent holds, Above holds | with the listing: the host adds them to its answer (3.2), kept per folder | decided at the first draw |
 | Source control (the letters), Windows' properties | after `git status` / `svn status`, or per row in view | decided when read; then kept |
 
-The second row costs a look upward from the folder: a test for `.git`, `.svn` or the pattern in each folder up to the
-drive or share, on the listing's own thread, before the listing is answered; kept per folder in the folder cache
+The second row costs, per folder of the pane: for Folder holds, nothing in a list (its listing has the names), one
+look in the folder for a scrap's or a search's items; for Parent holds one look; for Source control system and Above
+holds one look per folder up to the drive or share; each on the listing's own thread, before the listing is answered; kept per folder in the folder cache
 (plan 24) with the listing, so a folder read from the cache has it at once [not yet measured: the time of the look on a
 local disk and on a share]. On a share that is not reachable the listing waits as it does now (`NetworkGuard`).
 
@@ -218,23 +222,29 @@ checked whether any macro API takes a column id]. They are written back as `scm`
 `x.git` becomes `x.scm` (its letters) and `x.scmSystem`; the message `op: 'git'` becomes `op: 'scm'`; `GitStatus`
 becomes `SourceControl` with Git and SVN as two readers.
 
-### 3.6 Filters: the words and two new fields
+### 3.6 Filters: the words and new fields
 
 Filters, colourings and Show when test the words, as now: the field Source control's values are the words of 3.1
 (Locked and External among them). An item can have two words (`Modified`, `Locked`), so the list kind's `in` holds when
 any of the item's words is in the line's list: `in Locked` finds every locked file, changed or not; `in Modified`
 finds a modified file whether locked or not.
 
-Two filter-only fields (as Full path and Contents are: in filters, colourings and Show when, not columns):
+Filter-only fields (as Full path and Contents are: in filters, colourings and Show when, not columns):
 
 - **Source control system** (a list: Git, SVN): the system of the working copy the item lies in (3.2), for every item
   in one, changed or not; no value outside one. `Source control system has a value` is "in source control". From the
   upward look made with the listing (3.2): no `git` or `svn` started for it.
-- **Folder or above holds** (its condition: wildcards, `;` between them): the item's folder or any folder above it, up
-  to the drive or share, holds a file or folder whose name matches. Looked up by the host with the listing, for the
-  patterns the pane's Show when and filters use (one test per folder up the path), and kept with the listing in the
-  folder cache (3.4). For the item's own folder alone a Name line
-  does it (`Name matches *.csproj` passes for that item, so the pane shows the column).
+- **Folder holds**: the item's own folder holds a file or folder whose name matches.
+- **Parent holds**: the folder above the item's folder holds one.
+- **Above holds**: any folder above the item's folder, up to the drive or share, holds one.
+
+The three Holds fields take wildcards (`;` between them) as their condition, matched against the names of the files
+and folders there, hidden ones included (`.git`, `.svn` are hidden). Not, Or and brackets join them as any line: "this
+folder or any above it" is `Folder holds` Or `Above holds`, which costs no more than one field doing both would (the
+same looks, each kept per folder), so there is no such field. Every item of a folder gets the same answer, so in a
+filter they keep or drop a folder's items together (all files of folders holding a `.csproj`). They are looked up by
+the host with the listing, for the patterns the pane's Show when, filter and colouring use, and kept with the listing
+in the folder cache (3.4); a change in a folder looked at (the watcher) looks again.
 
 ### 3.7 Shipped sets
 
@@ -261,8 +271,9 @@ Two filter-only fields (as Full path and Contents are: in filters, colourings an
 - No shift: a list going into a working copy with the shipped set has the column at its first draw, before the letters
   come; a folder read from the folder cache the same; lines with a slow field bring the column in once, and at the
   next visit at the first draw.
-- The new fields: Source control system in a Git, an SVN and a plain folder; Folder or above holds for the folder
-  itself, a folder above, none.
+- The new fields: Source control system in a Git, an SVN and a plain folder; Folder holds, Parent holds and Above
+  holds each with the name in the folder, its parent, a folder higher up, and nowhere; a hidden `.git`; two joined with
+  Or; Folder holds for a scrap's items from two folders.
 - Filters: `in` with two words on an item.
 - Reading `git` as `scm`: a column set, a filter line and a colouring line with `git` load and work.
 - By hand: a real SVN working copy and a real Git repository, the hint, the colours of the shipped set in each theme;
