@@ -35,12 +35,51 @@ static class SourceControl
     }
 
     /// <summary>{ system, status: { name: letters } } for the items of `folder` that have a state; null outside a
-    /// working copy or without the system's command-line tool.</summary>
+    /// working copy or without the system's command-line tool. Outside a working copy, the folders in it that are the
+    /// top of one (a `.git` or `.svn` of their own) get the state of what is under them, as a folder in a working copy
+    /// does, each with its own system: { system: null, systems: { name: system }, status }; null when there are none.</summary>
     public static JsonObject? Of(string folder)
     {
-        if (Find(folder) is not var (system, _)) return null;
+        if (Find(folder) is not var (system, _)) return TopsIn(folder);
         var status = system == "git" ? GitOf(folder) : SvnOf(folder);
         return status is null ? null : new JsonObject { ["system"] = system, ["status"] = status };
+    }
+
+    // The working copies whose top is a folder of `folder` (itself in none): each one's state from its own status.
+    static JsonObject? TopsIn(string folder)
+    {
+        var systems = new JsonObject();
+        var status = new JsonObject();
+        IEnumerable<string> dirs;
+        try { dirs = Directory.EnumerateDirectories(folder).ToList(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+        foreach (var dir in dirs)
+        {
+            var git = Path.Combine(dir, ".git");
+            var system = Directory.Exists(git) || File.Exists(git) ? "git" : Directory.Exists(Path.Combine(dir, ".svn")) ? "svn" : null;
+            if (system is null) continue;
+            var name = Path.GetFileName(dir);
+            systems[name] = system;
+            var under = (system == "git" ? GitOf(dir) : SvnOf(dir))?.Select(kv => kv.Value!.GetValue<string>()[0])
+                .Where(c => c is not (' ' or 'I' or 'X' or 'L')).ToHashSet();
+            if (under is { Count: > 0 }) status[name] = FolderStatus(under).ToString();
+        }
+        return systems.Count == 0 ? null : new JsonObject { ["system"] = null, ["systems"] = systems, ["status"] = status };
+    }
+
+    // The answers given, per folder (lower case): a folder shown again gets the one it had at once, then the new one
+    // (MainForm's op scm).
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, JsonObject?> known = new();
+
+    /// <summary>The answer `Of` gave `folder` last; false when it was never asked.</summary>
+    public static bool Known(string folder, out JsonObject? found) => known.TryGetValue(folder.ToLowerInvariant(), out found);
+
+    /// <summary>`Of`, kept for the next time the folder is asked.</summary>
+    public static JsonObject? OfAndKeep(string folder)
+    {
+        var found = Of(folder);
+        known[folder.ToLowerInvariant()] = found;
+        return found;
     }
 
     // ---------- What a folder holds (3.6: the fields Folder holds, Parent holds, Above holds) ----------

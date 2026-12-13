@@ -357,6 +357,26 @@ function openManageFilters(paneId = null) {
 
 // What its page is sent: the kept sets, the fields there are (Foldex's own columns and Windows' properties, with their
 // filter kind and whether they are slow), the pane it is for with its set.
+// A folder's source control letters anew, after the ones kept from before were drawn (MainForm's op scm): every item of
+// that folder in this page's views that had them takes these; a view whose letters changed sorts, filters or draws again.
+function scmFreshCame(m) {
+  for (const v of views.values()) {
+    if (isPaged(v) || !(v instanceof ListView || v instanceof TreeView)) continue;
+    const items = v instanceof TreeView ? v.allNodes() : v.all ?? [];
+    let changed = false;
+    for (const x of items) {
+      if (x.up || x.scm === undefined || !x.id || !same(folderOf(x.id), m.folder)) continue;
+      const scm = m.status?.[x.name] ?? null, system = m.systems?.[x.name] ?? m.system ?? null;
+      if (x.scm === scm && x.scmSystem === system) continue;
+      (x.scm = scm, x.scmSystem = system, changed = true);
+    }
+    if (!changed) continue;
+    if (v instanceof ListView && paneFilterFields(v.id).includes('scm')) { v.searchChanged(); continue; }
+    if (v instanceof ListView && v.cols.sort.some(s => s.id === 'scm')) v.entries.sort(v.comparer());
+    v.render();
+  }
+}
+
 // The fields a filter line can test, for a page with the line editor (filterlines.js).
 function filterFields() {
   const field = (id, title, kind) => ({ id, title, kind: filterKind(id, kind), slow: slowField(id) });
@@ -1966,7 +1986,7 @@ class TreeView {
       f.scmAsked = true;
       if (f.top) this.scmRootAsked = this.root;
       askHost({ op: 'scm', folder: f.id }).then(m => {
-        for (const c of f.top ? this.top : f.children ?? []) { c.scm = m.status?.[c.name] ?? null; c.scmSystem = m.system; }
+        for (const c of f.top ? this.top : f.children ?? []) { c.scm = m.status?.[c.name] ?? null; c.scmSystem = m.systems?.[c.name] ?? m.system; }
         this.render();
       });
     }
@@ -2191,7 +2211,7 @@ class ListView {
       askHost({ op: 'scm', folder: at }).then(m => {
         if (this.location !== at) return;
         // Every item of the folder (the filter, plan 32, may wait for those it does not show yet).
-        for (const x of this.all) if (!x.up) { x.scm = m.status?.[x.name] ?? null; x.scmSystem = m.system; }
+        for (const x of this.all) if (!x.up) { x.scm = m.status?.[x.name] ?? null; x.scmSystem = m.systems?.[x.name] ?? m.system; }
         if (paneFilterFields(this.id).includes('scm')) return this.searchChanged();
         if (this.cols.sort.some(s => s.id === 'scm')) this.entries.sort(this.comparer());
         this.render();
@@ -2214,7 +2234,7 @@ class ListView {
     for (const f of folders) {
       asked.add(f.toLowerCase());
       askHost({ op: 'scm', folder: f }).then(m => {
-        for (const x of this.all) if (!x.up && x.scm === undefined && same(folderOf(x.id), f)) { x.scm = m.status?.[x.name] ?? null; x.scmSystem = m.system; }
+        for (const x of this.all) if (!x.up && x.scm === undefined && same(folderOf(x.id), f)) { x.scm = m.status?.[x.name] ?? null; x.scmSystem = m.systems?.[x.name] ?? m.system; }
         if (paneFilterFields(this.id).includes('scm')) return this.searchChanged();
         this.render();
       });
@@ -5517,6 +5537,7 @@ const events = {
   columnsFailed(m) { status(`The column sets could not be written: ${m.error}`, true); },
   propList(m) { propListCame(m.list); },
   scm(m) { columnReply(m); },
+  scmFresh(m) { scmFreshCame(m); },
   // A pane's filter worked out by the host (plan 36 3.4, 3.7).
   filterResults(m) { columnReply(m); },
   // Folder sizes known or gone in the host (plan 37).

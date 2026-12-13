@@ -988,11 +988,19 @@ sealed class MainForm : Form
             {
                 // The source control letters of a folder's items (docs/plans/executed/50-PLAN-source-control-column.md 3.1 to 3.3).
                 var folder = msg["folder"]!.GetValue<string>();
+                JsonObject Answer(string kind, JsonObject? of) => new()
+                {
+                    ["event"] = kind, ["req"] = kind == "scm" ? msg["req"]?.DeepClone() : null, ["folder"] = folder,
+                    ["system"] = of?["system"]?.DeepClone(), ["systems"] = of?["systems"]?.DeepClone(), ["status"] = of?["status"]?.DeepClone(),
+                };
+                // Asked before: that answer at once, then the new one when git or svn has run (scmFresh), when it differs.
+                var had = Shell.SourceControl.Known(folder, out var before);
+                if (had) Post(Answer("scm", before));
                 // Off this thread, a share checked first (plan 24 3.8).
                 var found = Path.IsPathFullyQualified(folder) && await NetworkGuard.Reachable(folder)
-                    ? await OwnThread(() => Directory.Exists(folder) ? Shell.SourceControl.Of(folder) : null) : null;
-                Post(new JsonObject { ["event"] = "scm", ["req"] = msg["req"]?.DeepClone(), ["folder"] = folder,
-                    ["system"] = found?["system"]?.DeepClone(), ["status"] = found?["status"]?.DeepClone() });
+                    ? await OwnThread(() => Directory.Exists(folder) ? Shell.SourceControl.OfAndKeep(folder) : null) : null;
+                if (!had) Post(Answer("scm", found));
+                else if (!JsonNode.DeepEquals(before, found)) Post(Answer("scmFresh", found));
                 break;
             }
             case "folderFacts":
