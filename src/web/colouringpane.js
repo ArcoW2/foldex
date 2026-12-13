@@ -403,10 +403,13 @@ function drawEditor() {
 
 // ---------- The buttons at the bottom ----------
 
-// Opened for a pane: the set chosen used there, none there, or what it had when Manage colouring opened for it.
+// Opened for a pane: the set chosen used there, none there, or what it had when Manage colouring opened for it. Always:
+// the set chosen used in every pane of this window that can be coloured (its trees, lists and scraps).
 function drawBottom() {
   const set = chosenSet();
   manageEl.querySelector('.fl-bottom').replaceChildren(
+    button('Use in all panes', () => toWindow({ kind: 'applyAll', name: set.name }), !!set,
+      'Every tree, list and scrap of this window coloured by this set (other windows keep theirs)'),
     ...(pane ? [
       button(`Use in ${pane.title}`, () => toWindow({ kind: 'apply', id: pane.id, name: set.name }),
         !!set && pane.set !== set.name, `The pane ${pane.title} coloured by this set`),

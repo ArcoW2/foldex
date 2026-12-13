@@ -549,6 +549,10 @@ function colouringForPage(view, paneFirst = false) {
 async function colouringPageAsks(view, m) {
   switch (m.kind) {
     case 'apply': return setPaneColouring(m.id, m.name);
+    // Use in all panes: every pane of this window that can be coloured.
+    case 'applyAll':
+      for (const id of [...layout.panes.keys()].filter(colourable)) setPaneColouring(id, m.name);
+      return;
     case 'save':
       // A set renamed: the panes using it keep using it, by its new name (a pane of a page of its own told with the call).
       if (m.renamed) for (const [id, pane] of layout.panes) if (pane.colouring?.toLowerCase() === m.renamed[0].toLowerCase()) {
