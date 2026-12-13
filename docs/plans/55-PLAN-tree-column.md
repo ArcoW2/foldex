@@ -184,7 +184,7 @@ Built 2026-12-13 on branch `plan01-foundation`.
 a level + 12 + 6). The tree lines are put in its cell (still placed against the row, which they reach since Tree is at
 its start), so a colouring for Tree colours them (app.css: the lines and the expander in its text colour). Not in the
 filter fields, not in the Sort window, not in Add a column...; Select columns cannot hide it; the header shows no
-title for it; a drag of the column or group holding it does nothing and no column goes before it.
+title for it; a drag of the column or group holding it in a pane's header does nothing and no column goes before it.
 
 ### 6.2 Column groups, drawing and the header
 
@@ -209,7 +209,9 @@ A column dragged by its grip goes into the group it is dropped in: among a group
 when it has columns), that group; at a group's end (after its last column, or right after the line of an empty group)
 the mouse decides: more than 20 px into the list (the indent of a group's columns), into the group; further left,
 after it, in none; anywhere else, none. The drop line shows which (indented or not), also where the column is now
-when the drop changes its group (a column right under a group is dragged a little right to go in, left to go out). Each column has one grip at its left as high as all its lines. Every column
+when the drop changes its group (a column right under a group is dragged a little right to go in, left to go out). Tree
+has a grip too, for its two places only: dropped before everything it is the set's first column, in no group; dropped
+right under the first column group's line, that group's first column; anywhere else no line and nothing happens. Each column has one grip at its left as high as all its lines. Every column
 (not Tree, not a group) also has a Group choice (No group, or a group by its name as shown, else "Column group N"):
 chosen, it goes at the end of that group; No group, right after it. The arrows move as before; after every change
 `normalGroups` puts each group's columns right after it and Tree at the start. A column in a group has no box for its
