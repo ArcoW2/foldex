@@ -12,7 +12,7 @@ public class FiltersTests
     // hidden temp file, a drive.
     const string Setup = """
         const now = new Date(2026, 10, 17, 12, 0).getTime(), day = 86400e3;
-        const kinds = { name: 'text', size: 'size', modified: 'date', attributes: 'attrs', git: 'list', gps: 'flag',
+        const kinds = { name: 'text', size: 'size', modified: 'date', attributes: 'attrs', scm: 'list', scmSystem: 'list', gps: 'flag',
           'System.Photo.DateTaken': 'date', 'System.Image.HorizontalSize': 'number', ext: 'text', total: 'size' };
         const kindOf = id => kinds[id] ?? 'text';
         const items = [
@@ -173,17 +173,43 @@ public class FiltersTests
         Assert.Equal("\"temp\"", Run("filterHeadText({ temp: true, lines: [L({})] })").GetRawText());
     }
 
-    // A value not read yet (a property, the Git status): the item waits; a filter of before is Folders Or Files by name.
+    // A value not read yet (a property, the source control letters): the item waits; a filter of before is Folders Or Files by name.
     [Fact]
     public void WaitingForAValueAndAFilterOfBefore()
     {
         var r = Run("""
             [filterTestOf({ lines: [L({ field: 'System.Photo.DateTaken', cond: { op: 'has' } })] }, kindOf, now)({ name: 'a.jpg', folder: false }),
-             filterTestOf({ lines: [L({ field: 'git', cond: { op: 'in', values: ['Modified'] } })] }, kindOf, now)({ name: 'a.cs', folder: false, git: 'M' }),
+             filterTestOf({ lines: [L({ field: 'scm', cond: { op: 'in', values: ['Locked'] } })] }, kindOf, now)({ name: 'a.cs', folder: false, scm: 'ML' }),
              shown(filterOfPattern('*.txt')), filterHeadText(filterOfPattern('*.txt')), filterHeadText({ name: 'Sources', lines: [L({})] }),
              filterLineText(L({ not: true, folders: false, cond: { op: 'wild', text: '*.tmp' } }), id => id === 'name' ? 'Name' : id)]
             """);
         Assert.Equal("""["wait",true,["src","notes.txt","C:"],"Filter","Sources","Not Files, Name matches *.tmp"]""", r.GetRawText());
+    }
+
+    // The facts of an item's folder (docs/plans/50-PLAN-source-control-column.md 3.6): Source control system, Folder holds,
+    // Above holds, each waiting while not known; an item with two words; the old id git read as scm (3.5).
+    [Fact]
+    public void FolderFactsTwoWordsAndTheOldId()
+    {
+        var r = Run("""
+            (() => {
+              const facts = { scm: 'svn', holds: { 'folderHolds:*.csproj': true, 'aboveHolds:*.sln': false } };
+              const a = { name: 'a.cs', folder: false, facts, scm: 'ML' }, b = { name: 'b', folder: true, facts: { scm: null, holds: {} } },
+                c = { name: 'c.cs', folder: false };
+              const t = lines => [a, b, c].map(x => filterTestOf({ lines }, kindOf, now)(x));
+              return [
+                t([L({ field: 'scmSystem', cond: { op: 'has' } })]),
+                t([L({ field: 'scmSystem', cond: { op: 'in', values: ['SVN'] } })]),
+                t([L({ field: 'folderHolds', cond: { op: 'wild', text: '*.csproj' } })]),
+                t([L({ field: 'aboveHolds', cond: { op: 'wild', text: '*.sln' } }), L({ field: 'folderHolds', cond: { op: 'wild', text: '*.csproj' } }, 'or')]),
+                t([L({ field: 'scm', cond: { op: 'in', values: ['Modified'] } })]),
+                filterLineText(L({ field: 'aboveHolds', cond: { op: 'wild', text: '*.sln' } }), id => id),
+                gitToScm({ columns: [{ id: 'git' }], sort: [{ id: 'git' }], lines: [{ field: 'git' }], colourings: [{ columns: ['git', 'name'] }] }),
+              ];
+            })()
+            """);
+        Assert.Equal("""[[true,false,"wait"],[true,false,"wait"],[true,"wait","wait"],[true,"wait","wait"],[true,"wait","wait"],"aboveHolds *.sln",{"columns":[{"id":"scm"}],"sort":[{"id":"scm"}],"lines":[{"field":"scm"}],"colourings":[{"columns":["scm","name"]}]}]""",
+            r.GetRawText());
     }
 
     // The full path as one text (wildcards, a regex); folders that pass with what they hold, as deep as it goes, and

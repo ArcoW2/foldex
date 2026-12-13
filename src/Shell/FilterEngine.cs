@@ -6,8 +6,8 @@ namespace Foldex.Shell;
 /// <summary>
 /// The filter engine in the host (docs/plans/executed/36-PLAN-filter-results-in-cache.md 3.3): the page's own `filters.js`, run
 /// by Jint (it needs no page; its tests run it the same way), so a line means the same here as in the page. Items are
-/// the listing's entries with the values the set needs (Windows' properties as `props`, the Git status as `git`), read
-/// before they are tested, so nothing waits.
+/// the listing's entries with the values the set needs (Windows' properties as `props`, the source control letters as
+/// `scm`, the folder's facts as `facts`), read before they are tested, so nothing waits.
 /// </summary>
 static class FilterEngine
 {
@@ -53,9 +53,30 @@ static class FilterEngine
     // Per set (its JSON) its Contents lines: asked once, not for every folder a tree's look goes through.
     static readonly Dictionary<string, List<ContentsLine>> contentsOf = [];
 
-    /// <summary>What a set reads besides the listing: Windows' properties, the Git status, files' contents (read up to
-    /// `StartBytes`; 0: whole).</summary>
-    public sealed record Needs(IReadOnlyList<string> Props, bool Git, IReadOnlyList<ContentsLine> Contents, long StartBytes);
+    /// <summary>What a set reads besides the listing: Windows' properties, the source control letters, files' contents
+    /// (read up to `StartBytes`; 0: whole), the folder's facts (`Facts`: the Holds keys it tests; null: none needed;
+    /// docs/plans/50-PLAN-source-control-column.md 3.6). What is read per folder is kept in it for as long as it is used.</summary>
+    public sealed record Needs(IReadOnlyList<string> Props, bool Scm, IReadOnlyList<ContentsLine> Contents, long StartBytes,
+        IReadOnlyList<string>? Facts = null)
+    {
+        internal readonly Dictionary<string, (JsonObject? Scm, JsonObject? Facts)> PerFolder = new(StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The folder facts a set tests: the keys of its Holds lines ("aboveHolds:*.sln"), empty when it tests only
+    /// Source control system; null when it tests neither.</summary>
+    public static List<string>? FactsOf(JsonNode? set)
+    {
+        if (set?["lines"] is not JsonArray lines) return null;
+        List<string>? keys = null;
+        foreach (var line in lines)
+        {
+            var field = line?["field"]?.GetValue<string>();
+            if (field is "scmSystem") keys ??= [];
+            else if (field is "folderHolds" or "parentHolds" or "aboveHolds")
+                (keys ??= []).Add($"{field}:{line!["cond"]?["text"]?.GetValue<string>() ?? ""}");
+        }
+        return keys;
+    }
 
     /// <summary>The values a set needs put on entries of one folder (`paths` the entries' full paths): `props` (files
     /// only), `git`, `contents` (files only, per Contents line whether the file holds its text). Off the window's
@@ -73,10 +94,18 @@ static class FilterEngine
                 entries[k]["props"] = new JsonObject(needs.Props.Select(n => KeyValuePair.Create(n, mine?[n]?.DeepClone())));
             }
         }
-        if (needs.Git)
+        if (needs.Scm || needs.Facts is not null)
         {
-            var git = GitStatus.Of(folder);
-            foreach (var e in entries) e["git"] = git?[e["name"]!.GetValue<string>()]?.DeepClone();
+            (JsonObject? Scm, JsonObject? Facts) known;
+            lock (needs.PerFolder)
+                if (!needs.PerFolder.TryGetValue(folder, out known))
+                    needs.PerFolder[folder] = known = (needs.Scm ? SourceControl.Of(folder) : null,
+                        needs.Facts is null ? null : SourceControl.Facts(folder, needs.Facts));
+            foreach (var e in entries)
+            {
+                if (needs.Scm) e["scm"] = known.Scm?["status"]?[e["name"]!.GetValue<string>()]?.DeepClone();
+                if (known.Facts is not null) e["facts"] = known.Facts.DeepClone();
+            }
         }
         if (needs.Contents.Count > 0)
         {

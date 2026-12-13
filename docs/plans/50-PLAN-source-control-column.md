@@ -1,8 +1,9 @@
 # Plan 50: A Source control column (Git and SVN, a letter per state), and columns shown only when a filter passes
 
-Status: not started; see Status.
+Status: partly executed; see Status.
 
 - 2026-12-13: draft.
+- 2026-12-13: partly executed: everything but the checks by hand.
 
 Builds on the Git status column (`docs/plans/executed/11-PLAN-columns.md` 3.1, `src/Shell/GitStatus.cs`, the column `git`
 in `src/web/columns.js`), its colours in the shipped colouring set (`docs/plans/executed/46-PLAN-colouring-sets.md` 3.9,
@@ -39,21 +40,23 @@ as `scm` wherever it is saved.
 
 | Part | What | Reference |
 |---|---|---|
+| Letters | A letter per state, at most two; the words and the system in the hint | 3.1; 6.1 |
+| Find the system | `.git` or `.svn` upward from the folder; nearest wins | 3.2; 6.1 |
+| SVN status | `svn status --xml` into the same letters and folder roll-up; externals and locks | 3.3; 6.1 |
+| Show when | Per column of a set: Always or Filter; shown while any item of the pane passes | 3.4; 6.2 |
+| Show when in Manage sets | The choice in the column's row; Filter: the group box with the lines, its splitter | 3.4; 6.3 |
+| New filter fields | Source control system (Git, SVN); Folder holds, Parent holds, Above holds | 3.6; 6.2 |
+| Id `scm` | The column renamed; `git` read as `scm` in sets, sorts, filters, colourings, panes | 3.5; 6.4 |
+| Two words in a filter | `in` true when any of the item's words is in the list | 3.6 |
+| Shipped sets | The colourings and the column set on the new column, Show when in source control | 3.7; 6.4 |
+| Tests | Git, SVN, nesting, Holds, Show when, the new fields, two words, old id read | 3.8; 6.5 |
+| Help page | `src/defaults/help/source-control.md`: the letters and what to do about them (plan 52) | 6.6 |
 
 ### Not yet built
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
-| Letters | A letter per state, at most two; the words and the system in the hint | -- | 3.1 |
-| Find the system | `.git` or `.svn` upward from the folder; nearest wins | -- | 3.2 |
-| SVN status | `svn status` into the same letters and folder roll-up; externals and locks | Find the system | 3.3 |
-| Show when | Per column of a set: Always or Filter; shown while any item of the pane passes | -- | 3.4 |
-| Show when in Manage sets | The choice in the column's row; Filter: the group box with the lines, its splitter | Show when | 3.4 |
-| New filter fields | Source control system (Git, SVN); Folder holds, Parent holds, Above holds | Find the system | 3.6 |
-| Id `scm` | The column renamed; `git` read as `scm` in sets, sorts, filters, colourings, panes | -- | 3.5 |
-| Two words in a filter | `in` true when any of the item's words is in the list | Letters | 3.6 |
-| Shipped sets | The colourings and the column set on the new column, Show when in source control | Id `scm`; Show when | 3.7 |
-| Tests | Git, SVN, nesting, Show when, the new fields, the scrap, old id read | all above | 3.8 |
+| Checks by hand | A real Git and SVN folder, the hint, the shipped colours per theme, no shift at the first draw, a scrap, Manage sets' Show when box and splitter | -- | 3.8 |
 
 ## 3. Details
 
@@ -287,3 +290,54 @@ None.
 ## 5. Not used
 
 ## 6. As built
+
+Built 2026-12-13 on branch `plan01-foundation`.
+
+### 6.1 The host
+
+`src/Shell/SourceControl.cs` replaces `GitStatus.cs`: `Find` (the upward look), `Of` ({ system, status }), `Facts` (the
+system and the Holds keys asked), `Holds` / `AboveHolds`. Git as before (conflict now `C`); SVN by `svn status --xml
+--no-ignore --depth infinity`, parsed as XML. Differs from 3.1: only a `lock` element makes L; `wc-locked` is SVN's own
+working-copy lock (an interrupted operation), not a user's lock, so it is left out. An external deeper under a folder
+does not count in that folder's roll-up (it is a working copy of its own). Messages: `scm` (was `git`), `folderFacts`
+(new), `list` takes `holds` and its answers carry `facts`; `FilterEngine.Needs` has `Scm` and `Facts`, and keeps what it
+read per folder for as long as it is used (a search's rules no longer read a folder's status per item).
+
+### 6.2 Show when and the folder's facts in the page
+
+Differs from 3.4 and 3.6, where the facts and the decisions were to be kept in the folder cache: they are kept in the
+page, per folder (`folderFacts`, app.js) and per place and column (`showWhenKnown`, columns.js), for as long as the
+window is open; a change in a folder forgets its facts, asked again when needed. The facts still come with the
+listing, before its first part is drawn, so a column tested on them is there at the first draw. Every listing asks for
+the Holds keys of every set in use (`holdsWanted`: the column sets, the panes' columns and filters, the kept filter
+sets, the colourings). A scrap's items ask for the facts and the letters of their folders (`askFolderFacts`,
+`askScmPerFolder`). A tree tests the rows it shows (`flat`), not every node read. A Show when with a problem (brackets)
+shows the column, also in an empty folder. The time of the upward look: [not yet measured].
+
+### 6.3 Manage sets
+
+Show when is a combo box on a column's second line; Filter draws the box under the column with `choicegroup.js` (plan
+51's choice group, built here: the row, the box headed by the same combo box, the splitter for a list) and the line
+editor of `filterlines.js`, loaded by `columnsets.html` with `filters.js`. Differs from 3.4: only the chosen column's box
+edits (its lines, arrows, Add, Remove, Lines from filter..., the editor); another column's box shows its lines in short,
+and a click on it chooses that column. Removing the last line makes it Always (a column set keeps no empty Show when).
+The box's height is kept per set and column with the Manage sets pane (`boxHeights`, as its `split`).
+
+### 6.4 The id and the shipped sets
+
+The host reads `git` as `scm` in column sets (columns, sorts, Show when lines); the page in everything it is sent
+(`gitToScm`: column sets, filter sets, colouring sets, a pane's columns and filter). The shipped set Git is Source
+control; your order and your folders' choices naming Git follow it, unless you have a set of your own named Git.
+
+### 6.5 Tests
+
+`SourceControlTests` (Git letters with a conflict and a rename; SVN with an external, locks, a missing file, ignored,
+from a lower folder; nesting both ways and `.git` as a file; Folder, Parent and Above holds, a hidden name);
+`FiltersTests.FolderFactsTwoWordsAndTheOldId`; `ColumnsTests.ShowWhenLeavesOutAColumnNoItemOfThePanePasses`; the column
+set tests for the renamed set and the old id. The full suite: 403 of 403 passed. The SVN test ran (svn 1.9.4 here); it
+writes a line and passes when `svn` or `svnadmin` is not on PATH. Not checked by hand yet: see Status.
+
+### 6.6 The help page
+
+Asked during the build: the letters where a user can act on them. `src/defaults/help/source-control.md`, the first
+page of plan 52's help folder; nothing opens it until plan 52 is built.

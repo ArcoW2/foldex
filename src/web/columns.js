@@ -19,7 +19,7 @@ const OwnColumns = [
   { id: 'path', title: 'Folder', kind: 'text', width: 18 },
   { id: 'total', title: 'Total size', kind: 'size', width: 7 },
   { id: 'free', title: 'Free space', kind: 'size', width: 7 },
-  { id: 'git', title: 'Git status', kind: 'git', width: 8 },
+  { id: 'scm', title: 'Source control', kind: 'scm', width: 3 },
   { id: 'gps', title: 'GPS', kind: 'gps', width: 4 },
 ];
 // Not a column, a line on a card (thumbs.js ThumbInfoChoices): the GPS location in one.
@@ -45,7 +45,6 @@ function propsToAsk(x, names) {
   for (const n of missing) asked.add(n);
   return missing.length > 0;
 }
-const GitWords = { M: 'Modified', A: 'Added', D: 'Deleted', R: 'Renamed', U: 'Untracked', I: 'Ignored', '!': 'Conflict' };
 const RightAligned = new Set(['size', 'number', 'date']);
 const NameMinEm = 8;   // the name column gives way down to this when fitting (3.4)
 
@@ -147,7 +146,7 @@ function sortValue(x, id, kind) {
     const v = x.props?.[id];
     return v ? (v[1] ?? v[0]) : null;
   }
-  if (id === 'git') return x.git ? GitWords[x.git] : null;
+  if (id === 'scm') return x.scm ? scmWordsOf(x.scm).join(', ') : null;
   if (id === 'gps') return hasGps(x) ? 'GPS' : null;
   const v = x[id];
   return v === undefined || v === '' ? null : v;
@@ -232,7 +231,7 @@ let propList = null;   // Windows' properties for columns (the host's propList),
 const propInfo = new Map();
 
 function setColumnSets(m) {
-  columnSets = m;
+  columnSets = gitToScm(m);   // the column Git status saved by its old id (plan 50 3.5)
   if (m.problems?.length) status(m.problems.join(' '), true);
   for (const v of views.values()) if (v instanceof ListView && !isPaged(v) && v.location) v.chooseColumns(true);
   paneOfKind('columnsets')?.render();
@@ -272,18 +271,57 @@ function newPaneShow(root) {
   return show === 'tree' ? { kind: 'tree', content: 'folders' } : { kind: 'list', content: ['folders', 'files'].includes(show) ? show : 'both' };
 }
 
+// A pane's columns read for the old id `git` (plan 50 3.5), once each.
+const scmRead = new WeakSet();
+
 // The pane's own (generic) columns, kept on the pane, so they go with the layout into the project; as plan 28 keeps
 // them (one written before is made so once).
 function paneColumns(id) {
   const pane = layout.pane(id);
+  if (pane.columns && !scmRead.has(pane.columns)) { scmRead.add(pane.columns); gitToScm(pane.columns); }
   if (!pane.columns || !Array.isArray(pane.columns.sort) || 'fit' in pane.columns) pane.columns = normalColumns(pane.columns ?? genericColumns());
   return pane.columns;
 }
 
-// The columns a pane shows: those not hidden (plan 28 3.7).
-const shownColumns = cols => cols.columns.filter(c => !c.hidden);
-// Whether the Git status of the items is needed: its column shown, or sorted by.
-const wantsGit = cols => shownColumns(cols).some(c => c.id === 'git') || cols.sort.some(s => s.id === 'git');
+// The columns a pane shows: those not hidden (plan 28 3.7), and of those with a Show when filter the ones it lets
+// through here (docs/plans/50-PLAN-source-control-column.md 3.4).
+const shownColumns = cols => cols.columns.filter(c => !c.hidden && !notHere.get(cols)?.has(c.id));
+// Whether the source control letters of the items are needed: its column in the set and not hidden (shown, or its Show
+// when waiting for them), or sorted by.
+const wantsScm = cols => cols.columns.some(c => c.id === 'scm' && !c.hidden) || cols.sort.some(s => s.id === 'scm')
+  || cols.columns.some(c => !c.hidden && (c.showWhen ?? []).some(l => l.field === 'scm'));
+
+// ---------- Show when (plan 50 3.4) ----------
+
+// Per pane's columns, the ids of those whose Show when filter no item of the pane passes: left out where they are.
+const notHere = new WeakMap();
+// What was decided for a place and a column (`<folder or pane>|<column>`), for while a slow field's values are being
+// read (Windows' properties, the letters): the column as it was decided before, not left out and brought in again.
+const showWhenKnown = new Map();
+
+// Whether the pane's columns left out changed: `items` the items it shows. A column with a Show when filter is shown
+// while at least one item passes; a filter with no lines, or with a problem, lets it through.
+function showWhenChanged(view, items) {
+  const cols = view.cols;
+  if (!cols) return false;
+  const before = notHere.get(cols), now = new Set();
+  for (const c of cols.columns) {
+    if (c.hidden || !c.showWhen?.length || filterProblem({ lines: c.showWhen })) continue;   // a problem: shown, as a filter that cannot test
+    const test = filterTestOf({ lines: c.showWhen }, id => filterKind(id, columnInfo(id).kind));
+    let pass = false, wait = false;
+    for (const x of items) {
+      if (x.up) continue;
+      const r = test(x);
+      if (r === true) { pass = true; break; }
+      if (r === 'wait') wait = true;
+    }
+    const key = `${view.location ?? view.id}|${c.id}`.toLowerCase();
+    if (pass || !wait) showWhenKnown.set(key, pass);
+    if (!(pass || (wait && showWhenKnown.get(key) === true))) now.add(c.id);
+  }
+  notHere.set(cols, now);
+  return (before?.size ?? 0) !== now.size || [...now].some(id => !before.has(id));
+}
 
 function askPropList() {
   if (propList) return Promise.resolve(propList);
@@ -325,7 +363,7 @@ function columnText(x, id) {
     return p?.[2] === true && p[1] != null ? shownDate(p[1]) : p?.[0] ?? '';   // a date (ShellProps.Values)
   }
   const c = columnInfo(id);
-  if (id === 'git') return x.git ? GitWords[x.git] ?? x.git : '';
+  if (id === 'scm') return x.scm ?? '';
   if (id === 'gps') return hasGps(x) ? 'GPS' : '';
   if (id === 'gpsLocation') return gpsText(x);
   if (id === 'size' && x.folder && !x.archive) {
@@ -339,7 +377,7 @@ function columnText(x, id) {
   return String(v);
 }
 
-// ---------- Asking the host: Git status per folder, property values per item ----------
+// ---------- Asking the host: source control letters per folder, property values per item ----------
 
 const columnReplies = new Map();
 let columnReq = 0;
@@ -365,11 +403,19 @@ function columnReply(m) {
 function columnCell(c, k, x, sorted) {
   const cell = document.createElement('span');
   cell.className = 'cell' + (k === 0 ? ' first' : '') + (c.id === 'name' ? ' has-name' : RightAligned.has(c.kind) ? ' right' : '')
-    + (c.id === 'git' && x.git ? ` git-${x.git === '!' ? 'conflict' : x.git}` : '') + (sorted.has(c.id) ? ' sorted' : '');
+    + (c.id === 'scm' && x.scm ? ` scm-${x.scm[0]}` : '') + (sorted.has(c.id) ? ' sorted' : '');
   cell.style.width = `${c.width}px`;
-  const title = sizeTitle(c, x);
+  const title = c.id === 'scm' ? scmHint(x) : sizeTitle(c, x);
   if (title) cell.title = title;
   return cell;
+}
+
+// A Source control cell's hint (plan 50 3.1): the system and the words, "SVN: Modified, locked".
+function scmHint(x) {
+  if (!x.scm) return '';
+  const words = scmWordsOf(x.scm).map((w, k) => k ? w.toLowerCase() : w).join(', ');
+  const system = x.scmSystem ?? factsOf(x)?.scm;
+  return system ? `${ScmSystems[system] ?? system}: ${words}` : words;
 }
 
 // A size cell's tooltip: its bytes and the larger units; a folder's with what it holds (plan 37).
@@ -751,8 +797,9 @@ function saveMine(mine) {
 async function selectColumns(view) {
   const list = await askPropList();
   const cols = view.cols, set = cols.set ? setNamed(cols.set) : null;
-  const titled = id => ({ id, title: columnInfo(id).title });
-  const shown = () => shownColumns(cols).map(c => c.id);
+  // A column its Show when leaves out here (plan 50 3.4) is among the shown ones, marked, so it is not added again.
+  const titled = id => ({ id, title: columnInfo(id).title + (notHere.get(cols)?.has(id) ? ' (not here)' : '') });
+  const shown = () => cols.columns.filter(c => !c.hidden).map(c => c.id);
   await dialogWindow('Select columns', { what: 'selectColumns', setName: set?.name ?? null,
     setIds: set ? set.columns.map(c => c.id) : null, shown: shown().map(titled),
     all: [...OwnColumns.map(c => titled(c.id)), ...list.map(p => ({ id: p.name, title: p.title }))] }, m => {
@@ -830,7 +877,11 @@ function columnSetsForPage(viewId = null) {
   managedPaneFirst = false;
   return { kind: 'sets', columnSets, titles, own: OwnColumns.map(c => ({ id: c.id, title: c.title })),
     props: (propList ?? []).map(p => ({ name: p.name, title: p.title })), pane, paneFirst: first && !shown?.set,
-    choose: first && shown?.set ? shown.set : null, shown, split: viewId ? layout.pane(viewId)?.split ?? null : null };
+    choose: first && shown?.set ? shown.set : null, shown, split: viewId ? layout.pane(viewId)?.split ?? null : null,
+    // Show when (docs/plans/50-PLAN-source-control-column.md 3.4): the fields its lines can test (not Contents: it reads every
+    // file), the kept filter sets (Lines from filter...), the heights of its boxes.
+    fields: filterFields().filter(f => f.id !== 'contents'), filters: filterSets.sets.map(s => ({ name: s.name, lines: s.lines })),
+    boxHeights: viewId ? layout.pane(viewId)?.boxHeights ?? {} : {} };
 }
 
 // A view's columns as wide as it shows them: { set (a folder's set shown, else null), columns: id -> width }.
@@ -848,6 +899,10 @@ async function columnSetsPageAsks(view, m) {
     case 'paneColumns': return views.get(m.id)?.setOwnColumns(m.columns);
     case 'split':
       layout.pane(view.id).split = m.at;
+      return tellLayout();
+    // A Show when box's height (plan 50 3.4): kept with this pane, as where its line between the parts is.
+    case 'boxHeight':
+      layout.pane(view.id).boxHeights = { ...layout.pane(view.id).boxHeights, [m.key]: m.at };
       return tellLayout();
     case 'close': return closePane(view.id);
     case 'ask': {

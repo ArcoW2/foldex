@@ -1,8 +1,9 @@
 # Plan 52: Help: markdown pages shipped with Foldex, opened from where they are needed
 
-Status: not started; see Status.
+Status: partly executed; see Status.
 
 - 2026-12-13: draft.
+- 2026-12-13: partly executed: `src/defaults/help/source-control.md`, written with plan 50.
 
 Builds on the macros' guide (`src/defaults/macros/README.md`, opened by the action behind `macroHelp` in
 `src/MainForm.cs` as Windows opens a `.md`), Foldex's own markdown viewer in the preview (`docs/plans/executed/04-PLAN-preview.md`,
@@ -32,6 +33,7 @@ and links to the help for the rest; the macros' guide moves into the help folder
 
 | Part | What | Reference |
 |---|---|---|
+| Source control page | `src/defaults/help/source-control.md`: the letters, their words, what to do; colours, filters, Show when | 3.5; plan 50 3.1, 3.4 |
 
 ### Not yet built
 
@@ -41,7 +43,7 @@ and links to the help for the rest; the macros' guide moves into the help folder
 | Opening a page | A page in Foldex's markdown viewer in a floating preview window; links between pages | -- | 3.2 |
 | Help action | `app.help`: the index; ribbon, palette; its key | open question 1 | 3.3 |
 | Help where needed | Help on this column; a Help button in Manage sets, filters, colouring, macros | Opening a page | 3.4 |
-| First pages | Source control letters (plan 50), attributes, filter fields, colouring, column sets, macros (moved) | Help folder | 3.5 |
+| First pages | index, attributes, filter fields, colouring, column sets, macros (moved); Source control is there | Help folder | 3.5 |
 | README | What is the repository's stays; the rest a link to the help | First pages | 3.6 |
 | Tests | Links resolve, every page in the index, plain ASCII | all above | 3.7 |
 
@@ -81,8 +83,9 @@ palette. Its key: open question 1 (F1 lists the keys now).
 ### 3.5 The first pages
 
 - `index.md`: what each page is for, linked.
-- `source-control.md`: the letters, their words, Git and SVN, what each means and what to do about it; Show when on
-  Source control system (plan 50 3.1, 3.4). Written with plan 50.
+- `source-control.md`: there already, written with plan 50: the letters, their words, Git and SVN, what each means and
+  what to do about it; colours, filters, sorting; Show when on Source control system (plan 50 3.1, 3.4). This plan
+  links it from the index and from the column's "Help on this column", and opens it in the help window.
 - `attributes.md`: the Attributes column's letters (`R H S A C E L J W X K O Z`, `filters.js FilterAttributes`).
 - `filters.md`: the fields, the conditions per kind, And / Or / Not / brackets, slow fields, the folder facts.
 - `colouring.md`: colourings, the theme colours by name, intensity.
@@ -111,3 +114,9 @@ line under Features: the help, in the app (Help) and in `src/defaults/help/`.
 ## 5. Not used
 
 ## 6. As built
+
+### 6.1 The Source control page (2026-12-13)
+
+`src/defaults/help/source-control.md` was written with plan 50, so the column's letters have a page from the start; the
+help folder (`src\defaults\help`) exists with it and is copied to the output by `defaults\**`. Nothing opens it yet:
+that waits for the rest of this plan.

@@ -43,10 +43,16 @@ static class ColumnSetsFile
         }
         // Your order of the sets (plan 28 3.2): the ones named in it first, in that order; the others after, as they came.
         var order = File.Exists(minePath) ? Order(Read(minePath, new JsonArray(), "")) : [];
+        // The shipped set Git became Source control (docs/plans/50-PLAN-source-control-column.md 3.7): your order and your
+        // folders' choices naming Git follow it, unless you have a set of your own named Git.
+        string Renamed(string name) => name.Equals("Git", StringComparison.OrdinalIgnoreCase) && !merged.Any(m => Same((JsonObject)m!, name))
+            ? "Source control" : name;
+        order = [.. order.Select(Renamed)];
         int Place(JsonNode? s) { var k = order.FindIndex(n => Same((JsonObject)s!, n)); return k < 0 ? order.Count : k; }
         merged = new JsonArray(merged.Select((s, k) => (s, k)).OrderBy(x => Place(x.s)).ThenBy(x => x.k).Select(x => x.s!.DeepClone()).ToArray());
         var foldersPath = Path.Combine(dataDir, FoldersName);
         var folders = File.Exists(foldersPath) ? Folders(Read(foldersPath, problems, "your " + FoldersName), problems) : [];
+        foreach (var f in folders) f["set"] = Renamed(f["set"]!.GetValue<string>());
         return new JsonObject
         {
             ["sets"] = merged,
@@ -55,6 +61,9 @@ static class ColumnSetsFile
             ["problems"] = problems,
         };
     }
+
+    // The column Git status became Source control (plan 50 3.5): its old id read as the new one.
+    static string ScmId(string id) => id == "git" ? "scm" : id;
 
     static bool Same(JsonObject set, string name) => string.Equals(set["name"]!.GetValue<string>(), name, StringComparison.OrdinalIgnoreCase);
 
@@ -75,7 +84,7 @@ static class ColumnSetsFile
         }
     }
 
-    /// <summary>The sets of a file, cleaned: a name, columns of { id, width, hidden, fit, min, max } (widths in em), a sort
+    /// <summary>The sets of a file, cleaned: a name, columns of { id, width, hidden, fit, min, max, showWhen } (widths in em), a sort
     /// [{ id, desc }] (plan 28 3.9). Written before: a sort { id, desc } is a list of one, "fit": true makes every column
     /// fit both ways, a column without a fit has none (the page's default).</summary>
     public static List<JsonObject> Sets(JsonNode? root, JsonArray problems, string source, bool mine = false)
@@ -114,7 +123,7 @@ static class ColumnSetsFile
                     problems.Add($"{source}: set \"{name}\": a column needs an id.");
                     continue;
                 }
-                var c = new JsonObject { ["id"] = col["id"]!.GetValue<string>() };
+                var c = new JsonObject { ["id"] = ScmId(col["id"]!.GetValue<string>()) };
                 foreach (var size in new[] { "width", "min", "max" })
                     if (col[size]?.GetValueKind() == JsonValueKind.Number && col[size]!.GetValue<double>() > 0) c[size] = col[size]!.GetValue<double>();
                 if (col["hidden"]?.GetValueKind() == JsonValueKind.True) c["hidden"] = true;
@@ -125,6 +134,14 @@ static class ColumnSetsFile
                 if (col["first"]?.GetValueKind() == JsonValueKind.String && col["first"]!.GetValue<string>() == "desc") c["first"] = "desc";
                 var fit = col["fit"]?.GetValueKind() == JsonValueKind.String ? col["fit"]!.GetValue<string>() : fitAll ? "both" : null;
                 if (fit is not null && FitModes.Contains(fit)) c["fit"] = fit;
+                // Show when (plan 50 3.4): filter lines, as in filters.json; checked by the page as a filter's are.
+                if (col["showWhen"] is JsonArray { Count: > 0 } when)
+                {
+                    var lines = (JsonArray)when.DeepClone();
+                    foreach (var line in lines)
+                        if (line?["field"]?.GetValueKind() == JsonValueKind.String) line["field"] = ScmId(line["field"]!.GetValue<string>());
+                    c["showWhen"] = lines;
+                }
                 cols.Add(c);
             }
             var s = new JsonObject { ["name"] = name, ["columns"] = cols };
@@ -132,7 +149,7 @@ static class ColumnSetsFile
             var sort = new JsonArray();
             foreach (var by in sorts)
                 if (by?["id"]?.GetValueKind() == JsonValueKind.String)
-                    sort.Add(new JsonObject { ["id"] = by["id"]!.GetValue<string>(), ["desc"] = by["desc"]?.GetValueKind() == JsonValueKind.True });
+                    sort.Add(new JsonObject { ["id"] = ScmId(by["id"]!.GetValue<string>()), ["desc"] = by["desc"]?.GetValueKind() == JsonValueKind.True });
             if (sort.Count > 0) s["sort"] = sort;
             clean.Add(s);
         }

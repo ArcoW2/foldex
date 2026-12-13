@@ -99,7 +99,7 @@ function drawLineEditor(box, line, empty, at = 0) {
   // What the field's value must be, together in a box under the field: its condition, and "or <field> is empty" (an
   // item that could have the field but has no value for it passes too).
   const cond = el('div', { className: 'fl-cond' }, ...conditionRows(kind, c, line));
-  if (!['has', 'none'].includes(c.op)) cond.append(el('div', { className: 'fl-row' }, el('span', { className: 'cs-caption' }),
+  if (!['has', 'none'].includes(c.op) && kind !== 'holds') cond.append(el('div', { className: 'fl-row' }, el('span', { className: 'cs-caption' }),
     check(`or ${f.title} is empty`, !!line.orEmpty, on => changeLine(l => { l.orEmpty = on; }),
       `An item that could have ${f.title} but has no value for it passes too`)));
   rows.push(cond);
@@ -161,10 +161,11 @@ function fieldPicker(line) {
 // A field's first condition when it is chosen.
 const defaultCond = kind => ({ text: { op: 'wild', text: '' }, size: { op: 'range', from: null, to: null }, number: { op: 'range', from: null, to: null },
   date: { op: 'on', day: { rel: 0 } }, bool: { op: 'true' }, attrs: { op: 'attrs', attrs: {} },
-  list: { op: 'in', values: [] }, flag: { op: 'has' }, contents: { op: 'contains', text: '', encoding: '', allFiles: false } })[kind] ?? { op: 'has' };
+  list: { op: 'in', values: [] }, flag: { op: 'has' }, holds: { op: 'wild', text: '' }, contents: { op: 'contains', text: '', encoding: '', allFiles: false } })[kind] ?? { op: 'has' };
 
 const HasNone = [['has', 'has a value'], ['none', 'has no value']];
-const GitValues = ['Modified', 'Added', 'Deleted', 'Renamed', 'Untracked', 'Ignored', 'Conflict'];
+// The values a list field can be one of (filters.js): Source control's words, the systems.
+const listValues = field => Object.values(field === 'scmSystem' ? ScmSystems : ScmWords);
 const SizeUnits = [['1', 'bytes'], ['1024', 'KB'], ['1048576', 'MB'], ['1073741824', 'GB']];
 const DateUnits = [['minutes', 'minutes'], ['hours', 'hours'], ['days', 'days'], ['weeks', 'weeks'], ['months', 'months'], ['years', 'years']];
 const setCond = edit => changeLine(l => { l.cond = { ...(l.cond ?? {}) }; edit(l.cond); });
@@ -230,10 +231,15 @@ function conditionRows(kind, c, line) {
     }
     case 'list': {
       const rows = [op([['in', 'is one of'], ...HasNone])];
-      if (c.op === 'in') rows.push(el('div', { className: 'fl-row' }, ...GitValues.map(v => check(v, (c.values ?? []).includes(v),
+      if (c.op === 'in') rows.push(el('div', { className: 'fl-row' }, ...listValues(line.field).map(v => check(v, (c.values ?? []).includes(v),
         on => setCond(x => { x.values = on ? [...(x.values ?? []), v] : (x.values ?? []).filter(w => w !== v); })))));
       return rows;
     }
+    // What the item's folder, its parent or a folder above holds (docs/plans/50-PLAN-source-control-column.md 3.6): names
+    // there matching wildcards.
+    case 'holds':
+      return [el('div', { className: 'fl-row' }, el('span', { className: 'cs-caption', textContent: 'Names' }),
+        text(c.text, v => setCond(x => { x.op = 'wild'; x.text = v; }), '*.csproj;*.sln'))];
     // A file's contents (docs/plans/executed/20-PLAN-extended-search.md 3.2): it holds a text, read in an encoding, of the known
     // files (the ones Foldex reads as text) or of all files.
     case 'contents': {

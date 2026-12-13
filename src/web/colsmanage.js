@@ -8,7 +8,9 @@
 // Two parts side by side, a line between them to drag (stacked, the sets first, where they do not fit): at the left the
 // sets as a list (a grip per row, arrows, New, Rename, Duplicate, Delete, Reset); at the right the set chosen: its
 // columns, each on two lines (title, shown, width, sort; Fit, minimum, maximum), arrows, Remove, Add a column, and the
-// folders that use it.
+// folders that use it. A column's Show when (docs/plans/50-PLAN-source-control-column.md 3.4): Always, or Filter, which draws a
+// group box under the column (choicegroup.js) with the filter's lines and the line editor (filterlines.js), as Manage
+// colouring has them; the box of the column chosen edits, the others show their lines.
 
 let columnSets = { sets: [], mine: [], folders: [] };
 let columnTitles = {};   // id -> { title, width }: Foldex's own columns and Windows' properties
@@ -17,6 +19,12 @@ let managed = null;      // the set chosen by its name; PaneEntry: the pane's ow
 let paneCols = null;     // { id, title, columns, sort }: the pane the window was opened from (Columns...)
 let chosenColumn = 0;    // the column chosen in the right part (its index)
 let paneShown = null;    // { set, columns: id -> width }: how that pane shows its columns now (set: a folder's, null: its own)
+let fields = [];         // [{ id, title, kind (filters.js filterKind), slow }]: what a Show when line can test
+let filterKept = [];     // the kept filter sets, [{ name, lines }]: Lines from filter...
+let boxHeights = {};     // `<set>|<column>` -> px: a Show when box's height, kept with this pane
+let chosenLine = 0;      // the line chosen in the chosen column's Show when
+const keptLines = new Map();   // `<set>|<column>` -> lines: a filter set back to Always, while this window is open
+let refocus = false;     // a Show when changed by keyboard: its combo box focused again once drawn
 
 const PaneEntry = ':pane';
 const manageEl = document.getElementById('manage');
@@ -32,6 +40,21 @@ const FitModes = [['never', 'never'], ['manual', 'manual'], ['enlarge', 'auto-en
 const fitOf = col => FitModes.some(([m]) => m === col.fit) ? col.fit : col.id === 'name' ? 'manual' : 'never';
 const firstDescOf = col => col?.first === 'desc';   // as columns.js: its first sort direction
 const EmTip = 'em: the width of the pane font\'s letter M; the column grows and shrinks with the font size';
+const fieldOf = id => fields.find(f => f.id === id) ?? { id, title: id.split('.').pop(), kind: 'text', slow: slowField(id) };
+const titleOf = id => fieldOf(id).title;
+const boxKey = id => `${managed === PaneEntry ? PaneEntry : managed}|${id}`.toLowerCase();
+
+// The chosen column's Show when lines changed (filterlines.js calls these): the set written as any change of it is.
+function change(edit) {
+  changeChosen(s => {
+    const c = s.columns[chosenColumn];
+    const x = { lines: c.showWhen ?? [] };
+    edit(x);
+    chosenLine = Math.max(0, Math.min(chosenLine, x.lines.length - 1));
+    if (x.lines.length) c.showWhen = x.lines; else delete c.showWhen;
+  });
+}
+const changeLine = edit => change(x => { if (x.lines[chosenLine]) edit(x.lines[chosenLine]); });
 
 paneHandlers.sets = m => {
   columnSets = m.columnSets ?? columnSets;
@@ -40,6 +63,9 @@ paneHandlers.sets = m => {
   propList = m.props ?? [];
   paneCols = m.pane ?? null;
   paneShown = m.shown ?? null;
+  fields = m.fields ?? fields;
+  filterKept = m.filters ?? filterKept;
+  boxHeights = m.boxHeights ?? {};
   if (m.pane && m.paneFirst) managed = PaneEntry;
   if (m.choose) managed = m.choose;
   if (managed === PaneEntry && !paneCols || managed !== PaneEntry && (managed === null || !setNamed(managed))) managed = columnSets.sets[0]?.name ?? null;
@@ -76,11 +102,7 @@ function changeChosen(change) {
   drawManage();
 }
 
-const button = (text, run, enabled = true, title = '') => {
-  const b = Object.assign(document.createElement('button'), { textContent: text, disabled: !enabled, title });
-  b.addEventListener('click', run);
-  return b;
-};
+// button (text, run, enabled, title): filterlines.js's.
 
 // A row of a list dragged by its handle: it goes before the row whose middle is below the mouse when let go.
 function dragRow(e, list, k, moved) {
@@ -229,8 +251,11 @@ function columnRow(set, sort, col, k, list) {
   row.dataset.i = k;
   row.dataset.movable = '1';
   row.addEventListener('mousedown', e => {
-    if (e.target.closest('input, select, button, .bm-handle') || k === chosenColumn) return;
+    if (e.target.closest('input, select, button, .bm-handle, .cg-split') || k === chosenColumn) return;
     chosenColumn = k;
+    chosenLine = 0;
+    // A Show when box edits only for the column chosen: drawn again when one is involved.
+    if (col.showWhen || set.columns.some(c => c.showWhen)) return drawChosen();
     for (const r of list.children) r.classList.toggle('selected', +r.dataset.i === k);
     manageEl.querySelector('.cs-set .up').disabled = k <= 0;
     manageEl.querySelector('.cs-set .down').disabled = k >= set.columns.length - 1;
@@ -309,8 +334,60 @@ function columnRow(set, sort, col, k, list) {
     number(col.min, (c, v) => { if (v) c.min = v; else delete c.min; }, `Minimum width (${EmTip})`, false, 'min'),
     number(col.max, (c, v) => { if (v) c.max = v; else delete c.max; }, `Maximum width, empty: none (${EmTip})`, true, 'max'), giveWay, firstWrap, sortCell);
   row.append(first, second);
+  // Show when: Always on the second line; Filter, a box under the column headed by the same choice.
+  const when = select([['always', 'Always'], ['filter', 'Filter']], col.showWhen ? 'filter' : 'always', v => {
+    refocus = document.activeElement === when;
+    const key = boxKey(col.id);
+    changeChosen(s => {
+      const c = s.columns[k];
+      if (v === 'filter') c.showWhen = keptLines.get(key) ?? [newFilterLine()];
+      else { if (c.showWhen) keptLines.set(key, c.showWhen); delete c.showWhen; }
+      chosenColumn = k;
+      chosenLine = 0;
+    });
+  }, 'Always: shown wherever the pane is (Shown on); Filter: shown only where at least one item of the pane passes the filter');
+  when.classList.add('cs-showwhen');
+  if (!col.showWhen) second.append(choiceGroup('Show when', when, null));
+  else {
+    const key = boxKey(col.id);
+    row.append(choiceGroup('Show when', when, k === chosenColumn ? showWhenEditor(col) : showWhenLines(col),
+      { height: boxHeights[key] ?? null, resized: at => { boxHeights[key] = at; toWindow({ kind: 'boxHeight', key, at }); } }));
+  }
   return row;
 }
+
+// The chosen column's Show when, to edit: its lines with the arrows, Add, Remove, Lines from filter..., the problem, the
+// line editor (as Manage colouring's, colouringpane.js).
+function showWhenEditor(col) {
+  const lines = col.showWhen;
+  chosenLine = Math.max(0, Math.min(chosenLine, lines.length - 1));
+  const list = el('div', { className: 'cs-list fl-lines', tabIndex: 0 });
+  drawLineRows(list, lines, chosenLine, k => { chosenLine = k; drawChosen(); });
+  const up = button('^', () => change(x => { if (chosenLine > 0) { moveIn(x.lines, chosenLine, chosenLine - 1); chosenLine--; } }), chosenLine > 0, 'Move the line chosen up');
+  const down = button('v', () => change(x => { if (chosenLine < x.lines.length - 1) { moveIn(x.lines, chosenLine, chosenLine + 1); chosenLine++; } }),
+    chosenLine < lines.length - 1, 'Move the line chosen down');
+  const arrows = el('div', { className: 'bm-arrows' }, up, down);
+  const fromFilter = select([['', 'Lines from filter...'], ...filterKept.map(f => [f.name, f.name])], '', v => {
+    const kept = filterKept.find(f => f.name === v);
+    if (kept) change(x => { x.lines = JSON.parse(JSON.stringify(kept.lines)); chosenLine = 0; });
+  }, 'A copy of a kept filter set\'s lines in place of these (not a link to it)');
+  const buttons = el('div', { className: 'ask-buttons fl-linebuttons' },
+    button('Add', () => change(x => { x.lines.splice(chosenLine + 1, 0, newFilterLine()); chosenLine++; }), true, 'A new line after the one chosen, joined with And'),
+    button('Remove', () => change(x => { x.lines.splice(chosenLine, 1); }), true, 'The line chosen out of the filter; the last one gone: Always'),
+    ...(filterKept.length ? [fromFilter] : []));
+  const problem = filterProblem({ lines });
+  const slow = lines.some(l => fieldOf(l.field).slow);
+  const note = el('div', { className: 'fl-problem', hidden: !problem && !slow,
+    textContent: problem ? `${problem} Until it is right, the column is always shown.`
+      : slow ? 'A line with a slow field: the column may come in after the rows are drawn.' : '' });
+  const editor = el('div', { className: 'fl-editor' });
+  drawLineEditor(editor, lines[chosenLine], '', chosenLine);
+  return [el('div', { className: 'bm-body' }, arrows, list), buttons, note, editor];
+}
+
+// Another column's Show when: its lines in short; a click chooses that column to edit them.
+const showWhenLines = col => col.showWhen.map((line, k) =>
+  el('div', { className: 'fl-text cg-line', textContent: (k ? (line.join === 'or' ? 'Or ' : 'And ') : '') + filterLineText(line, titleOf) }));
 
 // ---------- The arrows, the keys, the line between the parts ----------
 
@@ -365,3 +442,10 @@ manageEl.querySelector('.cs-split').addEventListener('mousedown', e => {
 });
 
 manageEl.querySelector('.close').addEventListener('click', () => toWindow({ kind: 'close' }));
+
+// A Show when changed by keyboard: its combo box focused again once the set came back drawn.
+new MutationObserver(() => {
+  if (!refocus) return;
+  const when = manageEl.querySelector('.cs-colrow.selected .cs-showwhen');
+  if (when) { refocus = false; when.focus(); }
+}).observe(manageEl.querySelector('.cs-columns'), { childList: true });

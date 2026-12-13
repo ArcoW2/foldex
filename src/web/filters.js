@@ -19,7 +19,8 @@
 //          ahead }; 0 days: today)
 //   bool:  { op: 'true' | 'false' | 'has' | 'none' }
 //   attrs: { op: 'attrs', attrs: { R: 'has' | 'not', ... } }   (a letter of the Attributes column: R H S A C E L O)
-//   list:  { op: 'in' | 'has' | 'none', values: [...] }       (Git status: its words)
+//   list:  { op: 'in' | 'has' | 'none', values: [...] }       (Source control: its words; Source control system)
+//   holds: { op: 'wild', text }                               (Folder holds, Parent holds, Above holds: names there)
 //   flag:  { op: 'has' | 'none' }                             (GPS)
 
 // The attributes as the Attributes column writes them (ShellListing.Attributes), with their names. Z is Foldex's own:
@@ -36,9 +37,9 @@ const SlowAttributes = { K: 'Foldex.HardLinks' };
 const filterLineFields = line => [line.field, ...(line.field === 'attributes' && line.cond?.op === 'attrs'
   ? Object.entries(line.cond.attrs ?? {}).filter(([a, w]) => SlowAttributes[a] && (w === 'has' || w === 'not')).map(([a]) => SlowAttributes[a]) : [])];
 const FilterUnits = { minutes: 60e3, hours: 3600e3, days: 86400e3, weeks: 7 * 86400e3 };
-// Fields read per item after the listing (Windows' properties, the Git status, GPS, a file's contents): slow in a large
+// Fields read per item after the listing (Windows' properties, the source control letters, GPS, a file's contents): slow in a large
 // folder; Contents slower than any (docs/plans/executed/20-PLAN-extended-search.md 3.2).
-const slowField = id => id.includes('.') || id === 'git' || id === 'gps' || id === 'gpsLocation' || id === 'contents';
+const slowField = id => id.includes('.') || id === 'scm' || id === 'gps' || id === 'gpsLocation' || id === 'contents';
 // Their mark in a list of fields or columns: a tortoise, on the 16-unit grid of the ribbon's icons, stroked in the text
 // colour (app.css .fl-slow).
 const TortoiseSvg = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -49,8 +50,37 @@ const DriveFields = new Set(['total', 'free']);
 const InsideFields = new Set(['name', 'fullPath']);
 const isFilePath = id => /^[A-Za-z]:\\|^\\\\/.test(id ?? '');
 const filterInside = line => !!line.inside && line.folders !== false && InsideFields.has(line.field);
-// The fields of a filter that are no column: Contents (plan 20 3.2) and the full path.
-const FilterOnlyFields = [{ id: 'contents', title: 'Contents', kind: 'contents' }, { id: 'fullPath', title: 'Full path', kind: 'text' }];
+// The fields of a filter that are no column: Contents (plan 20 3.2), the full path, and the facts of an item's folder
+// (docs/plans/50-PLAN-source-control-column.md 3.6): the source control system it is in, and what it, its parent or a
+// folder above it holds.
+const FilterOnlyFields = [{ id: 'contents', title: 'Contents', kind: 'contents' }, { id: 'fullPath', title: 'Full path', kind: 'text' },
+  { id: 'scmSystem', title: 'Source control system', kind: 'list' }, { id: 'folderHolds', title: 'Folder holds', kind: 'holds' },
+  { id: 'parentHolds', title: 'Parent holds', kind: 'holds' }, { id: 'aboveHolds', title: 'Above holds', kind: 'holds' }];
+const HoldsFields = new Set(['folderHolds', 'parentHolds', 'aboveHolds']);
+// The source control states as words (the column shows their letters; filters and colourings test the words; plan 50
+// 3.1), and the systems.
+const ScmWords = { M: 'Modified', A: 'Added', D: 'Deleted', R: 'Renamed', C: 'Conflict', U: 'Untracked', I: 'Ignored', X: 'External', L: 'Locked' };
+const ScmSystems = { git: 'Git', svn: 'SVN' };
+const scmWordsOf = letters => [...String(letters ?? '')].map(l => ScmWords[l] ?? l);
+// A Holds line's key in a folder's facts: its field and its wildcards ("aboveHolds:*.sln").
+const holdsKey = line => `${line.field}:${line.cond?.text ?? ''}`;
+// The Holds keys a set's lines test.
+const filterHoldsKeys = set => (set?.lines ?? []).filter(l => HoldsFields.has(l.field)).map(holdsKey);
+// The facts of an item's folder (plan 50 3.2, 3.6): { scm, holds } as the host gives them with the listing (the page:
+// folderFactsFor, by the item's folder) or on the item (the host's filter engine); undefined while not known.
+const factsOf = x => x.facts ?? (typeof folderFactsFor === 'function' ? folderFactsFor(x) : undefined);
+
+// The column Git status became Source control (plan 50 3.5): `git` read as `scm` in what was saved with it, in place:
+// a column's or a sort's id, a line's field, a colouring's columns.
+function gitToScm(o) {
+  if (Array.isArray(o)) { o.forEach((v, k) => { if (v === 'git') o[k] = 'scm'; else gitToScm(v); }); return o; }
+  if (!o || typeof o !== 'object') return o;
+  for (const [k, v] of Object.entries(o)) {
+    if ((k === 'id' || k === 'field') && v === 'git') o[k] = 'scm';
+    else if (v && typeof v === 'object') gitToScm(v);
+  }
+  return o;
+}
 const filterFieldTitle = id => FilterOnlyFields.find(f => f.id === id)?.title ?? columnInfo(id).title ?? id;
 
 // The folders an item is in, as items for a line's test ({ folder, name, id }), nearest first; not the drive or the
@@ -68,7 +98,8 @@ function filterAncestors(id) {
 function filterKind(id, columnKind) {
   if (id === 'contents') return 'contents';
   if (id === 'attributes') return 'attrs';
-  if (id === 'git') return 'list';
+  if (id === 'scm' || id === 'scmSystem') return 'list';
+  if (HoldsFields.has(id)) return 'holds';
   if (id === 'gps') return 'flag';
   if (columnKind === 'size') return 'size';
   if (['number', 'date', 'bool'].includes(columnKind)) return columnKind;
@@ -149,9 +180,13 @@ function filterValue(x, id, kind) {
     if (!x.props || !(id in x.props)) return { wait: true };
     const p = x.props[id];
     v = p == null ? null : kind === 'text' ? p[0] : kind === 'bool' ? (p[1] != null ? !!p[1] : p[0] ?? null) : p[1] ?? null;
-  } else if (id === 'git') {
-    if (x.git === undefined) return { wait: true };
-    v = x.git ? GitWordsOf(x.git) : null;
+  } else if (id === 'scm') {
+    if (x.scm === undefined) return { wait: true };
+    v = x.scm ? scmWordsOf(x.scm) : null;
+  } else if (id === 'scmSystem') {
+    const facts = factsOf(x);
+    if (!facts) return { wait: true };
+    v = facts.scm ? ScmSystems[facts.scm] ?? facts.scm : null;
   } else if (id === 'gps' || id === 'gpsLocation') {
     if (!x.props || !('System.GPS.LatitudeDecimal' in x.props)) return { wait: true };
     v = hasGps(x) ? true : null;
@@ -159,11 +194,9 @@ function filterValue(x, id, kind) {
   else v = x[id];
   if (v === undefined || v === '') v = null;
   if (DriveFields.has(id) && v == null) return { applies: false };
-  if (folder && v == null && id !== 'name' && id !== 'git' && id !== 'attributes') return { applies: false };
+  if (folder && v == null && id !== 'name' && id !== 'scm' && id !== 'scmSystem' && id !== 'attributes') return { applies: false };
   return { value: v };
 }
-// Git's letters as the column's words (columns.js GitWords), here without the page.
-const GitWordsOf = s => ({ M: 'Modified', A: 'Added', D: 'Deleted', R: 'Renamed', U: 'Untracked', I: 'Ignored', '!': 'Conflict' })[s] ?? s;
 
 // One line's test of an item: true, false, null (left out: its field is not the item's) or 'wait' (a value not read
 // yet). `kindOf(field)`: the field's filter kind. Throws on a regex that is no regex (the set's check says so first).
@@ -184,6 +217,12 @@ function filterLine(line, x, kindOf, now) {
   if (line.field === 'contents') {
     if (x.folder) return null;
     const v = x.contents?.[filterContentsKey(c)];
+    if (v === undefined) return 'wait';
+    return line.not ? !v : v;
+  }
+  // What the item's folder, its parent or a folder above holds (plan 50 3.6): from the folder's facts.
+  if (HoldsFields.has(line.field)) {
+    const v = factsOf(x)?.holds?.[holdsKey(line)];
     if (v === undefined) return 'wait';
     return line.not ? !v : v;
   }
@@ -236,7 +275,8 @@ function filterCond(kind, c, v, now) {
       const letters = String(v);
       return Object.entries(c.attrs ?? {}).every(([a, want]) => want === 'has' ? letters.includes(a) : want === 'not' ? !letters.includes(a) : true);
     }
-    case 'list': return !(c.values ?? []).length || (c.values ?? []).some(w => String(w).toLowerCase() === String(v).toLowerCase());
+    // An item with two words (Modified, Locked) passes when either is one of the values.
+    case 'list': return !(c.values ?? []).length || (Array.isArray(v) ? v : [v]).some(x => (c.values ?? []).some(w => String(w).toLowerCase() === String(x).toLowerCase()));
     default: return true;
   }
 }
@@ -421,6 +461,7 @@ function filterLineText(line, titleOf) {
   const who = line.folders && line.files ? '' : line.folders ? 'Folders, ' : line.files ? 'Files, ' : 'Nothing, ';
   const c = line.cond ?? {}, f = titleOf(line.field);
   const date = d => !d ? '' : d.rel != null ? `${d.rel} ${d.unit ?? 'days'} ${d.ahead ? 'from now' : 'ago'}` : (d.abs ?? '').replace('T', ' ');
+  if (HoldsFields.has(line.field)) return `${line.not ? 'Not ' : ''}${who}${f} ${c.text || '*'}`;
   if (line.field === 'contents')
     return `${line.not ? 'Not ' : ''}${who}${f} ${c.op === 'regex' ? `matches /${c.text ?? ''}/` : c.op === 'wild' ? `matches ${c.text ?? ''}` : `contains ${c.text ?? ''}`}`
       + `${c.encoding ? `, ${c.encoding}` : ''}${c.allFiles ? ', all files' : ''}`;

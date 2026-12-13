@@ -38,10 +38,10 @@ sealed class FilterJobs
 
     /// <summary>What to test with: `Key` (null: keep nothing: relative by the clock), `Filter` (the filter's id),
     /// `Run` (the asking pane's request, for a job without a key), the set, the kind of each field it reads, the
-    /// Windows properties and whether the Git status it needs, now (ms since 1970), and how much of the job's answer the
+    /// Windows properties and whether the source control letters it needs, now (ms since 1970), and how much of the job's answer the
     /// asker has (`From`); a Contents line reads files up to `StartBytes` (plan 20 3.2; 0: whole).</summary>
     public sealed record Request(string Location, string? Key, string Filter, string Run, JsonNode Set, JsonObject Kinds,
-        IReadOnlyList<string> Props, bool Git, long Now, int From = 0, long StartBytes = 0);
+        IReadOnlyList<string> Props, bool Scm, long Now, int From = 0, long StartBytes = 0);
 
     sealed class Job
     {
@@ -186,7 +186,7 @@ sealed class FilterJobs
         var known = items.Where(i => i.Result is not null).Select(i => (i.Name, i.Result!.Value)).ToList();
         foreach (var (name, pass) in known) all[name] = pass;
         if (known.Count > 0) told?.Invoke(known);
-        var needs = new FilterEngine.Needs(r.Props, r.Git, FilterEngine.Contents(r.Set), r.StartBytes);
+        var needs = new FilterEngine.Needs(r.Props, r.Scm, FilterEngine.Contents(r.Set), r.StartBytes, FilterEngine.FactsOf(r.Set));
         foreach (var chunk in items.Where(i => i.Result is null).Chunk(64))
         {
             var entries = chunk.Select(i => (JsonObject)i.Entry.DeepClone()).ToList();

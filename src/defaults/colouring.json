@@ -8,9 +8,9 @@
       "name": "Standard",
       "colourings": [
         {
-          "name": "Git modified, added, renamed",
+          "name": "Source control modified, added, renamed",
           "columns": [
-            "git"
+            "scm"
           ],
           "lines": [
             {
@@ -23,7 +23,7 @@
                   "Renamed"
                 ]
               },
-              "field": "git",
+              "field": "scm",
               "files": true,
               "folders": true,
               "join": "and",
@@ -38,9 +38,9 @@
           }
         },
         {
-          "name": "Git untracked",
+          "name": "Source control untracked",
           "columns": [
-            "git"
+            "scm"
           ],
           "lines": [
             {
@@ -51,7 +51,7 @@
                   "Untracked"
                 ]
               },
-              "field": "git",
+              "field": "scm",
               "files": true,
               "folders": true,
               "join": "and",
@@ -66,9 +66,9 @@
           }
         },
         {
-          "name": "Git deleted, conflict",
+          "name": "Source control deleted, conflict",
           "columns": [
-            "git"
+            "scm"
           ],
           "lines": [
             {
@@ -80,7 +80,7 @@
                   "Conflict"
                 ]
               },
-              "field": "git",
+              "field": "scm",
               "files": true,
               "folders": true,
               "join": "and",

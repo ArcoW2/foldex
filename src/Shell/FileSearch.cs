@@ -17,7 +17,7 @@ static class FileSearch
     public sealed record Options(string? LookIn, IReadOnlyList<string>? Within, bool Subfolders, bool DepthFirst,
         bool UseIndex, bool Files, bool Folders, bool Regex, int Fuzzy, string Named,
         string? TextPattern = null, bool TextCase = false, bool AllFiles = false, long StartBytes = 0,
-        JsonNode? Rules = null, JsonObject? RulesKinds = null, IReadOnlyList<string>? RulesProps = null, bool RulesGit = false, bool FollowLinks = true)
+        JsonNode? Rules = null, JsonObject? RulesKinds = null, IReadOnlyList<string>? RulesProps = null, bool RulesScm = false, bool FollowLinks = true)
     {
         public static Options From(JsonObject m) => new(
             m["lookIn"]?.GetValue<string>(),
@@ -37,7 +37,7 @@ static class FileSearch
             m["rules"] is JsonObject { } rules && rules["lines"] is JsonArray { Count: > 0 } ? rules.DeepClone() : null,
             m["rulesKinds"] as JsonObject is { } kinds ? (JsonObject)kinds.DeepClone() : null,
             m["rulesProps"] is JsonArray props ? [.. props.Select(n => n!.GetValue<string>())] : null,
-            m["rulesGit"]?.GetValue<bool>() == true,
+            m["rulesScm"]?.GetValue<bool>() == true,
             m["followLinks"]?.GetValue<bool>() ?? true);
     }
 
@@ -49,7 +49,8 @@ static class FileSearch
         var text = TextSearch.Make(o.TextPattern, o.TextCase);
         // The additional rules (plan 20 3.2): a filter set, tested by the filter engine (as a pane's filter in the host,
         // plan 36) on each item the name finds, before the text; what they read besides the listing read for it here.
-        var rules = o.Rules is null ? null : new FilterEngine.Needs(o.RulesProps ?? [], o.RulesGit, FilterEngine.Contents(o.Rules), o.StartBytes);
+        var rules = o.Rules is null ? null : new FilterEngine.Needs(o.RulesProps ?? [], o.RulesScm, FilterEngine.Contents(o.Rules), o.StartBytes,
+            FilterEngine.FactsOf(o.Rules));
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         bool Ruled(FileSystemInfo info)
         {

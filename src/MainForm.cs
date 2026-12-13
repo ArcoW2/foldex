@@ -393,7 +393,8 @@ sealed class MainForm : Form
                     app.Sizes.Forget(msg["location"]!.GetValue<string>());   // its folder sizes too (plan 37 3.6)
                 }
                 await List(msg["location"]!.GetValue<string>(), msg["req"]?.GetValue<int>() ?? 0,
-                    msg["channel"]?.GetValue<string>() ?? "", msg["foldersOnly"]?.GetValue<bool>() == true, msg["tree"]?.GetValue<bool>() == true);
+                    msg["channel"]?.GetValue<string>() ?? "", msg["foldersOnly"]?.GetValue<bool>() == true, msg["tree"]?.GetValue<bool>() == true,
+                    msg["holds"] is JsonArray holds ? [.. holds.Select(h => h!.GetValue<string>())] : null);
                 break;
             case "listElevated":
                 await ListElevated(msg["location"]!.GetValue<string>(), msg["req"]?.GetValue<int>() ?? 0,
@@ -825,7 +826,7 @@ sealed class MainForm : Form
                 });
                 break;
             }
-            // Columns (docs/plans/executed/11-PLAN-columns.md 3.6): the Git status of a folder's items, the properties Windows
+            // Columns (docs/plans/executed/11-PLAN-columns.md 3.6): the source control letters of a folder's items, the properties Windows
             // has for columns (once per run), their values for items, and the column sets written.
             case "netLogon":
             {
@@ -915,7 +916,7 @@ sealed class MainForm : Form
                     msg["filter"]!.GetValue<string>(), msg["run"]?.GetValue<string>() ?? "", msg["set"]!.DeepClone(),
                     msg["kinds"] as JsonObject is { } kinds ? (JsonObject)kinds.DeepClone() : [],
                     msg["props"] is JsonArray props ? [.. props.Select(p => p!.GetValue<string>())] : [],
-                    msg["git"]?.GetValue<bool>() == true, msg["now"]?.GetValue<long>() ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                    msg["scm"]?.GetValue<bool>() == true, msg["now"]?.GetValue<long>() ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                     msg["from"]?.GetValue<int>() ?? 0, (msg["startKB"]?.GetValue<long>() ?? 0) * 1024);
                 var reachable = Path.IsPathFullyQualified(r.Location) && await NetworkGuard.Reachable(r.Location);
                 var (results, done, next) = !reachable ? ([], true, 0)
@@ -938,13 +939,27 @@ sealed class MainForm : Form
                 Post(new JsonObject { ["event"] = "answer", ["req"] = msg["req"]?.DeepClone(), ["sizes"] = sizes, ["counting"] = counting });
                 break;
             }
-            case "git":
+            case "scm":
             {
+                // The source control letters of a folder's items (docs/plans/50-PLAN-source-control-column.md 3.1 to 3.3).
                 var folder = msg["folder"]!.GetValue<string>();
                 // Off this thread, a share checked first (plan 24 3.8).
-                var status = Path.IsPathFullyQualified(folder) && await NetworkGuard.Reachable(folder)
-                    ? await Task.Run(() => Directory.Exists(folder) ? GitStatus.Of(folder) : null) : null;
-                Post(new JsonObject { ["event"] = "git", ["req"] = msg["req"]?.DeepClone(), ["folder"] = folder, ["status"] = status });
+                var found = Path.IsPathFullyQualified(folder) && await NetworkGuard.Reachable(folder)
+                    ? await Task.Run(() => Directory.Exists(folder) ? Shell.SourceControl.Of(folder) : null) : null;
+                Post(new JsonObject { ["event"] = "scm", ["req"] = msg["req"]?.DeepClone(), ["folder"] = folder,
+                    ["system"] = found?["system"]?.DeepClone(), ["status"] = found?["status"]?.DeepClone() });
+                break;
+            }
+            case "folderFacts":
+            {
+                // The facts of folders whose items are not of one listing (a scrap's, a search's; plan 50 3.4, 3.6).
+                var keys = msg["holds"] is JsonArray h ? h.Select(n => n!.GetValue<string>()).ToList() : [];
+                var folders = msg["folders"]!.AsArray().Select(n => n!.GetValue<string>()).ToList();
+                var facts = new JsonObject();
+                foreach (var folder in folders)
+                    if (Path.IsPathFullyQualified(folder) && await NetworkGuard.Reachable(folder))
+                        facts[folder] = await Task.Run(() => Directory.Exists(folder) ? Shell.SourceControl.Facts(folder, keys) : null);
+                Post(new JsonObject { ["event"] = "answer", ["req"] = msg["req"]?.DeepClone(), ["facts"] = facts });
                 break;
             }
             case "propList":
@@ -1280,7 +1295,7 @@ sealed class MainForm : Form
     delegate ShellListing.Result ListFn(string location, Action<JsonArray>? batch, CancellationToken cancel, bool foldersOnly, bool tree,
         Action<int, bool>? count);
 
-    async Task List(string location, int req, string channel, bool foldersOnly, bool tree = false)
+    async Task List(string location, int req, string channel, bool foldersOnly, bool tree = false, List<string>? holds = null)
     {
         if (listings.Remove(channel, out var before)) before.Cancel();
         Diagnostics.Note("host.list", "location", location, "req", req, "channel", channel, "replaced", before is not null, "foldersOnly", foldersOnly, "tree", tree);
@@ -1323,8 +1338,12 @@ sealed class MainForm : Form
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { }
             });
+        // The folder's facts its items share (docs/plans/50-PLAN-source-control-column.md 3.2, 3.6): its source control system
+        // and what it and the folders above hold, before the first part, so a column shown by them is there at the first draw.
+        var facts = holds is not null && Path.IsPathFullyQualified(location) && !Shell.PlaceCache.Handles(location)
+            ? await Task.Run(() => Shell.SourceControl.Facts(location, holds)) : null;
         var r = await StaWorker.Once("listing", () => (Shell.PlaceCache.Handles(location) ? (ListFn)app.Places.List : app.Cache.List)(location,
-            part => BeginInvoke(() => Post(new JsonObject { ["event"] = "listing", ["req"] = req, ["channel"] = channel, ["entries"] = part })),
+            part => BeginInvoke(() => Post(new JsonObject { ["event"] = "listing", ["req"] = req, ["channel"] = channel, ["entries"] = part, ["facts"] = facts?.DeepClone() })),
             cancel.Token, foldersOnly, tree, Count));
         if (listings.GetValueOrDefault(channel) == cancel) listings.Remove(channel);
         app.StartReadAhead();
@@ -1340,7 +1359,7 @@ sealed class MainForm : Form
         {
             ["event"] = "listed", ["req"] = req, ["channel"] = channel, ["location"] = location, ["name"] = name, ["kind"] = r.Kind,
             ["entries"] = r.Entries, ["error"] = r.Error, ["denied"] = r.Denied, ["enumMs"] = r.Milliseconds, ["iconMs"] = r.IconMs,
-            ["target"] = r.Target,
+            ["target"] = r.Target, ["facts"] = facts,
         };
         // In an archive that takes no changes (plan 45 3.6): the pane marks it, its commands that change it greyed out.
         if (Shell.Archives.ArchiveOf(location) is not null && !Shell.Archives.Writable(location)) answer["readOnly"] = true;

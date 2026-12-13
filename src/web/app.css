@@ -1506,6 +1506,23 @@ dialog.pick-column { width: 26em; }
 .cs-size { display: inline-flex; align-items: center; gap: 3px; }
 .cs-size input { width: 4.5em; }
 .cs-unit, .cs-caption { color: var(--fg-dim); }
+/* The choice group (choicegroup.js; plan 51 3.1, plan 50 3.4): a label and its choice as a row; or a group box whose
+   header is that label and choice, the fields it brings inside; a splitter under a box that holds a list. */
+.cg-row { display: inline-flex; align-items: center; gap: 4px; }
+.cg-wrap { display: flex; flex-direction: column; margin: 4px 0 2px; }
+.cg-box { display: flex; flex-direction: column; gap: 4px; min-height: 0; margin: 4px 0 2px; padding: 4px 8px 6px;
+  border: 1px solid var(--border); border-radius: 4px; }
+.cg-wrap > .cg-box { margin: 0; }
+.cg-box.cg-sized { overflow: hidden; }
+.cg-legend { display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; }
+.cg-inside { display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+.cg-box.cg-sized > .cg-inside { flex: 1; overflow: auto; }
+.cg-inside > .bm-body { display: flex; gap: 4px; min-height: 2.5em; }
+.cg-inside .fl-lines { flex: 1; }
+.cg-inside > .fl-editor { flex: none; overflow: visible; }
+.cg-line { padding: 1px 2px; }
+.cg-split { height: 6px; cursor: ns-resize; margin-bottom: 2px; }
+.cg-split:hover { background: color-mix(in srgb, var(--accent) 35%, transparent); }
 .cs-list button, .manage-sets .setfolders button {
   color: var(--fg);
   background: var(--bg);

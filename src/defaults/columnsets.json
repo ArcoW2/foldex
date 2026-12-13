@@ -8,8 +8,10 @@
 // columns are too wide for the pane they narrow in this order, each to its minimum, the name last when it has none;
 // "first": "desc": a first click on its title sorts it descending, without it ascending);
 // "sort": [{ "id", "desc" }, ...], sorted by the first, then the second, ... An id is one of Foldex's
-// own columns (name, size, type, modified, created, accessed, attributes, ext, target, path, total, free, git, gps) or
+// own columns (name, size, type, modified, created, accessed, attributes, ext, target, path, total, free, scm, gps) or
 // a property of Windows by its canonical name (System.Media.Duration). Your order of the sets: "order" in yours.
+// A column's "showWhen" (docs/plans/50-PLAN-source-control-column.md 3.4): filter lines, as in filters.json; the column is
+// shown where at least one item of the pane passes them (absent: always).
 {
   "sets": [
     { "name": "Generic", "columns": [
@@ -37,7 +39,10 @@
     { "name": "Documents", "columns": [
       { "id": "name", "width": 22 }, { "id": "System.Author", "width": 12 }, { "id": "System.Title", "width": 14 },
       { "id": "System.Document.PageCount", "width": 5 }, { "id": "modified", "width": 12 } ] },
-    { "name": "Git", "columns": [
-      { "id": "name", "width": 22 }, { "id": "git", "width": 8 }, { "id": "modified", "width": 12 } ] }
+    { "name": "Source control", "columns": [
+      { "id": "name", "width": 22 },
+      { "id": "scm", "width": 3, "showWhen": [ { "join": "and", "open": 0, "close": 0, "not": false, "folders": true, "files": true,
+        "field": "scmSystem", "cond": { "op": "has" }, "orEmpty": false } ] },
+      { "id": "modified", "width": 12 } ] }
   ]
 }

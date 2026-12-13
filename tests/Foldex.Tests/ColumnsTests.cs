@@ -7,7 +7,7 @@ using Foldex.Shell;
 namespace Foldex.Tests;
 
 // Columns (docs/plans/executed/11-PLAN-columns.md): the column sets and the folders' choices (ColumnSetsFile), the rules of the
-// page (web/columns.js under Jint), the Git status of a folder's items and a property read from a file.
+// page (web/columns.js under Jint) and a property read from a file; the source control letters: SourceControlTests.
 public class ColumnsTests : IDisposable
 {
     readonly string dir = Path.Combine(Path.GetTempPath(), "foldex-columns-" + Guid.NewGuid().ToString("N"));
@@ -30,7 +30,7 @@ public class ColumnsTests : IDisposable
     {
         var r = ColumnSetsFile.Load(dir, Shipped);
         Assert.Empty(r["problems"]!.AsArray());
-        Assert.Equal(["Generic", "Folder tree", "Dates", "Pictures", "Music", "Films", "Documents", "Git"], Names(r));
+        Assert.Equal(["Generic", "Folder tree", "Dates", "Pictures", "Music", "Films", "Documents", "Source control"], Names(r));
         Assert.Equal("name", r["sets"]![0]!["columns"]![0]!["id"]!.GetValue<string>());
     }
 
@@ -39,15 +39,16 @@ public class ColumnsTests : IDisposable
     {
         File.WriteAllText(Path.Combine(dir, ColumnSetsFile.SetsName), """
             { "sets": [
-              { "name": "git", "columns": [ { "id": "name" }, { "id": "git", "width": 5 } ] },
+              { "name": "source control", "columns": [ { "id": "name" }, { "id": "git", "width": 5 } ] },
               { "name": "Films", "deleted": true },
               { "name": "Mine", "columns": [ { "id": "name", "width": 30 } ], "sort": { "id": "name", "desc": true }, "fit": true } ] }
             """);
         var r = ColumnSetsFile.Load(dir, Shipped);
-        Assert.Equal(["Generic", "Folder tree", "Dates", "Pictures", "Music", "Documents", "git", "Mine"], Names(r));
-        var git = r["sets"]!.AsArray().First(s => s!["name"]!.GetValue<string>() == "git")!;
-        Assert.True(git["shipped"]!.GetValue<bool>() && git["mine"]!.GetValue<bool>());
-        Assert.Equal(5, git["columns"]![1]!["width"]!.GetValue<double>());
+        Assert.Equal(["Generic", "Folder tree", "Dates", "Pictures", "Music", "Documents", "source control", "Mine"], Names(r));
+        var scm = r["sets"]!.AsArray().First(s => s!["name"]!.GetValue<string>() == "source control")!;
+        Assert.True(scm["shipped"]!.GetValue<bool>() && scm["mine"]!.GetValue<bool>());
+        Assert.Equal(5, scm["columns"]![1]!["width"]!.GetValue<double>());
+        Assert.Equal("scm", scm["columns"]![1]!["id"]!.GetValue<string>());   // the column Git status by its old id (plan 50 3.5)
         var mine = r["sets"]!.AsArray().Last()!;
         // Written before plan 28: its sort a list of one, "fit": true every column fitting both ways (3.9).
         Assert.True(mine["sort"]![0]!["desc"]!.GetValue<bool>() && mine["columns"]![0]!["fit"]!.GetValue<string>() == "both"
@@ -74,7 +75,8 @@ public class ColumnsTests : IDisposable
         var r = ColumnSetsFile.Load(dir, Shipped);
         Assert.Empty(r["problems"]!.AsArray());
         Assert.Contains("Mine", Names(r));
-        Assert.Equal("""[{"path":"C:\\src","set":"Git","subfolders":true}]""", r["folders"]!.ToJsonString());
+        // The shipped set Git became Source control (plan 50 3.7): a folder's choice of it follows.
+        Assert.Equal("""[{"path":"C:\\src","set":"Source control","subfolders":true}]""", r["folders"]!.ToJsonString());
     }
 
     // ---------- web/columns.js ----------
@@ -86,6 +88,39 @@ public class ColumnsTests : IDisposable
         var engine = new Jint.Engine();
         engine.Execute(Source);
         return JsonDocument.Parse(engine.Evaluate($"JSON.stringify({expr})").ToString()).RootElement;
+    }
+
+    // Show when (docs/plans/50-PLAN-source-control-column.md 3.4): a column with a filter is left out while no item of the
+    // pane passes it, brought in when one does; a slow field not read yet keeps what was decided for that place; no lines
+    // or a problem: shown; a hidden column stays hidden.
+    [Fact]
+    public void ShowWhenLeavesOutAColumnNoItemOfThePanePasses()
+    {
+        var engine = new Jint.Engine();
+        engine.Execute(Source);
+        engine.Execute(File.ReadAllText(Path.Combine(AppHost.FindProjectFolder(AppContext.BaseDirectory, "web")!, "filters.js")));
+        var r = engine.Evaluate("""
+            JSON.stringify((() => {
+              const L = o => ({ ...newFilterLine(), ...o });
+              const has = field => [L({ field, cond: { op: 'has' } })];
+              const view = { location: 'C:\a', cols: { sort: [], columns: [{ id: 'name' },
+                { id: 'scm', showWhen: has('scmSystem') },
+                { id: 'ext', showWhen: [L({ field: 'folderHolds', cond: { op: 'wild', text: '*.csproj' } })] },
+                { id: 'System.Photo.DateTaken', showWhen: has('System.Photo.DateTaken') },
+                { id: 'size' }, { id: 'type', showWhen: [L({ open: 1 })] }, { id: 'modified', hidden: true, showWhen: has('scmSystem') }] } };
+              const ids = () => shownColumns(view.cols).map(c => c.id);
+              const inRepo = { scm: 'git', holds: { 'folderHolds:*.csproj': false } }, outside = { scm: null, holds: { 'folderHolds:*.csproj': true } };
+              const step = items => [showWhenChanged(view, items), ids()];
+              return [
+                step([{ name: 'a.cs', facts: inRepo, props: { 'System.Photo.DateTaken': null } }]),
+                step([{ name: 'p.jpg', facts: outside, props: { 'System.Photo.DateTaken': ['1-3-2025', 1] } }]),
+                step([{ name: 'p.jpg', facts: outside }]),
+                step([]),
+              ];
+            })())
+            """).ToString();
+        Assert.Equal("""[[true,["name","scm","size","type"]],[true,["name","ext","System.Photo.DateTaken","size","type"]],""" +
+            """[false,["name","ext","System.Photo.DateTaken","size","type"]],[true,["name","size","type"]]]""", r);
     }
 
     [Fact]
@@ -302,65 +337,15 @@ public class ColumnsTests : IDisposable
             """)!, JsonNode.Parse("""[ "Git", "Mine" ]"""));
         var r = ColumnSetsFile.Load(dir, Shipped);
         Assert.Empty(r["problems"]!.AsArray());
-        Assert.Equal(["Git", "Mine", "Generic", "Folder tree", "Dates", "Pictures", "Music", "Films", "Documents"], Names(r));
-        Assert.Equal("""[{"id":"git","min":4,"max":9,"giveWay":2,"first":"desc","fit":"enlarge"},{"id":"name"},{"id":"ext","hidden":true}]""", r["sets"]![1]!["columns"]!.ToJsonString());
-        Assert.Equal("""[{"id":"git","desc":false},{"id":"name","desc":true}]""", r["sets"]![1]!["sort"]!.ToJsonString());
+        Assert.Equal(["Source control", "Mine", "Generic", "Folder tree", "Dates", "Pictures", "Music", "Films", "Documents"], Names(r));   // Git: its old name (plan 50 3.7)
+        Assert.Equal("""[{"id":"scm","min":4,"max":9,"giveWay":2,"first":"desc","fit":"enlarge"},{"id":"name"},{"id":"ext","hidden":true}]""", r["sets"]![1]!["columns"]!.ToJsonString());
+        Assert.Equal("""[{"id":"scm","desc":false},{"id":"name","desc":true}]""", r["sets"]![1]!["sort"]!.ToJsonString());
         // Your sets written again without an order keep it.
         ColumnSetsFile.SaveSets(dir, JsonNode.Parse("""[ { "name": "Mine", "columns": [ { "id": "name" } ] } ]""")!);
-        Assert.Equal("Git", Names(ColumnSetsFile.Load(dir, Shipped))[0]);
+        Assert.Equal("Source control", Names(ColumnSetsFile.Load(dir, Shipped))[0]);
     }
 
     // ---------- The host ----------
-
-    static void Git(string folder, params string[] args)
-    {
-        var start = new ProcessStartInfo("git") { WorkingDirectory = folder, CreateNoWindow = true, UseShellExecute = false,
-            RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var a in args) start.ArgumentList.Add(a);
-        using var git = Process.Start(start)!;
-        git.StandardOutput.ReadToEnd();
-        git.StandardError.ReadToEnd();
-        git.WaitForExit();
-        Assert.Equal(0, git.ExitCode);
-    }
-
-    [Fact]
-    public void TheGitStatusOfAFoldersItems()
-    {
-        Git(dir, "init", "-q");
-        Git(dir, "config", "user.email", "test@example.com");
-        Git(dir, "config", "user.name", "Test");
-        File.WriteAllText(Path.Combine(dir, "kept.txt"), "a");
-        File.WriteAllText(Path.Combine(dir, "changed.txt"), "a");
-        Directory.CreateDirectory(Path.Combine(dir, "sub"));
-        File.WriteAllText(Path.Combine(dir, "sub", "inner.txt"), "a");
-        Directory.CreateDirectory(Path.Combine(dir, "project", "bin"));
-        File.WriteAllText(Path.Combine(dir, "project", "code.cs"), "a");
-        Directory.CreateDirectory(Path.Combine(dir, "grown"));
-        File.WriteAllText(Path.Combine(dir, "grown", "old.txt"), "a");
-        File.WriteAllText(Path.Combine(dir, ".gitignore"), "skip.log\nbin/\nbuild/\n");
-        Git(dir, "add", ".");
-        Git(dir, "commit", "-q", "-m", "first");
-        File.WriteAllText(Path.Combine(dir, "changed.txt"), "b");
-        File.WriteAllText(Path.Combine(dir, "sub", "inner.txt"), "b");
-        File.WriteAllText(Path.Combine(dir, "new.txt"), "a");
-        File.WriteAllText(Path.Combine(dir, "skip.log"), "a");
-        File.WriteAllText(Path.Combine(dir, "project", "bin", "out.dll"), "a");   // ignored, in a tracked folder
-        Directory.CreateDirectory(Path.Combine(dir, "build"));
-        File.WriteAllText(Path.Combine(dir, "build", "out.dll"), "a");   // a folder ignored as a whole
-        File.WriteAllText(Path.Combine(dir, "grown", "new.txt"), "a");
-        Git(dir, "add", Path.Combine("grown", "new.txt"));   // only an added file in it
-        var status = GitStatus.Of(dir)!;
-        Assert.Equal("M", status["changed.txt"]!.GetValue<string>());
-        Assert.Equal("M", status["sub"]!.GetValue<string>());   // a folder: something under it changed
-        Assert.Equal("U", status["new.txt"]!.GetValue<string>());
-        Assert.Equal("I", status["skip.log"]!.GetValue<string>());
-        Assert.Null(status["kept.txt"]);
-        Assert.Null(status["project"]);   // ignored files in it, its other files tracked: no status
-        Assert.Equal("I", status["build"]!.GetValue<string>());
-        Assert.Equal("A", status["grown"]!.GetValue<string>());   // only added under it
-        Assert.Null(GitStatus.Of(Path.GetTempPath() is var t && Directory.Exists(Path.Combine(t, ".git")) ? dir : t));
-    }
 
     [Fact]
     public async Task APropertyReadForAFile()

@@ -1,8 +1,9 @@
 # Plan 51: Fields that apply only for a value of another field go in a group box headed by that field
 
-Status: not started; see Status.
+Status: partly executed; see Status.
 
 - 2026-12-13: draft.
+- 2026-12-13: partly executed: the choice group and Show when, built with plan 50.
 
 Builds on the look plan 50 gives Show when in Manage sets (`docs/plans/50-PLAN-source-control-column.md` 3.4: the combo box
 Always or Filter; Filter draws a group box whose header is that combo box, with a splitter under it). This plan makes
@@ -33,13 +34,13 @@ stays as it is.
 
 | Part | What | Reference |
 |---|---|---|
+| Choice group | `choicegroup.js`: the row, the group box headed by the field, the splitter for a list, the height kept by the page | 3.1; plan 50 6.3 |
+| Show when (plan 50) | Built with the choice group | 3.2; plan 50 6.3 |
 
 ### Not yet built
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
-| Choice group | `choicegroup.js`: the row, the group box headed by the field, the splitter for a list, the height kept | -- | 3.1 |
-| Show when (plan 50) | Built with the choice group | Choice group; plan 50 | 3.2 |
 | Search: Additional rules | A filter set: its lines in the box, a splitter | Choice group | 3.3 |
 | Search: Into | A scrap: Clear the scrap first in the box | Choice group | 3.3 |
 | Search: Only the start of a file | Checked: its KB in the box | Choice group | 3.3 |
@@ -161,3 +162,10 @@ runs, as now (another reason, 3.1).
 ## 5. Not used
 
 ## 6. As built
+
+### 6.1 The choice group (2026-12-13, with plan 50)
+
+`src/web/choicegroup.js` `choiceGroup(label, field, fields, list)`: a row, or a `fieldset` whose `legend` holds the label
+and the field; with `list`, a splitter under it that reports the new height (`resized`), which the page keeps (Manage
+sets: per set and column, with its pane). Its look in `app.css` (`.cg-*`), which every dialog page loads, not
+`dialog.css`. Focus: Manage sets draws its rows anew after a change, so it focuses the new combo box itself.

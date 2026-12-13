@@ -204,10 +204,51 @@ const listeners = new Map();
 // `tree`: a tree's listing, whose folders say whether they have subfolders and files (their expanders, plan 18 3.4).
 function list(channel, location, foldersOnly, onPart, onDone, elevated = false, tree = false, fresh = false) {
   const req = ++lastReq;
-  listeners.set(channel, { req, onPart, onDone, sent: performance.now(), got: 0, total: null });
-  // fresh (F5): the host reads the folder from disk again, not from its cache.
-  post({ op: elevated ? 'listElevated' : 'list', channel, location, foldersOnly, tree, req, ...(fresh ? { fresh } : {}) });
+  listeners.set(channel, { req, location, onPart, onDone, sent: performance.now(), got: 0, total: null });
+  // fresh (F5): the host reads the folder from disk again, not from its cache. `holds`: what the folder's facts are
+  // to say it and the folders above hold (docs/plans/50-PLAN-source-control-column.md 3.2, 3.6).
+  post({ op: elevated ? 'listElevated' : 'list', channel, location, foldersOnly, tree, req, holds: holdsWanted(), ...(fresh ? { fresh } : {}) });
   setTimeout(showProgress, ProgressAfter + 10);
+}
+
+// ---------- A folder's facts (plan 50 3.2, 3.6): its source control system, what it and the folders above hold ----------
+
+// By folder (lower case): { scm, holds: { key: bool } }, as the host gave them with its listing or when asked.
+const folderFacts = new Map();
+const factsAsked = new Set();   // `<folder>|<keys>` asked and not answered yet
+
+// The facts of an item's folder (filters.js factsOf); undefined while not known.
+const folderFactsFor = x => isDiskPath(x.id) ? folderFacts.get(folderOf(x.id).toLowerCase()) : undefined;
+
+// The Holds keys every set in use tests: the column sets' Show when, the panes' own columns and filters, the kept
+// filter sets, the colourings.
+function holdsWanted() {
+  const sets = [
+    ...columnSets.sets.flatMap(s => s.columns.map(c => ({ lines: c.showWhen ?? [] }))),
+    ...[...layout.panes.values()].flatMap(p => [...(p.columns?.columns ?? []).map(c => ({ lines: c.showWhen ?? [] })), p.filterSet]),
+    ...filterSets.sets, filterSets.temp,
+    ...colouringSets.sets.flatMap(s => s.colourings ?? []),
+  ];
+  return [...new Set(sets.flatMap(filterHoldsKeys))].sort();
+}
+
+// The facts asked for the folders of `items` that have none (or not for every Holds key in use): a scrap's or a
+// search's items, a folder whose sets changed. `then` when they came.
+function askFolderFacts(items, then) {
+  const keys = holdsWanted(), tag = keys.join('|');
+  const folders = [...new Set(items.filter(x => !x.up && isDiskPath(x.id)).map(x => folderOf(x.id)))]
+    .filter(f => {
+      const known = folderFacts.get(f.toLowerCase());
+      return (!known || keys.some(k => !(k in (known.holds ?? {})))) && !factsAsked.has(`${f.toLowerCase()}|${tag}`);
+    });
+  if (!folders.length) return;
+  for (const f of folders) factsAsked.add(`${f.toLowerCase()}|${tag}`);
+  askHost({ op: 'folderFacts', folders, holds: keys }).then(m => {
+    for (const f of folders) factsAsked.delete(`${f.toLowerCase()}|${tag}`);
+    // A folder the host could not look in (gone, a share down): none of it holds anything, so it is not asked again.
+    for (const f of folders) folderFacts.set(f.toLowerCase(), m.facts?.[f] ?? { scm: null, holds: Object.fromEntries(keys.map(k => [k, false])) });
+    then();
+  });
 }
 
 // The progress bar in the status line: while a folder takes longer than ProgressAfter ms to read. It fills up as the
@@ -255,10 +296,11 @@ const filterKindOf = id => filterKind(id, columnInfo(id).kind);
 // A pane's set: its own (filterSet), or the wildcards of a filter of before plan 32 (filter) as a set; null: none.
 function paneFilterSet(id) {
   const pane = layout.pane(id);
+  if (pane?.filterSet && !scmRead.has(pane.filterSet)) { scmRead.add(pane.filterSet); gitToScm(pane.filterSet); }   // plan 50 3.5
   return pane?.filterSet ?? (pane?.filter ? filterOfPattern(pane.filter) : null);
 }
 const paneFilterTest = id => filterTestOf(paneFilterSet(id), filterKindOf);
-// The fields its set reads that are not in the listing (Windows' properties, the Git status, GPS), while it is on.
+// The fields its set reads that are not in the listing (Windows' properties, the source control letters, GPS), while it is on.
 const paneFilterFields = id => {
   const set = paneFilterSet(id);
   return set && !set.off ? [...new Set(set.lines.flatMap(filterLineFields).filter(slowField))] : [];
@@ -315,11 +357,16 @@ function openManageFilters(paneId = null) {
 
 // What its page is sent: the kept sets, the fields there are (Foldex's own columns and Windows' properties, with their
 // filter kind and whether they are slow), the pane it is for with its set.
-function filtersForPage(view, paneFirst = false) {
+// The fields a filter line can test, for a page with the line editor (filterlines.js).
+function filterFields() {
   const field = (id, title, kind) => ({ id, title, kind: filterKind(id, kind), slow: slowField(id) });
-  // Contents (plan 20 3.2) and the full path: no column, fields of a filter only.
-  const fields = [...OwnColumns.map(c => field(c.id, c.title, c.kind)), ...FilterOnlyFields.map(f => field(f.id, f.title, f.kind)),
+  // Contents (plan 20 3.2), the full path and a folder's facts (plan 50 3.6): no column, fields of a filter only.
+  return [...OwnColumns.map(c => field(c.id, c.title, c.kind)), ...FilterOnlyFields.map(f => field(f.id, f.title, f.kind)),
     ...(propList ?? []).map(p => field(p.name, p.title, p.kind))];
+}
+
+function filtersForPage(view, paneFirst = false) {
+  const fields = filterFields();
   const p = filtersFor && layout.pane(filtersFor.id) ? filtersFor : null;
   return { kind: 'filters', filters: filterSets, fields, split: layout.pane(view.id)?.split,
     pane: p ? { id: p.id, title: views.get(p.id)?.tabTitle() ?? p.id, set: paneFilterSet(p.id), before: p.before } : null, paneFirst };
@@ -373,7 +420,7 @@ function filterKeyClash(key, name) {
 
 // The kept sets came or changed: a pane using one by name follows it (removed: it keeps its lines, without the name).
 function filterSetsCame(m) {
-  filterSets = m ?? filterSets;
+  filterSets = gitToScm(m ?? filterSets);   // a line on the column Git status by its old id (plan 50 3.5)
   filterSets.temp ??= { lines: [] };
   for (const [id, pane] of layout.panes) {
     if (!pane.filterSet?.name && !pane.filterSet?.temp) continue;
@@ -461,7 +508,7 @@ function colourPlace(el, parts, col) {
 
 // The sets came or changed: every pane drawn again; a pane using a set that is gone uses none.
 function colouringCame(m) {
-  colouringSets = m ?? colouringSets;
+  colouringSets = gitToScm(m ?? colouringSets);   // the column Git status by its old id (plan 50 3.5)
   colouringSets.sets ??= [];
   colouringVersion++;
   if (!PanePage) for (const pane of layout.panes.values()) if (pane.colouring && !colouringNamed(pane.colouring)) delete pane.colouring;
@@ -470,7 +517,7 @@ function colouringCame(m) {
   if (!PanePage) { ribbonRefresh(); paneOfKind('colouring')?.render(); }
 }
 
-// The fields a pane's colouring set tests (3.6): the ones read after the listing (the Git status, Windows' properties)
+// The fields a pane's colouring set tests (3.6): the ones read after the listing (the source control letters, Windows' properties)
 // are read for it as if the pane showed their column.
 function colouringFields(id) {
   const set = paneColouring(id);
@@ -1306,9 +1353,9 @@ class TreeView {
       const next = shown.filter(c => !ids.has(c.id.toLowerCase()) || came.has(c.id.toLowerCase()));
       for (const e of m.entries) if (!shown.some(c => same(c.id, e.id))) next.push(this.add(e, n ?? null));
       if (!this.put(n, next.sort(this.comparer()))) this.render();
-      // Something changed in that folder: its Git status read again.
-      if (n) n.gitAsked = false;
-      else this.gitRootAsked = null;
+      // Something changed in that folder: its source control letters read again.
+      if (n) n.scmAsked = false;
+      else this.scmRootAsked = null;
       this.askColumnValues();
     });
   }
@@ -1456,7 +1503,7 @@ class TreeView {
     const fields = [...new Set(f.set.lines.flatMap(filterLineFields))];
     const ask = { op: what === 'holds' ? 'filterHolds' : 'filterResults', location: folder, key: f.key, filter: f.filter,
       run: f.run, set: f.set, kinds: Object.fromEntries(fields.map(id => [id, filterKindOf(id)])),
-      props: [...new Set(fields.flatMap(propsFor))], git: fields.includes('git'), startKB: settings.searchStartKB ?? 2048 };
+      props: [...new Set(fields.flatMap(propsFor))], scm: fields.includes('scm'), startKB: settings.searchStartKB ?? 2048 };
     for (let done = false, from = 0; !done && this.filtering === f && f.folders.get(`${what}|${folder.toLowerCase()}`) === got;) {
       const m = await askHost({ ...ask, now: Date.now(), from });
       from = m.next ?? 0;
@@ -1507,6 +1554,7 @@ class TreeView {
 
   render() {
     placeNewRow(this, this.flat);   // a new folder or file's row while its name is asked (rename.js)
+    this.showWhen(this.flat);
     const fontPx = this.fontPx();
     const drawn = shownWidths(this);   // Give way applied (columns.js)
     const cols = shownColumns(this.cols).map((c, k) => ({ ...columnInfo(c.id), width: drawn[k] * fontPx }));
@@ -1879,23 +1927,24 @@ class TreeView {
     this.flatten();
   }
 
-  // The Git status of the folders read so far (once each), when the Git column is there or the colouring set tests it.
+  // The source control letters of the folders read so far (once each), when the column is there or the colouring set tests them.
   askColumnValues() {
-    if (!wantsGit(this.cols) && !colouringFields(this.id).includes('git')) return;
-    const top = this.folder && this.root && this.gitRootAsked !== this.root ? [{ id: this.root, top: true }] : [];
+    if (!wantsScm(this.cols) && !colouringFields(this.id).includes('scm')) return;
+    const top = this.folder && this.root && this.scmRootAsked !== this.root ? [{ id: this.root, top: true }] : [];
     for (const f of [...top, ...this.allNodes().filter(n => n.children)]) {
-      if (f.gitAsked || !/^[A-Za-z]:\\|^\\\\/.test(f.id)) continue;
-      f.gitAsked = true;
-      if (f.top) this.gitRootAsked = this.root;
-      askHost({ op: 'git', folder: f.id }).then(m => {
-        if (!m.status) return;
-        for (const c of f.top ? this.top : f.children ?? []) c.git = m.status[c.name] ?? null;
+      if (f.scmAsked || !/^[A-Za-z]:\\|^\\\\/.test(f.id)) continue;
+      f.scmAsked = true;
+      if (f.top) this.scmRootAsked = this.root;
+      askHost({ op: 'scm', folder: f.id }).then(m => {
+        for (const c of f.top ? this.top : f.children ?? []) { c.scm = m.status?.[c.name] ?? null; c.scmSystem = m.system; }
         this.render();
       });
     }
   }
 
   askProps(items, names) { return ListView.prototype.askProps.call(this, items, names); }
+
+  showWhen(items) { return ListView.prototype.showWhen.call(this, items); }
 
   // Fit columns (plan 28 3.6; `which` as fittedWidths): as a list's, the first column counting each row's indent,
   // expander and icon.
@@ -2097,18 +2146,43 @@ class ListView {
     this.render();
   }
 
-  // The values that are not in the listing: the Git status of the folder's items, Windows' properties for the rows in
+  // The values that are not in the listing: the source control letters of the folder's items, Windows' properties for the rows in
   // view (as they come).
   askColumnValues(forFilter = false) {
-    if ((forFilter || wantsGit(this.cols) || colouringFields(this.id).includes('git')) && this.location && !this.gitAsked && /^[A-Za-z]:\\|^\\\\/.test(this.location)) {
-      this.gitAsked = true;
+    askFolderFacts(this.all, () => this.render());   // a scrap's items, a Holds key new (plan 50 3.6)
+    const wanted = forFilter || wantsScm(this.cols) || colouringFields(this.id).includes('scm');
+    if (wanted && !this.location) this.askScmPerFolder();
+    if (wanted && this.location && !this.scmAsked && /^[A-Za-z]:\\|^\\\\/.test(this.location)) {
+      this.scmAsked = true;
       const at = this.location;
-      askHost({ op: 'git', folder: at }).then(m => {
+      askHost({ op: 'scm', folder: at }).then(m => {
         if (this.location !== at) return;
         // Every item of the folder (the filter, plan 32, may wait for those it does not show yet).
-        for (const x of this.all) if (!x.up) x.git = m.status?.[x.name] ?? null;
-        if (paneFilterFields(this.id).includes('git')) return this.searchChanged();
-        if (this.cols.sort.some(s => s.id === 'git')) this.entries.sort(this.comparer());
+        for (const x of this.all) if (!x.up) { x.scm = m.status?.[x.name] ?? null; x.scmSystem = m.system; }
+        if (paneFilterFields(this.id).includes('scm')) return this.searchChanged();
+        if (this.cols.sort.some(s => s.id === 'scm')) this.entries.sort(this.comparer());
+        this.render();
+      });
+    }
+  }
+
+  // Show when (docs/plans/50-PLAN-source-control-column.md 3.4): the columns no item it shows passes left out, before the
+  // rows are drawn; the header drawn again when that changed. The facts of the items' folders asked when not there.
+  showWhen(items) {
+    if (this.cols?.columns.some(c => !c.hidden && c.showWhen?.length)) askFolderFacts(items, () => this.render());
+    if (showWhenChanged(this, items)) this.drawHeader();
+  }
+
+  // The letters of items from several folders (a scrap's, a search's; plan 50 3.4): asked per folder, once each.
+  askScmPerFolder() {
+    const asked = this.scmFolders ??= new Set();
+    const folders = [...new Set(this.all.filter(x => !x.up && x.scm === undefined && isDiskPath(x.id)).map(x => folderOf(x.id)))]
+      .filter(f => !asked.has(f.toLowerCase()));
+    for (const f of folders) {
+      asked.add(f.toLowerCase());
+      askHost({ op: 'scm', folder: f }).then(m => {
+        for (const x of this.all) if (!x.up && x.scm === undefined && same(folderOf(x.id), f)) { x.scm = m.status?.[x.name] ?? null; x.scmSystem = m.system; }
+        if (paneFilterFields(this.id).includes('scm')) return this.searchChanged();
         this.render();
       });
     }
@@ -2163,7 +2237,7 @@ class ListView {
     this.anchor = null;
     this.message = null;
     this.body.scrollTop = 0;
-    this.gitAsked = false;
+    this.scmAsked = false;
     this.chooseColumns();
     headTitle(this.el, location ?? '', location);
     if (activePane === this.id) showLocation(location ?? '');
@@ -2352,7 +2426,7 @@ class ListView {
     const at = this.entries.findIndex(x => same(x.id, s.focus));
     const offset = at >= 0 && !this.iconsView() && !this.thumbsView() ? at * RowHeight - top : null;   // the focused row's place on screen
     const parts = [];
-    this.gitAsked = false;
+    this.scmAsked = false;
     list(this.id, this.location, this.content() === 'folders', part => parts.push(...part), m => {
       this.opPending = null;
       this.done({ ...m, entries: parts.concat(m.entries) }, true);
@@ -2406,9 +2480,9 @@ class ListView {
       const was = this.entries.findIndex(x => same(x.id, s.focus));
       const offset = was >= 0 && !this.iconsView() && !this.thumbsView() ? was * RowHeight - top : null;
       const out = x => !ids.has(x.id.toLowerCase());
-      // Their Git status as it was until it is read again (below), so it does not blink.
-      const gitWas = new Map(this.all.filter(x => !out(x) && x.git !== undefined).map(x => [x.id.toLowerCase(), x.git]));
-      for (const e of m.entries) if (gitWas.has(e.id.toLowerCase())) e.git = gitWas.get(e.id.toLowerCase());
+      // Their source control letters as it was until it is read again (below), so it does not blink.
+      const scmWas = new Map(this.all.filter(x => !out(x) && x.scm !== undefined).map(x => [x.id.toLowerCase(), x.scm]));
+      for (const e of m.entries) if (scmWas.has(e.id.toLowerCase())) e.scm = scmWas.get(e.id.toLowerCase());
       this.all = this.all.filter(out).concat(m.entries);
       this.entries = this.entries.filter(out);
       const passes = this.passes(), compare = this.comparer();
@@ -2432,9 +2506,9 @@ class ListView {
       }
       if (focus && offset !== null) this.body.scrollTop = this.entries.indexOf(focus) * RowHeight - offset;
       this.render();
-      // Something changed here: its Git status (and the folder's others) read again.
-      this.gitAsked = false;
-      this.askColumnValues(paneFilterFields(this.id).includes('git'));
+      // Something changed here: its source control letters (and the folder's others) read again.
+      this.scmAsked = false;
+      this.askColumnValues(paneFilterFields(this.id).includes('scm'));
       this.autoFit();   // an item come in or changed: an auto column follows (plan 28 3.6)
       if (settings.folderSizesAuto && m.entries.some(x => x.folder)) this.countSizes(true);   // a folder come in (plan 37 3.2)
       if (activePane === this.id && $('status').textContent.startsWith(`${this.name}: `))
@@ -2453,7 +2527,7 @@ class ListView {
   }
 
   // What it shows of what it read: hidden items, Show, its filter set (plan 32) and the search text (search.js); ".."
-  // always. An item whose value for the filter is not read yet (a property, the Git status) waits: asked for
+  // always. An item whose value for the filter is not read yet (a property, the source control letters) waits: asked for
   // (askFilterValues) and shown when it comes, if it passes.
   passes() {
     const hidden = showsHidden(this.id), search = searchTest(this.id);
@@ -2506,7 +2580,7 @@ class ListView {
     const fields = [...new Set(f.set.lines.flatMap(filterLineFields))];
     const kinds = Object.fromEntries(fields.map(id => [id, filterKindOf(id)]));
     const ask = { op: 'filterResults', location: f.location, key: f.key, filter: f.filter, set: f.set, kinds,
-      props: [...new Set(fields.flatMap(propsFor))], git: fields.includes('git'), startKB: settings.searchStartKB ?? 2048 };
+      props: [...new Set(fields.flatMap(propsFor))], scm: fields.includes('scm'), startKB: settings.searchStartKB ?? 2048 };
     try {
       for (let from = 0; this.filtering === f && !f.done;) {
         const m = await askHost({ ...ask, run: f.run, now: Date.now(), from });
@@ -2528,7 +2602,7 @@ class ListView {
     if (!was && i >= 0) this.scrollTo(i);
   }
 
-  // The values the filter waits for, read: Windows' properties of the waiting items, the folder's Git status; then
+  // The values the filter waits for, read: Windows' properties of the waiting items, the folder's source control letters; then
   // filtered again.
   askFilterValues() {
     const waiting = this.filterWaiting ?? [];
@@ -2537,7 +2611,7 @@ class ListView {
     const fields = paneFilterFields(this.id), names = fields.flatMap(f => propsFor(f));
     const ask = waiting.filter(x => names.length && propsToAsk(x, names));
     if (ask.length) this.askProps(ask, names).then(() => this.searchChanged());
-    if (fields.includes('git')) this.askColumnValues(true);
+    if (fields.includes('scm')) this.askColumnValues(true);
   }
 
   // The search text or the filter set changed: filtered again from what it read, without reading the folder again.
@@ -2622,6 +2696,7 @@ class ListView {
 
   render() {
     placeNewRow(this, this.entries);   // a new folder or file's row while its name is asked (rename.js)
+    this.showWhen(this.entries);
     if (this.thumbsView() && !(this.message && !this.entries.length)) return this.renderThumbs();
     if (this.iconsView() && !(this.message && !this.entries.length)) return this.renderIcons();
     if (this.message && !this.entries.length) {
@@ -3120,7 +3195,7 @@ class ScrapView extends ListView {
     const rules = options.rules?.lines?.length ? options.rules : null, fields = rules ? [...new Set(rules.lines.flatMap(filterLineFields))] : [];
     post({ op: 'search', channel: this.id, ...options, textPattern: searchExpression(options.text, options.textMode, options.textWord),
       rules, rulesKinds: Object.fromEntries(fields.map(id => [id, filterKindOf(id)])), rulesProps: [...new Set(fields.flatMap(propsFor))],
-      rulesGit: fields.includes('git') });
+      rulesScm: fields.includes('scm') });
   }
 
   stop() { post({ op: 'searchStop', channel: this.id }); }
@@ -4887,6 +4962,7 @@ function tellWatched() {
 // A folder or place shown changed: the lists showing it put in the items that changed (`ids`, from the folder cache or
 // the place cache) where they are, or read it again (no ids: changes lost, or too many), a tree its subfolders.
 function folderChanged(folder, ids = null) {
+  folderFacts.delete(folder.toLowerCase());   // what it holds may have changed: asked again when needed (plan 50 3.6)
   for (const v of views.values()) {
     if (isPaged(v)) continue;   // its page is told (PageEvents)
     if (v instanceof ScrapView) {
@@ -5396,11 +5472,11 @@ const events = {
   ribbon(m) { setRibbon(m.ribbon); },
   ribbonFailed(m) { status(`The ribbon could not be written: ${m.error}`, true); },
   drives(m) { setDrives(m.drives); },
-  // Columns (plan 11): the sets changed, Windows' properties for columns, the Git status and property values asked.
+  // Columns (plan 11): the sets changed, Windows' properties for columns, the source control letters and property values asked.
   columnSets(m) { setColumnSets(m.columnSets); },
   columnsFailed(m) { status(`The column sets could not be written: ${m.error}`, true); },
   propList(m) { propListCame(m.list); },
-  git(m) { columnReply(m); },
+  scm(m) { columnReply(m); },
   // A pane's filter worked out by the host (plan 36 3.4, 3.7).
   filterResults(m) { columnReply(m); },
   // Folder sizes known or gone in the host (plan 37).
@@ -5447,6 +5523,7 @@ const events = {
   listing(m) {
     const l = listeners.get(m.channel);
     if (!l || l.req !== m.req) return;
+    if (m.facts && l.location) folderFacts.set(l.location.toLowerCase(), m.facts);   // before the items are drawn (plan 50 3.4)
     l.got += m.entries.length;
     l.onPart(m.entries);
     showProgress();
@@ -5462,6 +5539,7 @@ const events = {
     const l = listeners.get(m.channel);
     if (!l || l.req !== m.req) return;   // an answer for a location left already
     listeners.delete(m.channel);
+    if (m.facts && m.location) folderFacts.set(m.location.toLowerCase(), m.facts);
     readOnlyAt.set(m.location?.toLowerCase(), !!m.readOnly);
     l.onDone(m);
     showProgress();
