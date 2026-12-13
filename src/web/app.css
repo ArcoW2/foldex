@@ -735,18 +735,23 @@ body[data-focus-away] .dock-tab.active {
   /* The colour of the branch it shows (app.js drawHeads); a pane without one: the accent. */
   --pane-colour: var(--branch, var(--accent));
   /* Its background: its own (--pane-base) made darker or lighter by the settings paneBgOther, paneBgBranch and
-     paneBgFocused (look.js applyPaneBackgrounds). */
+     paneBgFocused (look.js applyPaneBackgrounds), as its state says (--pane-keep, --pane-to); a colouring's background
+     in it the same way (.c-back below), so it follows the pane's focus too. */
   --pane-base: var(--bg);
-  --pane-bg: color-mix(in srgb, var(--pane-base) var(--pane-keep-other, 100%), var(--pane-to-other, white));
+  --pane-keep: var(--pane-keep-other, 100%);
+  --pane-to: var(--pane-to-other, white);
+  --pane-bg: color-mix(in srgb, var(--pane-base) var(--pane-keep), var(--pane-to));
   background: var(--pane-bg);
 }
 
 .pane.in-branch {
-  --pane-bg: color-mix(in srgb, var(--pane-base) var(--pane-keep-branch, 100%), var(--pane-to-branch, white));
+  --pane-keep: var(--pane-keep-branch, 100%);
+  --pane-to: var(--pane-to-branch, white);
 }
 
 .pane.active {
-  --pane-bg: color-mix(in srgb, var(--pane-base) var(--pane-keep-focused, 100%), var(--pane-to-focused, white));
+  --pane-keep: var(--pane-keep-focused, 100%);
+  --pane-to: var(--pane-to-focused, white);
 }
 
 /* The pane with the keyboard (as LexPen's focus ring): a border laid over it in its branch colour, dimmed while the
@@ -1026,12 +1031,12 @@ html[data-pane-page]:not([data-floating]) .pane.active::after { display: none; }
 .row .cell.sorted { --c-sort: var(--sort-cell-bg, transparent); }
 :is(.row, .tile, .thumb).c-back {
   background: linear-gradient(var(--c-stripe, transparent), var(--c-stripe, transparent)),
-    color-mix(in srgb, var(--c-back) var(--c-back-i, 100%), var(--pane-bg, var(--bg)));
+    color-mix(in srgb, color-mix(in srgb, var(--c-back) var(--c-back-i, 100%), var(--pane-base, var(--bg))) var(--pane-keep, 100%), var(--pane-to, white));
 }
 :is(.row, .tile, .thumb):not(.selected):not(:hover) .c-back {
   background: linear-gradient(var(--c-sort, transparent), var(--c-sort, transparent)),
     linear-gradient(var(--c-stripe, transparent), var(--c-stripe, transparent)),
-    color-mix(in srgb, var(--c-back) var(--c-back-i, 100%), var(--pane-bg, var(--bg)));
+    color-mix(in srgb, color-mix(in srgb, var(--c-back) var(--c-back-i, 100%), var(--pane-base, var(--bg))) var(--pane-keep, 100%), var(--pane-to, white));
 }
 .row .cell.c-back { align-self: stretch; }
 .row img.c-back, .tile img.c-back { border-radius: 3px; }
