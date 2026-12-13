@@ -307,7 +307,7 @@ function columnRow(set, sort, col, k, list, clashes = new Map()) {
   // The name as shown (docs/plans/executed/53-PLAN-column-shown-names.md 3.2): its own title to start with; emptied, that again; the
   // same name as another column's marked, not refused.
   const own = columnInfo(col.id).title;
-  const label = Object.assign(document.createElement('input'), { type: 'text', className: 'cs-label', value: col.label || own, spellcheck: false,
+  const label = Object.assign(document.createElement('input'), { type: 'text', className: 'cs-shown', value: col.label || own, spellcheck: false,
     title: 'Shown as: the name in the header; empty: its own title' });
   const others = clashes.get(col.id);
   if (others) { label.classList.add('cs-dup'); label.title = `Also the name of ${others.join(', ')}. ${label.title}`; }
