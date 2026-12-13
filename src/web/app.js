@@ -777,6 +777,11 @@ function activate(id) {
   for (const v of views.values()) v.el.classList.toggle('active', v.id === id);
   drawHeads();   // and the tabs (drawTabs): the active pane's tab is the bright one
   showLocation(views.get(id)?.locationText() ?? '');
+  // Manage colouring open: its Use in, None and Cancel are for the pane active now (one that can be coloured).
+  if (colourable(id) && colouringFor?.id !== id && paneOfKind('colouring')) {
+    colouringFor = { id, before: layout.pane(id).colouring ?? null };
+    paneOfKind('colouring').render();
+  }
 }
 
 // Each head in the colour of the path it serves (Layout.pathColour); a parent has a mark per branch it feeds, in the order the branches were made (the
