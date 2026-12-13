@@ -145,7 +145,7 @@ function keepChosen(set) {
 // A row of a list dragged by its handle: it goes before the row whose middle is below the mouse when let go. While
 // dragged, a line shows where (`indent(to)`: true where it would go into a column group, the line indented as its
 // columns are); near the list's top or bottom edge the list scrolls.
-function dragRow(e, list, k, moved, indent = () => false) {
+function dragRow(e, list, k, moved, indent = () => false, still = () => {}) {
   e.preventDefault();
   const rows = [...list.children].filter(r => r.dataset.movable);
   const row = rows.find(r => +r.dataset.i === k);
@@ -176,6 +176,7 @@ function dragRow(e, list, k, moved, indent = () => false) {
     y = m.clientY;
     place();
     if (to !== k && to !== k + 1) moved(k, to > k ? to - 1 : to);
+    else still();   // let go where it was: a click
   };
   addEventListener('mousemove', move);
   addEventListener('mouseup', up);
@@ -297,10 +298,17 @@ function drawChosen() {
       chosenColumn = s.columns.length - 1;
     });
   }, choices.length > 0, 'Columns added to the set: Foldex\'s own or Windows\' properties (Ctrl+click or Shift+click chooses more than one)');
+  // Copy from: another set chosen in a menu, then its columns to copy (the same window as Add a column...).
+  const others = [...(paneCols && managed !== PaneEntry ? [{ name: PaneEntry, columns: paneCols.columns, shown: `This pane's columns (${paneCols.title})` }] : []),
+    ...columnSets.sets.filter(o => managed === PaneEntry || o.name !== managed)];
+  const copyFrom = button('Copy from...', () => {
+    const r = copyFrom.getBoundingClientRect();
+    openMenu(r.left, r.bottom, others.map(o => ({ label: o.shown ?? o.name, run: () => copyColumnsFrom(o) })));
+  }, others.length > 0, 'Columns of another set copied into this one, with their settings: a set chosen, then its columns');
   manageEl.querySelector('.cs-columnbuttons').replaceChildren(
     // A group removed: its columns stay where it was, in no group.
     button('Remove', () => changeChosen(s => s.columns.splice(chosenColumn, 1)), !!chosen && chosen.id !== 'name' && chosen.id !== 'tree',
-      'The column chosen out of the set (the name column and Tree stay); a column group: its columns stay, in no group'), add,
+      'The column chosen out of the set (the name column and Tree stay); a column group: its columns stay, in no group'), add, copyFrom,
     button('Add a column group', () => changeChosen(s => {
       let n = 1;
       while (s.columns.some(c => c.id === `group${n}`)) n++;
@@ -323,6 +331,45 @@ function drawChosen() {
   }));
 }
 
+// Copy from (another set, `from`): its columns chosen (not Tree: every set has its own) copied into the set chosen here
+// with their settings, at its end; one it has already gets the settings copied in its place. A column group comes with
+// its columns (an id of its own when this set has that id); a column alone comes without its group and, when it is
+// here already, stays in the group it is in here.
+async function copyColumnsFrom(from) {
+  const source = from.columns.filter(c => c.id !== 'tree');
+  const name = c => isGroupEntry(c) ? `${groupName(from.columns, c)} (column group)` : c.label ? `${c.label} (${columnInfo(c.id).title})` : columnInfo(c.id).title;
+  const ids = await askWindowPage({ what: 'column', title: `Copy from ${from.shown ?? from.name}`, columns: source.map(c => ({ id: c.id, title: name(c) })) });
+  if (!ids?.length) return;
+  const GroupKeys = ['in', 'between', 'betweenSpace', 'betweenText', 'betweenColour'];
+  changeChosen(s => {
+    let last = null;
+    for (const id of ids) {
+      const c = source.find(x => x.id === id);
+      if (!c) continue;
+      const block = isGroupEntry(c) ? [c, ...source.filter(x => x.in === c.id)] : [c];
+      let group = c.id;
+      if (isGroupEntry(c) && s.columns.some(x => x.id === c.id)) {
+        let n = 1;
+        while (s.columns.some(x => x.id === `group${n}`) || source.some(x => x.id === `group${n}`)) n++;
+        group = `group${n}`;
+      }
+      for (const b of block) {
+        const copy = JSON.parse(JSON.stringify(b));
+        if (b === c && isGroupEntry(c)) copy.id = group;
+        else if (isGroupEntry(c)) copy.in = group;
+        else for (const key of GroupKeys) delete copy[key];
+        const at = isGroupEntry(copy) ? -1 : s.columns.findIndex(x => x.id === copy.id);
+        if (at >= 0) {
+          if (!isGroupEntry(c)) for (const key of GroupKeys) if (s.columns[at][key] !== undefined) copy[key] = s.columns[at][key];
+          s.columns.splice(at, 1, copy);
+        } else s.columns.push(copy);
+        last = copy;
+      }
+    }
+    if (last) chosenColumn = s.columns.indexOf(last);
+  });
+}
+
 // A column on two lines: the grip, its title, Shown, its width and its sort cell; its Fit, minimum, maximum and Give way.
 function columnRow(set, sort, col, k, list, clashes = new Map()) {
   // A column group's line, a column in a group (under it, indented), and Tree, which stays at the start, shown (plan 55).
@@ -333,22 +380,34 @@ function columnRow(set, sort, col, k, list, clashes = new Map()) {
     + (member ? ' cs-member' : '') + (group ? ' cs-grouprow' : '') });
   row.dataset.i = k;
   row.dataset.movable = '1';
-  row.addEventListener('mousedown', e => {
-    if (e.target.closest('input, select, button, .bm-handle, .cg-split') || k === chosenColumn) return;
+  // The column chosen: a click on its row or its grip. `redraw`: false while a drag may follow (rows drawn anew would
+  // end it), true after.
+  const needsRedraw = () => !!col.showWhen || set.columns.some(c => c.showWhen);
+  const choose = (redraw = true) => {
+    if (k === chosenColumn) return;
+    if (needsRedraw() && !redraw) return;
     chosenColumn = k;
     chosenLine = 0;
     // A Show when box edits only for the column chosen: drawn again when one is involved.
-    if (col.showWhen || set.columns.some(c => c.showWhen)) return drawChosen();
+    if (needsRedraw()) return drawChosen();
     for (const r of list.children) r.classList.toggle('selected', +r.dataset.i === k);
     manageEl.querySelector('.cs-set .up').disabled = k <= 0;
     manageEl.querySelector('.cs-set .down').disabled = k >= set.columns.length - 1;
-    manageEl.querySelector('.cs-columnbuttons button').disabled = col.id === 'name';
+    manageEl.querySelector('.cs-columnbuttons button').disabled = col.id === 'name' || col.id === 'tree';
+  };
+  row.addEventListener('mousedown', e => {
+    if (e.target.closest('input, select, button, .bm-handle, .cg-split')) return;
+    choose();
   });
   // A grip on each of its two lines: either drags the column.
   const grip = () => {
     if (tree) return Object.assign(document.createElement('span'), { className: 'bm-handle cs-fixed', title: 'Tree stays at the start' });
     const handle = Object.assign(document.createElement('span'), { className: 'bm-handle', title: 'Drag to move the column; dropped right after a column group or among its columns, it goes into that group' });
-    handle.addEventListener('mousedown', e => dragRow(e, list, k, (from, to) => changeChosen(s => {
+    handle.addEventListener('mousedown', e => {
+      // A click on the grip chooses the column too (the keyboard to the list); with a Show when to draw, once let go.
+      list.focus({ preventScroll: true });
+      choose(false);
+      dragRow(e, list, k, (from, to) => changeChosen(s => {
       moveIn(s.columns, from, to);
       chosenColumn = to;
       // Its group from where it was dropped (plan 55 3.5): after a group's line or one of its columns, that group;
@@ -366,7 +425,8 @@ function columnRow(set, sort, col, k, list, clashes = new Map()) {
       if (isGroupEntry(col)) return false;
       const before = set.columns[to - 1 === k ? k - 1 : to - 1];
       return !!before && (isGroupEntry(before) || !!before.in);
-    }));
+    }, () => choose(true));
+    });
     return handle;
   };
   // One grip for all the column's lines, at its left (the lines and its boxes in `body`).

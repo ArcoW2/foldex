@@ -217,6 +217,13 @@ or Text) with the size or the text and colour (Plain, As left part, As right par
 columns in no group; Tree and Name cannot be removed. Add a column group puts an empty one after the column chosen (or
 its group).
 
+Asked for during the build: Copy from... (after Add a column...): a menu of the other sets (and the pane's own columns
+when the window was opened from a pane), then the window of Add a column... titled "Copy from <set>" listing that set's
+columns (a group as "<name> (column group)"; not Tree); the ones chosen are copied with their settings to the end, one
+already in the set has its settings replaced (and stays in its group here), a group comes with its columns under an id
+of its own when the set has that id. A click on a column's grip chooses that column and gives the list the keyboard
+(with a Show when to draw, once let go, since drawing anew would end a drag).
+
 ### 6.4 Existing sets
 
 Host (`ColumnSetsFile.WithTreeGroup`, run by `Sets` for every set read or written) and page (`withTreeGroup`, for a
