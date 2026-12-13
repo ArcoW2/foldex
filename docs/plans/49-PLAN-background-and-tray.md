@@ -25,8 +25,9 @@ Three settings, off by default: start with Windows (in the background, no window
 closes, and keep a window ready. Kept running, closing the last window closes its project as any close does (plan 02
 3.9), and the process stays without a window; a start of Foldex then opens a window in it at once, the project closed
 last, at once again when a hidden window was kept ready. While Foldex runs, one tray icon shows it, with a submenu per
-running profile (New window, Exit) and Exit Foldex, which ends every profile, windows open or not; with file operations
-or macros running it warns first, and the default answer is not to close. Started with Windows, every profile open
+running profile (New window, Exit) and Exit Foldex, which ends every profile, windows open or not. Closing a window
+never stops a file operation; Exit does: with file operations or macros running it first lists them as what will be
+stopped, the default answer is not to close, and going on cancels them. Started with Windows, every profile open
 when Foldex last ended starts, except those with a password. Without a window the folder cache is cut to a background
 budget of its own (a setting), the memory that is no cache is given back to Windows, and the cache grows again once a
 window opens.
@@ -45,7 +46,7 @@ window opens.
 | Keep running | The setting; the last window closed: its project closed, the process in the background | -- | 3.1 |
 | Start with Windows | The setting; Windows' Run entry for the user, `--background`: the profiles open at the end, no password, no window | -- | 3.2; 3.6 |
 | Tray icon | Always while Foldex runs; one icon for every profile; a submenu per profile | -- | 3.3 |
-| Exit | Exit Foldex and a profile's Exit: windows closed, the process ends; the warning when work runs | open question 1 | 3.4 |
+| Exit | Exit Foldex and a profile's Exit: windows closed, running work listed, then cancelled, the process ends | -- | 3.4 |
 | Window kept ready | The setting; a hidden window with its WebView2 made, shown at a start, a new one made behind it | -- | 3.7 |
 | Background memory | The cache cut to `backgroundCacheMB` without a window; the rest given back; measured | -- | 3.5 |
 | Tests | | -- | 3.8 |
@@ -109,10 +110,17 @@ Exit Foldex (the tray) ends every running profile; a profile's Exit (its submenu
 windows: a new action, `app.exit`) ends that one. Either works with windows open: every window of the profile closed as
 by hand (their projects closed), then the process ends.
 
+Closing windows, the last one too, never stops a file operation (plan 02 3.9: the process waits for it). Exit is the
+one way that does, and it is meant to be used rarely, so it stops the work rather than waiting for it.
+
 Work going on in a profile being ended: file operations (copy, move, delete, also those of the elevated helper) and
-running macros. Then first a warning, one for all the profiles being ended: what runs, per profile, and the question
-whether to close anyway. The default answer (Enter, Escape, the dialog closed) is not to close: nothing is ended, not
-even the profiles without work. Answered close: as open question 1 says.
+running macros. Then first a warning, one for all the profiles being ended, that lists each of them as it runs, per
+profile when there are several (a copy: what it copies, from where to where, how far it is, as its progress dialog
+says; a macro: its name), under the words that these will be stopped when you go on. Two buttons: Don't close (the
+default: Enter, Escape and closing the dialog answer it; nothing is ended, not even the profiles without work) and
+Stop and close. Stop and close cancels every file operation as its own Cancel does (what is copied so far stays; the
+operation stops where it is) and stops every macro, then closes the windows and ends the processes. Work that ends
+while the warning is open drops from its list; when none is left the warning stays until answered.
 
 ### 3.5 Memory in the background
 
@@ -159,8 +167,9 @@ counted as the last window (closing the last shown window still means the proces
   none.
 - Tray: one icon with two profiles running; the tray owner ended, the other shows it; the menu's submenu per profile,
   none with one profile.
-- Exit: every window closed, their projects closed, the process ends; with a copy running, the warning, its default
-  not closing; with a macro running, the same.
+- Exit: every window closed, their projects closed, the process ends; with a copy running, the warning lists it, its
+  default does not close, Stop and close cancels the copy and ends the process; with a macro running, the same;
+  closing the last window with a copy running does not stop it.
 - Window kept ready: a start shows it; the next one made after; not counted as a window open; gone at Exit.
 - Background memory: without a window the cache is cut to `backgroundCacheMB`, with a window it may grow to
   `folderCacheMB` again; read ahead stops without a window.
@@ -169,8 +178,6 @@ counted as the last window (closing the last shown window still means the proces
 
 ## 4. Open questions
 
-1. **Close anyway while work runs.** Answered close in the warning (3.4): are the file operations and macros stopped
-   (a copy cancelled where it is, as its Cancel does), or do the windows close and the process end after the work is
-   done, as plan 02 3.9 does for the last window now?
+None.
 
 ## 5. Not used
