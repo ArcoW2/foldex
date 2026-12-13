@@ -284,7 +284,7 @@ function paneColumns(id) {
 }
 
 // The columns a pane shows: those not hidden (plan 28 3.7), and of those with a Show when filter the ones it lets
-// through here (docs/plans/50-PLAN-source-control-column.md 3.4).
+// through here (docs/plans/executed/50-PLAN-source-control-column.md 3.4).
 const shownColumns = cols => cols.columns.filter(c => !c.hidden && !notHere.get(cols)?.has(c.id));
 // Whether the source control letters of the items are needed: its column in the set and not hidden (shown, or its Show
 // when waiting for them), or sorted by.
@@ -878,7 +878,7 @@ function columnSetsForPage(viewId = null) {
   return { kind: 'sets', columnSets, titles, own: OwnColumns.map(c => ({ id: c.id, title: c.title })),
     props: (propList ?? []).map(p => ({ name: p.name, title: p.title })), pane, paneFirst: first && !shown?.set,
     choose: first && shown?.set ? shown.set : null, shown, split: viewId ? layout.pane(viewId)?.split ?? null : null,
-    // Show when (docs/plans/50-PLAN-source-control-column.md 3.4): the fields its lines can test (not Contents: it reads every
+    // Show when (docs/plans/executed/50-PLAN-source-control-column.md 3.4): the fields its lines can test (not Contents: it reads every
     // file), the kept filter sets (Lines from filter...), the heights of its boxes.
     fields: filterFields().filter(f => f.id !== 'contents'), filters: filterSets.sets.map(s => ({ name: s.name, lines: s.lines })),
     boxHeights: viewId ? layout.pane(viewId)?.boxHeights ?? {} : {} };

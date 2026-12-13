@@ -235,7 +235,7 @@ function conditionRows(kind, c, line) {
         on => setCond(x => { x.values = on ? [...(x.values ?? []), v] : (x.values ?? []).filter(w => w !== v); })))));
       return rows;
     }
-    // What the item's folder, its parent or a folder above holds (docs/plans/50-PLAN-source-control-column.md 3.6): names
+    // What the item's folder, its parent or a folder above holds (docs/plans/executed/50-PLAN-source-control-column.md 3.6): names
     // there matching wildcards.
     case 'holds':
       return [el('div', { className: 'fl-row' }, el('span', { className: 'cs-caption', textContent: 'Names' }),

@@ -1,9 +1,10 @@
 # Plan 50: A Source control column (Git and SVN, a letter per state), and columns shown only when a filter passes
 
-Status: partly executed; see Status.
+Status: executed; see Status.
 
 - 2026-12-13: draft.
 - 2026-12-13: partly executed: everything but the checks by hand.
+- 2026-12-13: executed.
 
 Builds on the Git status column (`docs/plans/executed/11-PLAN-columns.md` 3.1, `src/Shell/GitStatus.cs`, the column `git`
 in `src/web/columns.js`), its colours in the shipped colouring set (`docs/plans/executed/46-PLAN-colouring-sets.md` 3.9,
@@ -51,12 +52,12 @@ as `scm` wherever it is saved.
 | Shipped sets | The colourings and the column set on the new column, Show when in source control | 3.7; 6.4 |
 | Tests | Git, SVN, nesting, Holds, Show when, the new fields, two words, old id read | 3.8; 6.5 |
 | Help page | `src/defaults/help/source-control.md`: the letters and what to do about them (plan 52) | 6.6 |
+| Checks by hand | A real Git and SVN folder, the hint, the shipped colours per theme, no shift at the first draw, a scrap, Manage sets' Show when box and splitter | 3.8; 6.5 |
 
 ### Not yet built
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
-| Checks by hand | A real Git and SVN folder, the hint, the shipped colours per theme, no shift at the first draw, a scrap, Manage sets' Show when box and splitter | -- | 3.8 |
 
 ## 3. Details
 
@@ -341,7 +342,7 @@ control; your order and your folders' choices naming Git follow it, unless you h
 from a lower folder; nesting both ways and `.git` as a file; Folder, Parent and A folder above holds, a hidden name);
 `FiltersTests.FolderFactsTwoWordsAndTheOldId`; `ColumnsTests.ShowWhenLeavesOutAColumnNoItemOfThePanePasses`; the column
 set tests for the renamed set and the old id. The full suite: 403 of 403 passed. The SVN test ran (svn 1.9.4 here); it
-writes a line and passes when `svn` or `svnadmin` is not on PATH. Not checked by hand yet: see Status.
+writes a line and passes when `svn` or `svnadmin` is not on PATH. Checked by hand by the user (2026-12-13).
 
 ### 6.7 A listing waiting for a thread
 

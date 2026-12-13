@@ -10,7 +10,7 @@
 // "sort": [{ "id", "desc" }, ...], sorted by the first, then the second, ... An id is one of Foldex's
 // own columns (name, size, type, modified, created, accessed, attributes, ext, target, path, total, free, scm, gps) or
 // a property of Windows by its canonical name (System.Media.Duration). Your order of the sets: "order" in yours.
-// A column's "showWhen" (docs/plans/50-PLAN-source-control-column.md 3.4): filter lines, as in filters.json; the column is
+// A column's "showWhen" (docs/plans/executed/50-PLAN-source-control-column.md 3.4): filter lines, as in filters.json; the column is
 // shown where at least one item of the pane passes them (absent: always).
 {
   "sets": [

@@ -206,7 +206,7 @@ function list(channel, location, foldersOnly, onPart, onDone, elevated = false, 
   const req = ++lastReq;
   listeners.set(channel, { req, location, onPart, onDone, sent: performance.now(), got: 0, total: null });
   // fresh (F5): the host reads the folder from disk again, not from its cache. `holds`: what the folder's facts are
-  // to say it and the folders above hold (docs/plans/50-PLAN-source-control-column.md 3.2, 3.6).
+  // to say it and the folders above hold (docs/plans/executed/50-PLAN-source-control-column.md 3.2, 3.6).
   post({ op: elevated ? 'listElevated' : 'list', channel, location, foldersOnly, tree, req, holds: holdsWanted(), ...(fresh ? { fresh } : {}) });
   setTimeout(showProgress, ProgressAfter + 10);
 }
@@ -2180,7 +2180,7 @@ class ListView {
     }
   }
 
-  // Show when (docs/plans/50-PLAN-source-control-column.md 3.4): the columns no item it shows passes left out, before the
+  // Show when (docs/plans/executed/50-PLAN-source-control-column.md 3.4): the columns no item it shows passes left out, before the
   // rows are drawn; the header drawn again when that changed. The facts of the items' folders asked when not there.
   showWhen(items) {
     if (this.cols?.columns.some(c => !c.hidden && c.showWhen?.length)) askFolderFacts(items, () => this.render());

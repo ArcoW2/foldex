@@ -5,7 +5,7 @@ Status: partly executed; see Status.
 - 2026-12-13: draft.
 - 2026-12-13: partly executed: the choice group and Show when, built with plan 50.
 
-Builds on the look plan 50 gives Show when in Manage sets (`docs/plans/50-PLAN-source-control-column.md` 3.4: the combo box
+Builds on the look plan 50 gives Show when in Manage sets (`docs/plans/executed/50-PLAN-source-control-column.md` 3.4: the combo box
 Always or Filter; Filter draws a group box whose header is that combo box, with a splitter under it). This plan makes
 that look one piece of code and gives it to the other windows where a field's value decides whether other fields apply. LexPen
 has no such group box (its settings' `st-legend` is a row of layer buttons, not this), so there is no model to follow.

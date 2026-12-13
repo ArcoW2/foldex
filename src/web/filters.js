@@ -51,7 +51,7 @@ const InsideFields = new Set(['name', 'fullPath']);
 const isFilePath = id => /^[A-Za-z]:\\|^\\\\/.test(id ?? '');
 const filterInside = line => !!line.inside && line.folders !== false && InsideFields.has(line.field);
 // The fields of a filter that are no column: Contents (plan 20 3.2), the full path, and the facts of an item's folder
-// (docs/plans/50-PLAN-source-control-column.md 3.6): the source control system it is in, and what it, its parent or a
+// (docs/plans/executed/50-PLAN-source-control-column.md 3.6): the source control system it is in, and what it, its parent or a
 // folder above it holds.
 const FilterOnlyFields = [{ id: 'contents', title: 'Contents', kind: 'contents' }, { id: 'fullPath', title: 'Full path', kind: 'text' },
   { id: 'scmSystem', title: 'Source control system', kind: 'list' }, { id: 'folderHolds', title: 'Folder holds', kind: 'holds' },

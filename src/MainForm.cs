@@ -941,7 +941,7 @@ sealed class MainForm : Form
             }
             case "scm":
             {
-                // The source control letters of a folder's items (docs/plans/50-PLAN-source-control-column.md 3.1 to 3.3).
+                // The source control letters of a folder's items (docs/plans/executed/50-PLAN-source-control-column.md 3.1 to 3.3).
                 var folder = msg["folder"]!.GetValue<string>();
                 // Off this thread, a share checked first (plan 24 3.8).
                 var found = Path.IsPathFullyQualified(folder) && await NetworkGuard.Reachable(folder)
@@ -1338,7 +1338,7 @@ sealed class MainForm : Form
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { }
             });
-        // The folder's facts its items share (docs/plans/50-PLAN-source-control-column.md 3.2, 3.6): its source control system
+        // The folder's facts its items share (docs/plans/executed/50-PLAN-source-control-column.md 3.2, 3.6): its source control system
         // and what it and the folders above hold, before the first part, so a column shown by them is there at the first draw.
         // A few file tests: here on a local disk, not queued on the thread pool behind git or svn runs (a listing then
         // waited seconds for a free thread); on a share on a thread of its own.
@@ -1874,7 +1874,7 @@ sealed class MainForm : Form
     // window's page. What is told to every window (AppHost) goes through Tell, to the window's page.
     // Work that waits (git, svn, a share) on a thread of its own, not on the thread pool: each git or svn run holds its
     // thread until the tool ends, and a tree asks for every folder it read, which starved the pool for everything else
-    // (docs/plans/50-PLAN-source-control-column.md 6.7).
+    // (docs/plans/executed/50-PLAN-source-control-column.md 6.7).
     static Task<T> OwnThread<T>(Func<T> work) =>
         Task.Factory.StartNew(work, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 

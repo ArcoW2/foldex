@@ -1,6 +1,6 @@
 'use strict';
 // The choice group (docs/plans/51-PLAN-choice-group-boxes.md 3.1; first used by Show when in Manage sets,
-// docs/plans/50-PLAN-source-control-column.md 3.4): a label and the field whose value decides whether other fields apply.
+// docs/plans/executed/50-PLAN-source-control-column.md 3.4): a label and the field whose value decides whether other fields apply.
 // While the value brings none, a plain row; when it does, a group box whose header is that label and that same field
 // (moved, not copied, so its value and focus stay), the fields inside; a splitter under the box when they are a list
 // that grows, to make the box higher or lower.

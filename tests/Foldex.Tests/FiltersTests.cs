@@ -186,7 +186,7 @@ public class FiltersTests
         Assert.Equal("""["wait",true,["src","notes.txt","C:"],"Filter","Sources","Not Files, Name matches *.tmp"]""", r.GetRawText());
     }
 
-    // The facts of an item's folder (docs/plans/50-PLAN-source-control-column.md 3.6): Source control system, Folder holds,
+    // The facts of an item's folder (docs/plans/executed/50-PLAN-source-control-column.md 3.6): Source control system, Folder holds,
     // Above holds, each waiting while not known; an item with two words; the old id git read as scm (3.5).
     [Fact]
     public void FolderFactsTwoWordsAndTheOldId()

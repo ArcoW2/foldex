@@ -7,7 +7,7 @@ using System.Xml.Linq;
 namespace Foldex.Shell;
 
 /// <summary>
-/// The Source control column (docs/plans/50-PLAN-source-control-column.md 3.1 to 3.3), from LexPen's git status code: per
+/// The Source control column (docs/plans/executed/50-PLAN-source-control-column.md 3.1 to 3.3), from LexPen's git status code: per
 /// item of a folder its state in the working copy it is in, Git or SVN, as letters: M (modified), A (added), D
 /// (deleted), R (renamed), C (conflict), U (untracked), I (ignored), X (an SVN external), then L when SVN has the file
 /// locked in this working copy. A folder: from what is under it, a conflict; else a change, A when every change is an

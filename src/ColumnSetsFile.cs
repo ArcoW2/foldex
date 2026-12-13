@@ -43,7 +43,7 @@ static class ColumnSetsFile
         }
         // Your order of the sets (plan 28 3.2): the ones named in it first, in that order; the others after, as they came.
         var order = File.Exists(minePath) ? Order(Read(minePath, new JsonArray(), "")) : [];
-        // The shipped set Git became Source control (docs/plans/50-PLAN-source-control-column.md 3.7): your order and your
+        // The shipped set Git became Source control (docs/plans/executed/50-PLAN-source-control-column.md 3.7): your order and your
         // folders' choices naming Git follow it, unless you have a set of your own named Git.
         string Renamed(string name) => name.Equals("Git", StringComparison.OrdinalIgnoreCase) && !merged.Any(m => Same((JsonObject)m!, name))
             ? "Source control" : name;

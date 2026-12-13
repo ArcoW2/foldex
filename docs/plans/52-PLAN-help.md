@@ -8,7 +8,7 @@ Status: partly executed; see Status.
 Builds on the macros' guide (`src/defaults/macros/README.md`, opened by the action behind `macroHelp` in
 `src/MainForm.cs` as Windows opens a `.md`), Foldex's own markdown viewer in the preview (`docs/plans/executed/04-PLAN-preview.md`,
 `docs/plans/executed/33-PLAN-preview-plugins.md`), F1's list of keys, and the Source control column's letters
-(`docs/plans/50-PLAN-source-control-column.md` 3.1), the first page that needs a place. LexPen has no help of this kind
+(`docs/plans/executed/50-PLAN-source-control-column.md` 3.1), the first page that needs a place. LexPen has no help of this kind
 (its "editor help" is a formatting bar), so there is no model to follow.
 
 ## 1. What the plan is about

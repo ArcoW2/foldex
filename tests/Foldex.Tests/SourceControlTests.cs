@@ -4,7 +4,7 @@ using Xunit.Abstractions;
 
 namespace Foldex.Tests;
 
-// The Source control column's host side (docs/plans/50-PLAN-source-control-column.md 3.1 to 3.3, 3.6): the letters of a
+// The Source control column's host side (docs/plans/executed/50-PLAN-source-control-column.md 3.1 to 3.3, 3.6): the letters of a
 // folder's items in a Git repository and an SVN working copy, which system is nearest, and what folders hold.
 public class SourceControlTests(ITestOutputHelper output) : IDisposable
 {

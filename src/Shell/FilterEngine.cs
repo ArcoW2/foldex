@@ -55,7 +55,7 @@ static class FilterEngine
 
     /// <summary>What a set reads besides the listing: Windows' properties, the source control letters, files' contents
     /// (read up to `StartBytes`; 0: whole), the folder's facts (`Facts`: the Holds keys it tests; null: none needed;
-    /// docs/plans/50-PLAN-source-control-column.md 3.6). What is read per folder is kept in it for as long as it is used.</summary>
+    /// docs/plans/executed/50-PLAN-source-control-column.md 3.6). What is read per folder is kept in it for as long as it is used.</summary>
     public sealed record Needs(IReadOnlyList<string> Props, bool Scm, IReadOnlyList<ContentsLine> Contents, long StartBytes,
         IReadOnlyList<string>? Facts = null)
     {

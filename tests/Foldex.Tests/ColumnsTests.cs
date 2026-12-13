@@ -90,7 +90,7 @@ public class ColumnsTests : IDisposable
         return JsonDocument.Parse(engine.Evaluate($"JSON.stringify({expr})").ToString()).RootElement;
     }
 
-    // Show when (docs/plans/50-PLAN-source-control-column.md 3.4): a column with a filter is left out while no item of the
+    // Show when (docs/plans/executed/50-PLAN-source-control-column.md 3.4): a column with a filter is left out while no item of the
     // pane passes it, brought in when one does; a slow field not read yet keeps what was decided for that place; no lines
     // or a problem: shown; a hidden column stays hidden.
     [Fact]

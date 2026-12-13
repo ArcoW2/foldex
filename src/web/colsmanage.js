@@ -8,7 +8,7 @@
 // Two parts side by side, a line between them to drag (stacked, the sets first, where they do not fit): at the left the
 // sets as a list (a grip per row, arrows, New, Rename, Duplicate, Delete, Reset); at the right the set chosen: its
 // columns, each on two lines (title, shown, width, sort; Fit, minimum, maximum), arrows, Remove, Add a column, and the
-// folders that use it. A column's Show when (docs/plans/50-PLAN-source-control-column.md 3.4): Always, or Filter, which draws a
+// folders that use it. A column's Show when (docs/plans/executed/50-PLAN-source-control-column.md 3.4): Always, or Filter, which draws a
 // group box under the column (choicegroup.js) with the filter's lines and the line editor (filterlines.js), as Manage
 // colouring has them; the box of the column chosen edits, the others show their lines.
 
