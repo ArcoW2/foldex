@@ -343,6 +343,15 @@ from a lower folder; nesting both ways and `.git` as a file; Folder, Parent and 
 set tests for the renamed set and the old id. The full suite: 403 of 403 passed. The SVN test ran (svn 1.9.4 here); it
 writes a line and passes when `svn` or `svnadmin` is not on PATH. Not checked by hand yet: see Status.
 
+### 6.7 A listing waiting for a thread
+
+Found after the build (the user's diagnostics of 2026-12-13 13:14): a folder once listed in 1 ms took 2640 ms. The
+folder's facts were looked up on the thread pool before the listing (`Task.Run`), and the pool was held by `git
+status` runs: each holds its thread until git ends, and a tree asks for every folder it has read. Now the facts are
+looked up at once on a local disk (a few file tests) and on a thread of their own on a share; `scm` and `folderFacts`
+run git, svn and their looks on threads of their own (`MainForm.OwnThread`), not on the pool. The number of git runs
+at a time is not limited [not yet measured whether that is needed].
+
 ### 6.6 The help page
 
 Asked during the build: the letters where a user can act on them. `src/defaults/help/source-control.md`, the first

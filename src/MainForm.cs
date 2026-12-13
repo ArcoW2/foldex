@@ -945,7 +945,7 @@ sealed class MainForm : Form
                 var folder = msg["folder"]!.GetValue<string>();
                 // Off this thread, a share checked first (plan 24 3.8).
                 var found = Path.IsPathFullyQualified(folder) && await NetworkGuard.Reachable(folder)
-                    ? await Task.Run(() => Directory.Exists(folder) ? Shell.SourceControl.Of(folder) : null) : null;
+                    ? await OwnThread(() => Directory.Exists(folder) ? Shell.SourceControl.Of(folder) : null) : null;
                 Post(new JsonObject { ["event"] = "scm", ["req"] = msg["req"]?.DeepClone(), ["folder"] = folder,
                     ["system"] = found?["system"]?.DeepClone(), ["status"] = found?["status"]?.DeepClone() });
                 break;
@@ -958,7 +958,7 @@ sealed class MainForm : Form
                 var facts = new JsonObject();
                 foreach (var folder in folders)
                     if (Path.IsPathFullyQualified(folder) && await NetworkGuard.Reachable(folder))
-                        facts[folder] = await Task.Run(() => Directory.Exists(folder) ? Shell.SourceControl.Facts(folder, keys) : null);
+                        facts[folder] = await OwnThread(() => Directory.Exists(folder) ? Shell.SourceControl.Facts(folder, keys) : null);
                 Post(new JsonObject { ["event"] = "answer", ["req"] = msg["req"]?.DeepClone(), ["facts"] = facts });
                 break;
             }
@@ -1340,8 +1340,11 @@ sealed class MainForm : Form
             });
         // The folder's facts its items share (docs/plans/50-PLAN-source-control-column.md 3.2, 3.6): its source control system
         // and what it and the folders above hold, before the first part, so a column shown by them is there at the first draw.
-        var facts = holds is not null && Path.IsPathFullyQualified(location) && !Shell.PlaceCache.Handles(location)
-            ? await Task.Run(() => Shell.SourceControl.Facts(location, holds)) : null;
+        // A few file tests: here on a local disk, not queued on the thread pool behind git or svn runs (a listing then
+        // waited seconds for a free thread); on a share on a thread of its own.
+        var facts = holds is null || !Path.IsPathFullyQualified(location) || Shell.PlaceCache.Handles(location) ? null
+            : NetworkGuard.IsNetwork(location) ? await OwnThread(() => Shell.SourceControl.Facts(location, holds))
+            : Shell.SourceControl.Facts(location, holds);
         var r = await StaWorker.Once("listing", () => (Shell.PlaceCache.Handles(location) ? (ListFn)app.Places.List : app.Cache.List)(location,
             part => BeginInvoke(() => Post(new JsonObject { ["event"] = "listing", ["req"] = req, ["channel"] = channel, ["entries"] = part, ["facts"] = facts?.DeepClone() })),
             cancel.Token, foldersOnly, tree, Count));
@@ -1869,6 +1872,12 @@ sealed class MainForm : Form
 
     // An answer, or what streams from a request (a listing, its icons): to the page that asked (replyTo), else this
     // window's page. What is told to every window (AppHost) goes through Tell, to the window's page.
+    // Work that waits (git, svn, a share) on a thread of its own, not on the thread pool: each git or svn run holds its
+    // thread until the tool ends, and a tree asks for every folder it read, which starved the pool for everything else
+    // (docs/plans/50-PLAN-source-control-column.md 6.7).
+    static Task<T> OwnThread<T>(Func<T> work) =>
+        Task.Factory.StartNew(work, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
     void Post(JsonObject msg)
     {
         if (replyTo.Value is { } reply) reply(msg.ToJsonString());
