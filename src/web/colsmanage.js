@@ -142,19 +142,42 @@ function keepChosen(set) {
 
 // button (text, run, enabled, title): filterlines.js's.
 
-// A row of a list dragged by its handle: it goes before the row whose middle is below the mouse when let go.
-function dragRow(e, list, k, moved) {
+// A row of a list dragged by its handle: it goes before the row whose middle is below the mouse when let go. While
+// dragged, a line shows where (`indent(to)`: true where it would go into a column group, the line indented as its
+// columns are); near the list's top or bottom edge the list scrolls.
+function dragRow(e, list, k, moved, indent = () => false) {
   e.preventDefault();
   const rows = [...list.children].filter(r => r.dataset.movable);
   const row = rows.find(r => +r.dataset.i === k);
   row.classList.add('dragging');
+  const line = Object.assign(document.createElement('div'), { className: 'drop-line', hidden: true });
+  list.append(line);
+  let to = k, y = e.clientY;
+  const place = () => {
+    const at = rows.findIndex(r => { const b = r.getBoundingClientRect(); return y < b.top + b.height / 2; });
+    to = at < 0 ? +rows[rows.length - 1].dataset.i + 1 : +rows[at].dataset.i;
+    const ref = at < 0 ? rows[rows.length - 1] : rows[at];
+    line.style.top = `${(at < 0 ? ref.offsetTop + ref.offsetHeight : ref.offsetTop) - 1}px`;
+    line.style.left = indent(to) ? '22px' : '0';
+    line.hidden = to === k || to === k + 1;   // where it is already
+  };
+  const scroll = setInterval(() => {
+    const b = list.getBoundingClientRect();
+    const by = y < b.top + 24 ? -12 : y > b.bottom - 24 ? 12 : 0;
+    if (by) { list.scrollTop += by; place(); }
+  }, 40);
+  const move = m => { y = m.clientY; place(); };
   const up = m => {
+    removeEventListener('mousemove', move);
     removeEventListener('mouseup', up);
+    clearInterval(scroll);
+    line.remove();
     row.classList.remove('dragging');
-    const at = rows.findIndex(r => { const b = r.getBoundingClientRect(); return m.clientY < b.top + b.height / 2; });
-    const to = at < 0 ? +rows[rows.length - 1].dataset.i + 1 : +rows[at].dataset.i;
+    y = m.clientY;
+    place();
     if (to !== k && to !== k + 1) moved(k, to > k ? to - 1 : to);
   };
+  addEventListener('mousemove', move);
   addEventListener('mouseup', up);
 }
 const moveIn = (list, from, to) => list.splice(to, 0, ...list.splice(from, 1));
@@ -338,7 +361,12 @@ function columnRow(set, sort, col, k, list, clashes = new Map()) {
         c.in = into;
         if (!c.between) { c.between = 'space'; c.betweenSpace = GroupSpaceDefault; }
       } else for (const key of ['in', 'between', 'betweenSpace', 'betweenText', 'betweenColour']) delete c[key];
-    })));
+    }), to => {
+      // Whether it would go into a group there: as the drop decides (a group itself never does).
+      if (isGroupEntry(col)) return false;
+      const before = set.columns[to - 1 === k ? k - 1 : to - 1];
+      return !!before && (isGroupEntry(before) || !!before.in);
+    }));
     return handle;
   };
   // One grip for all the column's lines, at its left (the lines and its boxes in `body`).

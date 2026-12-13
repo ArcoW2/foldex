@@ -1,9 +1,10 @@
-# Plan 51: Fields that apply only for a value of another field go in a group box headed by that field
+# Plan 51: Fields that apply only for a value of another field go in a group box headed by that field; one way to drag rows
 
 Status: partly executed; see Status.
 
 - 2026-12-13: draft.
 - 2026-12-13: partly executed: the choice group and Show when, built with plan 50.
+- 2026-12-13: partly executed: the drop line in Manage sets, built with plan 55.
 
 Builds on the look plan 50 gives Show when in Manage sets (`docs/plans/executed/50-PLAN-source-control-column.md` 3.4: the combo box
 Always or Filter; Filter draws a group box whose header is that combo box, with a splitter under it). This plan makes
@@ -26,7 +27,9 @@ radio button) has a certain value go in a group box whose header is that field i
 while they apply. Otherwise the field is a plain row, as now. Fields that can be edited whatever that field's value
 are not in a group. A splitter under the box, to size it, only when the box holds a list; its height is kept in the
 window's own state. Plan 50's Show when is built with it, and every window listed here moves to it; what the fields do
-stays as it is.
+stays as it is. A second global change: every list whose rows are dragged into another order shows, while dragging, a
+line where the row would be dropped (indented where it would go into a group), scrolls near its edges, and has one
+grip per row as high as the row; one shared piece for all of them.
 
 ## Status
 
@@ -36,6 +39,7 @@ stays as it is.
 |---|---|---|
 | Choice group | `choicegroup.js`: the row, the group box headed by the field, the splitter for a list, the height kept by the page | 3.1; plan 50 6.3 |
 | Show when (plan 50) | Built with the choice group | 3.2; plan 50 6.3 |
+| Drop line: Manage sets | The line where a dragged set or column would go, indented into a column group; scrolling near the edges; one grip per column | 3.11; 6.2 |
 
 ### Not yet built
 
@@ -50,6 +54,7 @@ stays as it is.
 | Colouring: Text, Background | The colour's fields (swatch, own colour, intensity) in the box | Choice group | 3.7 |
 | Bookmark: Icon | Custom: Change icon in the box | Choice group | 3.8 |
 | Merge: Header | Checked: the template and its tokens in the box | Choice group | 3.9 |
+| Drop line everywhere | The shared piece; Manage bookmarks, Macros, the Sort window, the bars and ribbon in their change mode, every other list dragged into order | Drop line: Manage sets | 3.11 |
 | Tests | Per window by hand; the pages load the script | all above | 3.10 |
 
 ## 3. Details
@@ -150,6 +155,24 @@ runs, as now (another reason, 3.1).
   there is a list, its height kept after closing and opening the window; nothing greyed any more for a value of another
   field; every theme (the border and the header readable).
 
+### 3.11 Dragging rows into another order
+
+Everywhere a list's rows are moved by dragging (a grip, or the row itself), the same behaviour, from one shared script
+(`src/web/dragrows.js`, loaded by every page with such a list; Manage sets' `dragRow` becomes it):
+
+- **One grip per row**, at its left, as high as the row however many lines it has.
+- **While dragging**: the row dragged marked (dashed outline), and a line in the accent colour between the rows where
+  it would be dropped (before the row whose middle is below the mouse; after the last one below them); none where it
+  is now. Where the drop would put it into a group (a column group, a quick access folder, a bookmark folder), the line
+  is indented as the group's rows are.
+- **Near the list's top or bottom edge** the list scrolls, so a row can be dragged to a place out of view.
+- Escape cancels the drag.
+
+The lists [not yet checked whether more]: Manage sets (sets, columns), Manage bookmarks (its rows and folders),
+Macros, the Sort window (its lines), Manage colouring (the colourings of a set), Manage filters (the sets, the lines of
+a filter), the bars and the ribbon in their change mode (buttons in a bar; plan 10's and 19's look of where a button
+goes stays theirs when it is not a list of rows).
+
 ## 4. Open questions
 
 1. **Fields that apply while a field is off or empty.** The rule puts fields in a box shown while a field has a value.
@@ -169,3 +192,12 @@ runs, as now (another reason, 3.1).
 and the field; with `list`, a splitter under it that reports the new height (`resized`), which the page keeps (Manage
 sets: per set and column, with its pane). Its look in `app.css` (`.cg-*`), which every dialog page loads, not
 `dialog.css`. Focus: Manage sets draws its rows anew after a change, so it focuses the new combo box itself.
+
+### 6.2 The drop line in Manage sets (2026-12-13, with plan 55)
+
+`colsmanage.js` `dragRow(e, list, k, moved, indent)`: while dragging a line (`.drop-line`, app.css; the list
+`position: relative`) between the rows where the row would go, hidden where it is now, at 22 px when `indent(to)` says
+it would go into a column group (the same rule the drop applies); every 40 ms within 24 px of the list's top or bottom
+the list scrolls 12 px (choices, not measured). One grip per column as high as its lines (`.cs-colrow > .bm-handle`).
+Not yet the shared script of 3.11; no Escape yet. Checked in a debug copy with CDP mouse events: Name dragged above
+Icon showed the line indented between Tree and Icon and was dropped there.

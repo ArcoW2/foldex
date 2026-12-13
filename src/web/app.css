@@ -1533,6 +1533,9 @@ dialog.pick-column { width: 26em; }
 .cs-row { padding: 3px 6px; cursor: default; }
 .cs-row.selected { background: var(--select); }
 .cs-row.dragging { outline: 1px dashed var(--accent); outline-offset: -1px; }
+/* Where a row dragged would go: a line between the rows, indented when it would go into a column group (plan 55). */
+.cs-list { position: relative; }
+.drop-line { position: absolute; left: 0; right: 0; height: 3px; margin-top: -1px; background: var(--accent); border-radius: 2px; pointer-events: none; z-index: 2; }
 .cs-row:hover .bm-handle, .cs-row.selected .bm-handle { opacity: 1; }
 .cs-setrow { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 .cs-setrow .cs-name { overflow: hidden; text-overflow: ellipsis; }
