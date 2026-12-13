@@ -1,8 +1,9 @@
 # Plan 55: The tree as a column of its own, and column groups that hold columns
 
-Status: not started; see Status.
+Status: partly executed; see Status.
 
 - 2026-12-13: draft.
+- 2026-12-13: partly executed: everything but the checks by hand.
 
 Builds on the Icon column (`docs/plans/executed/54-PLAN-icon-column.md`: the icon a column of its own; a tree's
 indent, lines and expander kept at the start of the first column, `TreeView.treeLead`), the tree in a list's columns
@@ -39,21 +40,22 @@ group first holding Tree, Icon and Name, so a tree pane looks as now.
 
 | Part | What | Reference |
 |---|---|---|
+| The Tree column | `tree` in the catalogue, always shown and at the start; its cell draws the indent, lines and expander; no other cell does | 3.1; 6.1 |
+| Column groups | A set's placeholder column holding columns (one level); one cell, its columns one after the other; invisible when empty | 3.2; 6.2 |
+| Widths inside | Each column its own width, Give way within the group; Tree the row's indent; the last one the rest, cut with an ellipsis | 3.3; 6.2 |
+| Between | Space (a size) or Text; coloured plain, as the left part or as the right part | 3.4; 6.2 |
+| Manage sets | Groups as a tree: their columns under them, indented; a Group choice per column; Add a column group; Between in a box | 3.5; 6.3 |
+| Existing sets | A group first holding Tree, Icon and Name (host and page) | 3.6; 6.4 |
+| Header, sorting, fitting | A group's header (its name, else its columns' names, each a click to sort); Fit of a group | 3.7; 6.2 |
+| Colouring | Per column as now; the place `tree` (its lines and expander too); the between part; the sample in Manage colouring | 3.8; 6.5 |
+| List panes | Tree left out; the group draws the rest | 3.9; 6.2 |
+| Tests | Host and page: old sets get the group; slots of a set; the column set tests with it | 3.10; 6.6 |
 
 ### Not yet built
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
-| The Tree column | `tree` in the catalogue, always shown and at the start; its cell draws the indent, lines and expander; no other cell does | -- | 3.1 |
-| Column groups | A set's placeholder column holding columns (one level); one cell, its columns one after the other; invisible when empty | -- | 3.2 |
-| Widths inside | Each column its own width, minimum, maximum, stretched or given way within the column group; Tree the row's indent; the last one cut with an ellipsis | -- | 3.3 |
-| Between | Space (a size) or Text; coloured plain, as the left part or as the right part | -- | 3.4 |
-| Manage sets | Column groups as a tree: their columns under them; add, name, move columns in and out | -- | 3.5 |
-| Existing sets | A column group first holding Tree, Icon and Name, so a tree looks as now | -- | 3.6 |
-| Header, sorting, fitting | The column group's header; sorting by a column in it; Fit of the column group | -- | 3.7 |
-| Colouring | Per column as now; the place `tree`; the between part; the sample in Manage colouring | -- | 3.8 |
-| List panes | Tree left out; the column group draws the rest | -- | 3.9 |
-| Tests | Old sets get the column group; widths inside; drawing and fitting | -- | 3.10 |
+| Checks by hand | A text between and each between colour; Fit of a group after expanding a deep folder; moving columns into and out of a group in Manage sets; a colouring for Tree | -- | 3.10; 6.6 |
 
 ## 3. Details
 
@@ -172,3 +174,62 @@ None.
 ## 5. Not used
 
 ## 6. As built
+
+Built 2026-12-13 on branch `plan01-foundation`.
+
+### 6.1 The Tree column
+
+`{ id: 'tree', title: 'Tree', kind: 'tree', width: 3 }` first in `OwnColumns` (columns.js). Its cell (`TreeView.render`,
+`fill`): the class `tree-cell`, the depth's padding, the expander; in a group as wide as `treePartPx(depth)` (8 + 14
+a level + 12 + 6). The tree lines are put in its cell (still placed against the row, which they reach since Tree is at
+its start), so a colouring for Tree colours them (app.css: the lines and the expander in its text colour). Not in the
+filter fields, not in the Sort window, not in Add a column...; Select columns cannot hide it; the header shows no
+title for it; a drag of the column or group holding it does nothing and no column goes before it.
+
+### 6.2 Column groups, drawing and the header
+
+Kept flat, not nested as 3.2 had it: the group is an entry `{ id: 'groupN', kind: 'group', ... }` and its columns stay
+in the set's list with `in: 'groupN'` (and `between`, `betweenSpace` or `betweenText`, `betweenColour`). Every reader of a
+set's columns (values to read, Show when, the source control letters, Sort, filters) goes on seeing each column as it
+is; only drawing works on slots (`shownSlots`: the shown columns not in a group, and each shown group with its shown
+columns; `viewSlots` leaves Tree out of a list). Widths (`shownWidths`), Give way (a group holding Name gives way last
+as Name does), the header, moving and resizing work on slots. A group's cell (`groupCell`): its columns as cells
+without padding (`.part`), widths from `groupLayout` (the columns before the last at their widths, Give way applied
+against the group's width less the deepest Tree part, the between parts and the last column's minimum), the last one
+the rest (`.last-part`, cut with "..."), the between parts as spans. Header: the group's name as shown, else its
+columns' names each in a `.colpart` span; a click on one sorts by it, elsewhere by the group's first column with a
+value. Fit of a group: the widest row of the whole cell. A drag moves the group with its columns.
+
+### 6.3 Manage sets
+
+Differs from 3.5: no dragging into or out of a group; instead every column (not Tree, not a group) has a Group choice
+(No group, or a group by its name as shown, else "Column group N"): chosen, it goes at the end of that group; No group,
+right after it. Arrows and grips move as before; after every change `normalGroups` puts each group's columns right
+after it and Tree at the start. A group's line: Shown, its name, width, Fit, minimum, maximum, Give way, Show when; no
+sort. Its columns are indented with a line at their left. A column in a group, not the first, has a box Between (Space
+or Text) with the size or the text and colour (Plain, As left part, As right part). Remove on a group leaves its
+columns in no group; Tree and Name cannot be removed. Add a column group puts an empty one after the column chosen (or
+its group).
+
+### 6.4 Existing sets
+
+Host (`ColumnSetsFile.WithTreeGroup`, run by `Sets` for every set read or written) and page (`withTreeGroup`, for a
+pane's own columns), the same way. Differs from 3.6: Name gets a space of 0 em before it, not the default, since the
+Icon column's own width (2 em) already leaves room after the icon; so a tree looks as before. The host also drops `in`
+naming a group that is not there, and a group in a group; it keeps a text between of up to 20 characters and a space up
+to 5 em (choices, not measured).
+
+### 6.5 Colouring
+
+The place `tree` in Manage colouring's places (first) and its sample (a small expander before the icon); filters do
+not offer Tree as a field. The between part takes the colouring of the column before or after it, or none.
+
+### 6.6 Tests
+
+`ColumnsTests.ColumnGroupsDrawTheirShownColumnsAndTreeStaysAtTheStart` (slots, a hidden column left out, a group with
+none shown left out, Tree left out of a list, the page's migration, Tree put back first). The column set tests now
+expect the group first. The full suite passes. In a debug copy (scratch data): a tree pane with icons and names
+indented by depth under one header Name, its lines and expanders as before; a list pane with icon and name under Name;
+Manage sets showing the group with Tree, Icon and Name under it and Between for Icon and Name. Not checked by hand:
+see Status.
+

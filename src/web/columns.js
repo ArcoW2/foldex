@@ -7,6 +7,9 @@
 
 // Width in em of the pane font; kind for alignment, formatting and sorting.
 const OwnColumns = [
+  // A tree's structure, a row's indent, lines and expander (docs/plans/55-PLAN-tree-column.md 3.1): no value, no title, no
+  // sort; always shown, at the start; only a tree pane draws it.
+  { id: 'tree', title: 'Tree', kind: 'tree', width: 3 },
   // The item's icon and nothing else (docs/plans/executed/54-PLAN-icon-column.md 3.1): no value, no title in the header, no sort.
   { id: 'icon', title: 'Icon', kind: 'icon', width: 2 },
   { id: 'name', title: 'Name', kind: 'text', width: 22 },
@@ -92,7 +95,7 @@ function fittedWidths(columns, needs, which) {
 function giveWayWidths(columns, widths, room, except = null) {
   const shown = [...widths];
   let over = shown.reduce((a, w) => a + w, 0) - room;
-  const floor = k => columns[k].id === 'name' && giveWayOf(columns[k]) === null ? Math.max(columns[k].min ?? 0, NameMinEm)
+  const floor = k => holdsName(columns[k]) && giveWayOf(columns[k]) === null ? Math.max(columns[k].min ?? 0, NameMinEm)
     : Math.max(columns[k].min ?? 0, DragMinEm);
   const weighted = columns.map((c, k) => k).filter(k => giveWayOf(columns[k]) !== null && columns[k].id !== except);
   for (let pass = 0; over > 1e-6 && pass < columns.length; pass++) {
@@ -107,20 +110,126 @@ function giveWayWidths(columns, widths, room, except = null) {
     }
     over -= cutNow;
   }
-  const name = columns.findIndex(c => c.id === 'name' && giveWayOf(c) === null && c.id !== except);
+  const name = columns.findIndex(c => holdsName(c) && giveWayOf(c) === null && c.id !== except);
   if (over > 1e-6 && name >= 0) shown[name] -= Math.min(over, Math.max(0, shown[name] - floor(name)));
   return shown.map(w => Math.round(w * 100) / 100);
 }
 
-// A list's or a tree's shown columns as drawn (em): their widths, Give way applied to its pane's width now.
+// The name column, or a column group holding it (plan 55 3.3): what gives way last, down to NameMinEm.
+const holdsName = c => c.id === 'name' || !!c.parts?.some(p => p.id === 'name');
+
+// A list's or a tree's shown columns as drawn (em): their widths, Give way applied to its pane's width now; a column
+// group (plan 55 3.2) one column here.
 function shownWidths(view) {
-  const cols = shownColumns(view.cols);
+  const cols = viewSlots(view);
   const widths = cols.map(c => c.width ?? columnInfo(c.id).width);
-  // The Icon column first in a tree (docs/plans/executed/54-PLAN-icon-column.md 3.3): as wide as the deepest row's indent and
-  // expander with the icon after them, so no row's icon is cut off; the same for every row, so the columns stay in line.
-  if (cols[0]?.id === 'icon' && view.treeLead) widths[0] = Math.max(widths[0], (view.treeLead() + iconSize + 4) / view.fontPx());
   const room = (view.body.clientWidth - 2) / view.fontPx();
   return room > 0 ? giveWayWidths(cols, widths, room, view.resizing) : widths;
+}
+
+// ---------- Column groups (docs/plans/55-PLAN-tree-column.md 3.2 - 3.4) ----------
+
+// A column group: an entry of a set's columns, { id: 'group1', kind: 'group', width, fit, min, max, giveWay, label,
+// hidden, showWhen }, its columns after it in the same list, each with `in` its id (one level). A column in a group,
+// not the first, has what comes before it: `between` 'space' (`betweenSpace`, em) or 'text' (`betweenText`), coloured
+// `betweenColour` 'plain', 'left' or 'right'.
+const isColumnGroup = c => c?.kind === 'group';
+const isGroupId = id => typeof id === 'string' && id.startsWith('group') && id.length > 5 && Number.isInteger(Number(id.slice(5)));
+const BetweenSpaceDefault = 0.3;   // em: a choice, not measured
+const freeGroupId = list => { let n = 1; while (list.some(c => c.id === `group${n}`)) n++; return `group${n}`; };
+
+// What a pane draws, in order: its shown columns not in a group, and its shown groups, each { ...group, parts: its
+// shown columns }; a group with none shown is left out. `inTree`: false for a list, which leaves Tree out.
+function shownSlots(cols, inTree = true) {
+  const groups = new Set(cols.columns.filter(isColumnGroup).map(g => g.id));
+  const shown = shownColumns(cols).filter(c => inTree || c.id !== 'tree');
+  const open = new Map(), slots = [];
+  for (const c of shown) {
+    if (isColumnGroup(c)) { const g = { ...c, parts: [] }; open.set(c.id, g); slots.push(g); }
+    else if (!c.in || !groups.has(c.in)) slots.push(c);
+  }
+  for (const c of shown) if (!isColumnGroup(c) && c.in && open.has(c.in)) open.get(c.in).parts.push(c);
+  return slots.filter(g => !isColumnGroup(g) || g.parts.length);
+}
+const viewSlots = view => shownSlots(view.cols, !!view.treeLead);
+
+// A tree's part of a row (plan 55 3.1), px: the indent of its depth (8 + 14 a level), the expander (12), a gap (6).
+const treePartPx = depth => 8 + depth * 14 + 12 + 6;
+
+// How a group's columns share its width (px) in a view (plan 55 3.3): each before the last at its own width, Give way
+// applied when they do not fit beside the deepest Tree part, the between parts and the last column's minimum; Tree as
+// wide as each row needs, the last one the rest. { widths: px (null: Tree, the last), betweens: px }.
+function groupLayout(view, group, px, fontPx) {
+  const measure = document.createElement('canvas').getContext('2d');
+  const style = getComputedStyle(view.body);
+  measure.font = `${style.fontSize} ${style.fontFamily}`;
+  const parts = group.parts, last = parts.length - 1;
+  const betweens = parts.map((p, j) => j === 0 ? 0 : p.between === 'text' ? measure.measureText(p.betweenText ?? '').width
+    : (p.betweenSpace ?? BetweenSpaceDefault) * fontPx);
+  const treePx = parts.some(p => p.id === 'tree') && view.flat ? treePartPx(Math.max(0, ...view.flat.map(n => n.depth ?? 0))) : 0;
+  const middle = parts.map((p, j) => j).filter(j => j < last && parts[j].id !== 'tree');
+  const lastFloor = parts[last].id === 'name' ? Math.max(parts[last].min ?? 0, NameMinEm) : Math.max(parts[last].min ?? 0, DragMinEm);
+  const room = (px - treePx - betweens.reduce((a, b) => a + b, 0)) / fontPx - lastFloor;
+  const given = giveWayWidths(middle.map(j => parts[j]), middle.map(j => parts[j].width ?? columnInfo(parts[j].id).width), Math.max(0, room));
+  const widths = parts.map(() => null);
+  middle.forEach((j, i) => { widths[j] = given[i] * fontPx; });
+  return { widths, betweens };
+}
+
+// A group's cell in a row: its columns one after the other, each filled by the view (`fill(cell, column)`) and
+// coloured as its column; the between parts as their columns say.
+function groupCell(group, k, x, sorted, layout, fill, colours) {
+  const cell = document.createElement('span');
+  cell.className = 'cell group-cell';
+  cell.style.width = `${group.width}px`;
+  group.parts.forEach((p, j) => {
+    if (j > 0) {
+      const between = document.createElement('span');
+      between.className = 'cell between';
+      if (p.between === 'text') between.textContent = p.betweenText ?? '';
+      else between.style.width = `${layout.betweens[j]}px`;
+      const by = p.betweenColour === 'left' ? group.parts[j - 1].id : p.betweenColour === 'right' ? p.id : null;
+      if (by) colourPlace(between, colours, by);
+      cell.append(between);
+    }
+    const part = columnCell({ ...p, kind: columnInfo(p.id).kind }, 1, x, sorted);
+    part.classList.add('part');
+    if (j === group.parts.length - 1) part.classList.add('last-part');
+    part.style.width = layout.widths[j] == null ? '' : `${layout.widths[j]}px`;
+    fill(part, p, 1);
+    colourPlace(part, colours, p.id);
+    cell.append(part);
+  });
+  return cell;
+}
+
+// Tree at the start (plan 55 3.1): shown, and the first column, or the first in the first column when that is a group.
+// Sets and panes of before the Tree column (3.6): a group first holding Tree, Icon and, when it followed Icon, Name,
+// with Name's width, Fit, minimum, maximum, Give way and name as shown, so a tree looks as it did. In place.
+function withTreeGroup(cols) {
+  const list = cols?.columns;
+  if (!Array.isArray(list)) return cols;
+  const tree = list.find(c => c.id === 'tree');
+  if (tree) {
+    delete tree.hidden;
+    const first = list[0];
+    if (first !== tree && !(isColumnGroup(first) && tree.in === first.id && list.find(c => c.in === first.id) === tree)) {
+      list.splice(list.indexOf(tree), 1);
+      if (isColumnGroup(first)) { tree.in = first.id; list.splice(1, 0, tree); }
+      else { delete tree.in; list.unshift(tree); }
+    }
+    return cols;
+  }
+  const iconAt = list.findIndex(c => c.id === 'icon');
+  const icon = list[iconAt], name = iconAt >= 0 && list[iconAt + 1]?.id === 'name' && !list[iconAt + 1].in ? list[iconAt + 1] : null;
+  const id = freeGroupId(list);
+  const group = { id, kind: 'group', width: name?.width ?? columnInfo('name').width, fit: name ? fitOf(name) : 'manual' };
+  for (const k of ['min', 'max', 'giveWay', 'label']) if (name?.[k] != null) group[k] = name[k];
+  const parts = [{ id: 'tree', width: columnInfo('tree').width, in: id }];
+  if (icon && !icon.in) parts.push(Object.assign(icon, { in: id, between: 'space', betweenSpace: 0 }));
+  if (name) parts.push(Object.assign(name, { in: id, between: 'space', betweenSpace: 0 }));
+  list.splice(0, list.length, group, ...parts, ...list.filter(c => !parts.includes(c)));
+  return cols;
 }
 
 // Text in natural order (file2 before file10), case not counting.
@@ -260,6 +369,7 @@ function setColumnSets(m) {
 }
 
 function columnInfo(id) {
+  if (isGroupId(id)) return { id, title: 'Column group', kind: 'group', width: 24 };
   return OwnColumns.find(c => c.id === id) ?? InfoOnly.find(c => c.id === id) ?? propInfo.get(id)
     ?? { id, title: id.split('.').pop().replace(/([a-z])([A-Z])/g, '$1 $2'), kind: 'text', width: 10 };
 }
@@ -270,7 +380,7 @@ const setNamed = name => columnSets.sets.find(s => s.name.toLowerCase() === name
 // A new pane's columns: the Generic set's.
 function genericColumns() {
   const generic = setNamed('Generic');
-  return generic ? copyColumns(generic) : { columns: OwnColumns.slice(0, 5).map(c => ({ id: c.id, width: c.width })), sort: [] };
+  return generic ? copyColumns(generic) : withTreeGroup({ columns: OwnColumns.slice(1, 6).map(c => ({ id: c.id, width: c.width })), sort: [] });
 }
 
 // A new pane's columns: the set the setting names (newRootColumns, newChildColumns); that set gone, Generic's. A new
@@ -293,7 +403,8 @@ function newPaneShow(root) {
   return show === 'tree' ? { kind: 'tree', content: 'folders' } : { kind: 'list', content: ['folders', 'files'].includes(show) ? show : 'both' };
 }
 
-// A pane's columns read for the old id `git` (plan 50 3.5) and for the Icon column (plan 54 3.2), once each.
+// A pane's columns read for the old id `git` (plan 50 3.5), for the Icon column (plan 54 3.2) and the Tree column (plan
+// 55 3.6), once each.
 const scmRead = new WeakSet();
 
 // Columns of before the Icon column (plan 54 3.2): it put first, shown, so the pane looks as it did; in place.
@@ -307,7 +418,7 @@ function withIconColumn(cols) {
 // them (one written before is made so once).
 function paneColumns(id) {
   const pane = layout.pane(id);
-  if (pane.columns && !scmRead.has(pane.columns)) { scmRead.add(pane.columns); gitToScm(pane.columns); withIconColumn(pane.columns); }
+  if (pane.columns && !scmRead.has(pane.columns)) { scmRead.add(pane.columns); gitToScm(pane.columns); withTreeGroup(withIconColumn(pane.columns)); }
   if (!pane.columns || !Array.isArray(pane.columns.sort) || 'fit' in pane.columns) pane.columns = normalColumns(pane.columns ?? genericColumns());
   return pane.columns;
 }
@@ -460,7 +571,7 @@ function sizeTitle(c, x) {
 // The Size cells of the rows drawn, their text and tooltip anew (sizes came): the rows stay, so their icons do not
 // blink as when every row is made again. Size as the first column, or as icons or thumbnails: drawn again whole.
 function sizeCellsAgain(v) {
-  const cols = shownColumns(v.cols), k = cols.findIndex(c => c.id === 'size');
+  const cols = viewSlots(v), k = cols.findIndex(c => c.id === 'size');   // in a group: drawn again whole
   if (k <= 0 || v.iconsView?.() || v.thumbsView?.()) return v.render();
   const items = v instanceof TreeView ? v.flat : v.entries;
   for (const row of v.rows.children) {
@@ -581,15 +692,28 @@ function fitViewColumns(view, items, marks, which) {
   // A cell's padding (app.css .row .cell: 8px each side), and 2px for where the canvas measures a text a little narrower
   // than the cell lays it out.
   const fontPx = view.fontPx(), pad = 16 + 2;
-  const cols = shownColumns(view.cols);
-  const needs = cols.map((col, k) => {
-    // The Icon column: the icon and a little room either side (app.css .icon-cell), and a tree's marks when first.
-    if (col.id === 'icon')
-      return (iconSize + 8 + (k === 0 ? Math.max(0, ...items.map(x => marks(x, measure))) : 0)) / fontPx;
+  const cols = viewSlots(view);
+  // What one item needs in a column, px: Tree its indent and expander, Icon the icon with a little room either side
+  // (app.css .icon-cell), any other its text; in a group without the cell's padding (app.css .part), the last one
+  // with its right padding.
+  const valuePx = (col, x) => col.id === 'tree' ? treePartPx(x.depth ?? 0) : col.id === 'icon' ? iconSize + 8
+    : measure.measureText(col.id === 'name' ? shownName(x) : columnText(x, col.id)).width
+      + (col.id === 'name' ? (x.link ? measure.measureText(' link').width : 0) + (x.archive ? ArchiveMarkWidth : 0) : 0);
+  const needs = cols.map(col => {
+    if (isColumnGroup(col)) {
+      // A group (plan 55 3.7): its whole cell in every row, the deepest Tree part included.
+      const parts = col.parts, last = parts.length - 1;
+      const between = parts.reduce((a, p, j) => a + (j === 0 ? 0 : p.between === 'text' ? measure.measureText(p.betweenText ?? '').width
+        : (p.betweenSpace ?? BetweenSpaceDefault) * fontPx), 0);
+      const fixed = parts.reduce((a, p, j) => a + (j < last && p.id !== 'tree' ? (p.width ?? columnInfo(p.id).width) * fontPx : 0), 0);
+      let widest = measure.measureText(shownColumnName(col, id => columnInfo(id).title)).width + 16;
+      for (const x of items)
+        widest = Math.max(widest, fixed + between + (parts.some(p => p.id === 'tree') ? treePartPx(x.depth ?? 0) : 0) + valuePx(parts[last], x) + 8);
+      return (widest + 2) / fontPx;
+    }
+    if (col.id === 'icon' || col.id === 'tree') return Math.max(0, ...items.map(x => valuePx(col, x))) / fontPx;
     let widest = measure.measureText(shownColumnName(col, id => columnInfo(id).title)).width + 16;
-    for (const x of items)
-      widest = Math.max(widest, measure.measureText(col.id === 'name' ? shownName(x) : columnText(x, col.id)).width + (k === 0 ? marks(x, measure) : 0)
-        + (col.id === 'name' ? (x.link ? measure.measureText(' link').width : 0) + (x.archive ? ArchiveMarkWidth : 0) : 0));
+    for (const x of items) widest = Math.max(widest, valuePx(col, x));
     return (widest + pad) / fontPx;
   });
   const now = cols.map(c => ({ ...c, width: c.width ?? columnInfo(c.id).width }));
@@ -597,13 +721,14 @@ function fitViewColumns(view, items, marks, which) {
   let changed = false;
   cols.forEach((col, k) => {
     if (widths[k] === now[k].width) return;
-    col.width = widths[k];
+    // A group's width is its entry's (the slot is a copy of it).
+    (isColumnGroup(col) ? view.cols.columns.find(c => c.id === col.id) : col).width = widths[k];
     changed = true;
   });
   return changed;
 }
 
-const hasAutoFit = cols => shownColumns(cols).some(c => ['enlarge', 'shrink', 'both'].includes(fitOf(c)));
+const hasAutoFit = cols => shownSlots(cols).some(c => ['enlarge', 'shrink', 'both'].includes(fitOf(c)));
 
 // ---------- The header (3.4) ----------
 
@@ -618,18 +743,32 @@ function drawColumnHeader(view) {
   let before = null;   // the column shown before this one: its edge is also grabbed at this one's left
   const drawn = shownWidths(view);   // Give way applied
   view.drawnWidths = drawn.join();
-  for (const [k, col] of shownColumns(view.cols).entries()) {
+  for (const [k, col] of viewSlots(view).entries()) {
     const info = columnInfo(col.id);
     const cell = document.createElement('div');
     cell.className = 'colcell' + (RightAligned.has(info.kind) ? ' right' : '');
     cell.style.width = `${drawn[k] * fontPx}px`;
     // The title in a part of its own (it gives way, with ...), the sort's arrow and place after it, never over it. The
-    // Icon column has none (its tooltip says what it is; plan 54 3.1).
+    // Icon and Tree columns have none (their tooltip says what they are; plan 54 3.1, plan 55 3.1).
     // The name as shown (plan 53 3.3): the column's label, else its title; its tooltip the title and id too.
     const shown = shownColumnName(col, id => columnInfo(id).title);
-    cell.append(Object.assign(document.createElement('span'), { className: 'coltitle', textContent: col.id === 'icon' ? '' : shown }));
+    const title = Object.assign(document.createElement('span'), { className: 'coltitle', textContent: col.id === 'icon' || col.id === 'tree' ? '' : shown });
+    cell.append(title);
     cell.title = (shown !== info.title ? `${shown}: ` : '') + info.title + (info.id.includes('.') || shown !== info.title ? ` (${info.id})` : '');
-    const at = sort.findIndex(s => s.id === col.id);
+    // A group (plan 55 3.7): its own name as shown, else its columns' names (Tree's and Icon's none), each a part a click
+    // sorts by; its tooltip names its columns.
+    if (isColumnGroup(col)) {
+      const named = col.parts.filter(p => p.id !== 'tree' && p.id !== 'icon');
+      const partName = p => {
+        const span = Object.assign(document.createElement('span'), { className: 'colpart', textContent: shownColumnName(p, id => columnInfo(id).title) });
+        span.dataset.id = p.id;
+        return span;
+      };
+      if (!col.label) title.replaceChildren(...named.flatMap((p, j) => [...(j ? [p.between === 'text' ? p.betweenText ?? ' ' : ' '] : []), partName(p)]));
+      cell.title = `${col.label ? `${col.label}: ` : ''}Column group of ${col.parts.map(p => shownColumnName(p, id => columnInfo(id).title)).join(', ')}`;
+    }
+    const sortId = isColumnGroup(col) ? col.parts.find(p => sort.some(s => s.id === p.id))?.id : col.id;
+    const at = sort.findIndex(s => s.id === sortId);
     if (at >= 0) {
       cell.classList.add(sort[at].desc ? 'desc' : 'asc');
       if (sort.length > 1) cell.dataset.place = at + 1;
@@ -641,7 +780,9 @@ function drawColumnHeader(view) {
       const now = view.cols.columns.find(c => c.id === id);
       if (!now) return;
       if (e.target.classList.contains('colgrip')) resizeColumn(view, now, e);
-      else moveColumn(view, now, e);
+      // In a group a click sorts by the column whose name it is on, else by its first column with a value.
+      else moveColumn(view, now, e, isColumnGroup(col) ? e.target.closest('.colpart')?.dataset.id
+        || col.parts.find(p => p.id !== 'tree' && p.id !== 'icon')?.id : col.id);
     });
     // The edge between two titles is grabbed on both sides of the line: at this one's right (its own width) and at
     // the next one's left (this one's).
@@ -693,11 +834,13 @@ function sortChanged(view, sort) {
   view.sortEntries();
 }
 
-function moveColumn(view, col, e) {
+function moveColumn(view, col, e, sortId = col.id) {
   const startX = e.clientX;
   let moved = false;
-  const cells = [...view.colhead.querySelectorAll('.colcell')], shown = shownColumns(view.cols);
-  const mine = cells[shown.indexOf(col)];
+  const cells = [...view.colhead.querySelectorAll('.colcell')], shown = viewSlots(view);
+  const mine = cells[shown.findIndex(s => s.id === col.id)];
+  // Tree stays at the start (plan 55 3.1): the column or group holding it does not move, and none goes before it.
+  const fixed = s => s.id === 'tree' || !!s.parts?.some(p => p.id === 'tree');
   const move = m => {
     if (!moved && Math.abs(m.clientX - startX) < 5) return;
     moved = true;
@@ -708,19 +851,23 @@ function moveColumn(view, col, e) {
     removeEventListener('mouseup', up);
     mine.classList.remove('dragging');
     if (!moved) {
-      if (col.id === 'icon') return;   // not sorted by (plan 54 3.1)
-      if (e.ctrlKey) return openSortWindow(view, col.id);
-      const sort = sortAfterClick(view.cols.sort, col.id, firstDescOf(col));
-      return sort ? sortChanged(view, sort) : openSortWindow(view, col.id);
+      if (!sortId || sortId === 'icon' || sortId === 'tree') return;   // not sorted by (plan 54 3.1, plan 55 3.1)
+      const by = view.cols.columns.find(c => c.id === sortId) ?? col;
+      if (e.ctrlKey) return openSortWindow(view, sortId);
+      const sort = sortAfterClick(view.cols.sort, sortId, firstDescOf(by));
+      return sort ? sortChanged(view, sort) : openSortWindow(view, sortId);
     }
     // The place: before the first title whose middle is right of the mouse; any column anywhere, the name too (plan
-    // 28 3.3). Hidden columns keep their place among the others.
-    const to = cells.findIndex(c => { const r = c.getBoundingClientRect(); return m.clientX < r.left + r.width / 2; });
-    const before = to < 0 ? null : shown[to];
+    // 28 3.3), a group with its columns; not before Tree's. Hidden columns keep their place among the others.
+    if (fixed(shown.find(s => s.id === col.id) ?? col)) return;
+    let to = cells.findIndex(c => { const r = c.getBoundingClientRect(); return m.clientX < r.left + r.width / 2; });
+    if (to === 0 && fixed(shown[0])) to = shown.length > 1 ? 1 : -1;
+    const before = to < 0 ? null : view.cols.columns.find(c => c.id === shown[to].id);
     if (before === col) return;
     const all = view.cols.columns;
-    all.splice(all.indexOf(col), 1);
-    all.splice(before ? all.indexOf(before) : all.length, 0, col);
+    const block = all.filter(c => c === col || isColumnGroup(col) && c.in === col.id);
+    for (const c of block) all.splice(all.indexOf(c), 1);
+    all.splice(before ? all.indexOf(before) : all.length, 0, ...block);
     view.columnsChanged();
   };
   addEventListener('mousemove', move);
@@ -734,7 +881,7 @@ function resizeColumn(view, col, e) {
   e.stopPropagation();
   const fontPx = view.fontPx();
   // From its width as drawn (it may have given way); while dragged it gives way no more (shownWidths).
-  const k = shownColumns(view.cols).findIndex(c => c.id === col.id);
+  const k = viewSlots(view).findIndex(c => c.id === col.id);
   const start = e.clientX, from = (shownWidths(view)[k] ?? col.width ?? columnInfo(col.id).width) * fontPx;
   view.resizing = col.id;   // its edge stays lit while dragged (drawColumnHeader)
   const move = m => {
@@ -838,7 +985,7 @@ async function selectColumns(view) {
   const cols = view.cols, set = cols.set ? setNamed(cols.set) : null;
   // A column its Show when leaves out here (plan 50 3.4) is among the shown ones, marked, so it is not added again.
   const titled = id => ({ id, title: columnInfo(id).title + (notHere.get(cols)?.has(id) ? ' (not here)' : '') });
-  const shown = () => cols.columns.filter(c => !c.hidden).map(c => c.id);
+  const shown = () => cols.columns.filter(c => !c.hidden && !isColumnGroup(c)).map(c => c.id);   // a group is no column to pick (plan 55)
   await dialogWindow('Select columns', { what: 'selectColumns', setName: set?.name ?? null,
     setIds: set ? set.columns.map(c => c.id) : null, shown: shown().map(titled),
     all: [...OwnColumns.map(c => titled(c.id)), ...list.map(p => ({ id: p.name, title: p.title }))] }, m => {
@@ -849,7 +996,7 @@ async function selectColumns(view) {
     }
     for (const id of m.hide ?? []) {
       const col = cols.columns.find(c => c.id === id);
-      if (col && id !== 'name') col.hidden = true;
+      if (col && id !== 'name' && id !== 'tree') col.hidden = true;
     }
     if (m.move) moveShownColumns(cols, m.move.ids, m.move.by);
     view.columnsChanged();
@@ -879,7 +1026,7 @@ async function openSortWindow(view, from) {
   if (!view.cols.sort.some(s => s.id === from)) sortChanged(view, [...view.cols.sort, { id: from, desc: false }]);
   const set = view.cols.set ? setNamed(view.cols.set) : null;
   // The names as shown (plan 53 3.3), the own title after one that differs.
-  const titles = Object.fromEntries(view.cols.columns.filter(c => c.id !== 'icon')
+  const titles = Object.fromEntries(view.cols.columns.filter(c => c.id !== 'icon' && c.id !== 'tree' && !isColumnGroup(c))
     .map(c => [c.id, c.label && c.label !== columnInfo(c.id).title ? `${c.label} (${columnInfo(c.id).title})` : columnInfo(c.id).title]));
   titles.name ??= columnInfo('name').title;
   await dialogWindow('Sort', { what: 'sort', sort: view.cols.sort, titles, setSort: set ? normalColumns(set).sort : null },

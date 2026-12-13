@@ -138,6 +138,32 @@ static class ColumnSetsFile
                 // The name as shown (docs/plans/executed/53-PLAN-column-shown-names.md 3.1): kept trimmed, none when empty.
                 if (col["label"]?.GetValueKind() == JsonValueKind.String && col["label"]!.GetValue<string>().Trim() is { Length: > 0 } label)
                     c["label"] = label;
+                // A column group and its columns (docs/plans/55-PLAN-tree-column.md 3.2, 3.4): the group's kind; a column's
+                // group and what comes before it in there. Checked against the groups below.
+                if (col["kind"]?.GetValueKind() == JsonValueKind.String && col["kind"]!.GetValue<string>() == "group" && IsGroupId(c["id"]!.GetValue<string>()))
+                    c["kind"] = "group";
+                else if (col["in"]?.GetValueKind() == JsonValueKind.String && IsGroupId(col["in"]!.GetValue<string>()))
+                {
+                    c["in"] = col["in"]!.GetValue<string>();
+                    if (col["between"]?.GetValueKind() == JsonValueKind.String && col["between"]!.GetValue<string>() == "text")
+                    {
+                        c["between"] = "text";
+                        var text = col["betweenText"]?.GetValueKind() == JsonValueKind.String ? col["betweenText"]!.GetValue<string>() : "";
+                        c["betweenText"] = text.Length > MaxBetweenText ? text[..MaxBetweenText] : text;
+                    }
+                    else if (col["betweenSpace"]?.GetValueKind() == JsonValueKind.Number)
+                    {
+                        c["between"] = "space";
+                        c["betweenSpace"] = Math.Clamp(col["betweenSpace"]!.GetValue<double>(), 0, MaxBetweenSpace);
+                    }
+                    if (col["betweenColour"]?.GetValueKind() == JsonValueKind.String && col["betweenColour"]!.GetValue<string>() is "left" or "right" or "plain")
+                        c["betweenColour"] = col["betweenColour"]!.GetValue<string>();
+                }
+                if (c["kind"] is null && IsGroupId(c["id"]!.GetValue<string>()))
+                {
+                    problems.Add($"{source}: set \"{name}\": {c["id"]} is a column group without \"kind\": \"group\".");
+                    continue;
+                }
                 // Show when (plan 50 3.4): filter lines, as in filters.json; checked by the page as a filter's are.
                 if (col["showWhen"] is JsonArray { Count: > 0 } when)
                 {
@@ -150,6 +176,7 @@ static class ColumnSetsFile
             }
             // Sets of before the Icon column (docs/plans/executed/54-PLAN-icon-column.md 3.2): it first, shown, so a pane looks as it did.
             if (!cols.Any(c => c?["id"]?.GetValue<string>() == "icon")) cols.Insert(0, new JsonObject { ["id"] = "icon", ["width"] = 2.0 });
+            cols = WithTreeGroup(cols);
             var s = new JsonObject { ["name"] = name, ["columns"] = cols };
             var sorts = set["sort"] switch { JsonArray list => list.ToArray(), JsonObject one => [one], _ => [] };
             var sort = new JsonArray();
@@ -160,6 +187,64 @@ static class ColumnSetsFile
             clean.Add(s);
         }
         return clean;
+    }
+
+    const int MaxBetweenText = 20;          // characters: a choice, not measured
+    const double MaxBetweenSpace = 5;       // em: a choice, not measured
+
+    /// <summary>A column group's id: "group" and a number (columns.js isGroupId).</summary>
+    public static bool IsGroupId(string id) => id.Length > 5 && id.StartsWith("group", StringComparison.Ordinal) && int.TryParse(id[5..], out _);
+
+    /// <summary>
+    /// The Tree column and the column groups made right (docs/plans/55-PLAN-tree-column.md 3.1, 3.2, 3.6; as columns.js
+    /// withTreeGroup): a column in a group that is not there is in none; a group holds no group. Without Tree (a set of
+    /// before it): a group first holding Tree, Icon and, when it followed Icon, Name, with Name's width, Fit, minimum,
+    /// maximum, Give way and name as shown, so a tree looks as it did. With it: shown, and first, or first in the first
+    /// column when that is a group.
+    /// </summary>
+    public static JsonArray WithTreeGroup(JsonArray cols)
+    {
+        var list = cols.OfType<JsonObject>().ToList();
+        var groups = list.Where(c => c["kind"]?.GetValue<string>() == "group").Select(c => c["id"]!.GetValue<string>()).ToHashSet();
+        foreach (var c in list)
+            if (c["in"]?.GetValue<string>() is { } g && (!groups.Contains(g) || c["kind"] is not null))
+                foreach (var k in new[] { "in", "between", "betweenSpace", "betweenText", "betweenColour" }) c.Remove(k);
+        string Id(JsonObject c) => c["id"]!.GetValue<string>();
+        var tree = list.FirstOrDefault(c => Id(c) == "tree");
+        if (tree is not null)
+        {
+            tree.Remove("hidden");
+            var first = list[0];
+            var isGroup = first["kind"] is not null;
+            if (first != tree && !(isGroup && tree["in"]?.GetValue<string>() == Id(first) && list.First(c => c["in"]?.GetValue<string>() == Id(first)) == tree))
+            {
+                list.Remove(tree);
+                if (isGroup) { tree["in"] = Id(first); list.Insert(1, tree); }
+                else { tree.Remove("in"); list.Insert(0, tree); }
+            }
+        }
+        else
+        {
+            var iconAt = list.FindIndex(c => Id(c) == "icon");
+            var icon = iconAt >= 0 && list[iconAt]["in"] is null ? list[iconAt] : null;
+            var name = iconAt >= 0 && iconAt + 1 < list.Count && Id(list[iconAt + 1]) == "name" && list[iconAt + 1]["in"] is null ? list[iconAt + 1] : null;
+            var n = 1;
+            while (list.Any(c => Id(c) == $"group{n}")) n++;
+            var id = $"group{n}";
+            // Its fields in the order Sets writes them, so it reads back the same.
+            var group = new JsonObject { ["id"] = id, ["width"] = name?["width"]?.DeepClone() ?? 22.0 };
+            foreach (var k in new[] { "min", "max", "giveWay" })
+                if (name?[k] is { } v) group[k] = v.DeepClone();
+            group["fit"] = name?["fit"]?.DeepClone() ?? "manual";
+            if (name?["label"] is { } named) group["label"] = named.DeepClone();
+            group["kind"] = "group";
+            var parts = new List<JsonObject> { new() { ["id"] = "tree", ["width"] = 3.0, ["in"] = id } };
+            foreach (var part in new[] { icon, name })
+                if (part is not null) { part["in"] = id; part["between"] = "space"; part["betweenSpace"] = 0.0; parts.Add(part); }
+            list = [group, .. parts, .. list.Where(c => !parts.Contains(c))];
+        }
+        foreach (var c in list) c.Parent?.AsArray().Remove(c);
+        return new JsonArray([.. list]);
     }
 
     /// <summary>The folders' choices, cleaned: { path, set, subfolders }.</summary>

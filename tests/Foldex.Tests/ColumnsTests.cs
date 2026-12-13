@@ -31,8 +31,9 @@ public class ColumnsTests : IDisposable
         var r = ColumnSetsFile.Load(dir, Shipped);
         Assert.Empty(r["problems"]!.AsArray());
         Assert.Equal(["Generic", "Folder tree", "Dates", "Pictures", "Music", "Films", "Documents", "Source control"], Names(r));
-        Assert.Equal("icon", r["sets"]![0]!["columns"]![0]!["id"]!.GetValue<string>());   // plan 54 3.2
-        Assert.Equal("name", r["sets"]![0]!["columns"]![1]!["id"]!.GetValue<string>());
+        // A group first with Tree, Icon and Name (docs/plans/55-PLAN-tree-column.md 3.6).
+        Assert.Equal(["group1", "tree", "icon", "name"], r["sets"]![0]!["columns"]!.AsArray().Take(4).Select(c => c!["id"]!.GetValue<string>()));
+        Assert.Equal("group1", r["sets"]![0]!["columns"]![3]!["in"]!.GetValue<string>());
     }
 
     [Fact]
@@ -48,11 +49,12 @@ public class ColumnsTests : IDisposable
         Assert.Equal(["Generic", "Folder tree", "Dates", "Pictures", "Music", "Documents", "source control", "Mine"], Names(r));
         var scm = r["sets"]!.AsArray().First(s => s!["name"]!.GetValue<string>() == "source control")!;
         Assert.True(scm["shipped"]!.GetValue<bool>() && scm["mine"]!.GetValue<bool>());
-        Assert.Equal(5, scm["columns"]![2]!["width"]!.GetValue<double>());   // after the Icon column put first (plan 54 3.2)
-        Assert.Equal("scm", scm["columns"]![2]!["id"]!.GetValue<string>());   // the column Git status by its old id (plan 50 3.5)
+        // After the group of Tree, Icon and Name (plan 54 3.2, plan 55 3.6).
+        Assert.Equal(5, scm["columns"]![4]!["width"]!.GetValue<double>());
+        Assert.Equal("scm", scm["columns"]![4]!["id"]!.GetValue<string>());   // the column Git status by its old id (plan 50 3.5)
         var mine = r["sets"]!.AsArray().Last()!;
         // Written before plan 28: its sort a list of one, "fit": true every column fitting both ways (3.9).
-        Assert.True(mine["sort"]![0]!["desc"]!.GetValue<bool>() && mine["columns"]![1]!["fit"]!.GetValue<string>() == "both"
+        Assert.True(mine["sort"]![0]!["desc"]!.GetValue<bool>() && mine["columns"]![3]!["fit"]!.GetValue<string>() == "both"
             && !mine["shipped"]!.GetValue<bool>());
     }
 
@@ -64,7 +66,7 @@ public class ColumnsTests : IDisposable
             { "sets": [ { "columns": [] }, { "name": "A" }, { "name": "B", "columns": [ { "width": 3 }, { "id": "size", "width": -1 } ] } ] }
             """), problems, "yours");
         Assert.Single(sets);
-        Assert.Equal("""{"name":"B","columns":[{"id":"icon","width":2},{"id":"size"}]}""", sets[0].ToJsonString());
+        Assert.Equal("""{"name":"B","columns":[{"id":"group1","width":22,"fit":"manual","kind":"group"},{"id":"tree","width":3,"in":"group1"},{"id":"icon","width":2,"in":"group1","between":"space","betweenSpace":0},{"id":"size"}]}""", sets[0].ToJsonString());
         Assert.Equal(3, problems.Count);   // no name, no columns, a column without an id
     }
 
@@ -124,6 +126,29 @@ public class ColumnsTests : IDisposable
             """[false,["name","ext","System.Photo.DateTaken","size","type"]],[true,["name","size","type"]]]""", r);
     }
 
+    // Column groups (docs/plans/55-PLAN-tree-column.md 3.2, 3.6, 3.9): what a pane draws (a group with its shown columns,
+    // one hidden left out, a group with none left out, Tree left out of a list); the page's migration as the host's; Tree
+    // put back at the start.
+    [Fact]
+    public void ColumnGroupsDrawTheirShownColumnsAndTreeStaysAtTheStart()
+    {
+        var r = Run("""
+            [(() => {
+              const cols = { columns: [{ id: 'group1', kind: 'group', width: 20 }, { id: 'tree', in: 'group1' }, { id: 'icon', in: 'group1' },
+                { id: 'name', in: 'group1' }, { id: 'size', hidden: true, in: 'group1' }, { id: 'group2', kind: 'group' }, { id: 'ext' },
+                { id: 'type', in: 'nogroup' }], sort: [] };
+              const show = slots => slots.map(s => s.parts ? `${s.id}(${s.parts.map(p => p.id).join(' ')})` : s.id).join(' ');
+              return [show(shownSlots(cols)), show(shownSlots(cols, false))];
+            })(),
+            withTreeGroup({ columns: [{ id: 'icon', width: 2 }, { id: 'name', width: 30, fit: 'both', label: 'File' }, { id: 'size' }] }).columns,
+            withTreeGroup({ columns: [{ id: 'size' }, { id: 'tree', hidden: true }] }).columns.map(c => c.id + (c.hidden ? '-' : ''))]
+            """);
+        Assert.Equal("""[["group1(tree icon name) ext type","group1(icon name) ext type"],""" +
+            """[{"id":"group1","kind":"group","width":30,"fit":"both","label":"File"},{"id":"tree","width":3,"in":"group1"},""" +
+            """{"id":"icon","width":2,"in":"group1","between":"space","betweenSpace":0},{"id":"name","width":30,"fit":"both","label":"File","in":"group1","between":"space","betweenSpace":0},{"id":"size"}],""" +
+            """["tree","size"]]""", r.GetRawText());
+    }
+
     // The Icon column (docs/plans/executed/54-PLAN-icon-column.md 3.2): a set without it gets it first, shown; a set with it, hidden
     // or moved, keeps it as it is; the page does the same for a pane's own columns.
     [Fact]
@@ -132,8 +157,9 @@ public class ColumnsTests : IDisposable
         var sets = ColumnSetsFile.Sets(JsonNode.Parse("""
             { "sets": [ { "name": "A", "columns": [ { "id": "name" } ] }, { "name": "B", "columns": [ { "id": "name" }, { "id": "icon", "hidden": true } ] } ] }
             """), new JsonArray(), "yours");
-        Assert.Equal("""[{"id":"icon","width":2},{"id":"name"}]""", sets[0]["columns"]!.ToJsonString());
-        Assert.Equal("""[{"id":"name"},{"id":"icon","hidden":true}]""", sets[1]["columns"]!.ToJsonString());
+        // And then the group of Tree, Icon and Name (plan 55 3.6): Icon in it wherever it stood, Name when it followed it.
+        Assert.Equal("""[{"id":"group1","width":22,"fit":"manual","kind":"group"},{"id":"tree","width":3,"in":"group1"},{"id":"icon","width":2,"in":"group1","between":"space","betweenSpace":0},{"id":"name","in":"group1","between":"space","betweenSpace":0}]""", sets[0]["columns"]!.ToJsonString());
+        Assert.Equal("""[{"id":"group1","width":22,"fit":"manual","kind":"group"},{"id":"tree","width":3,"in":"group1"},{"id":"icon","hidden":true,"in":"group1","between":"space","betweenSpace":0},{"id":"name"}]""", sets[1]["columns"]!.ToJsonString());
         var r = Run("""[withIconColumn({ columns: [{ id: 'scm' }, { id: 'name' }] }).columns.map(c => c.id), withIconColumn({ columns: [{ id: 'name' }, { id: 'icon' }] }).columns.map(c => c.id)]""");
         Assert.Equal("""[["icon","scm","name"],["name","icon"]]""", r.GetRawText());
     }
@@ -146,7 +172,7 @@ public class ColumnsTests : IDisposable
         var sets = ColumnSetsFile.Sets(JsonNode.Parse("""
             { "sets": [ { "name": "A", "columns": [ { "id": "icon" }, { "id": "scm", "label": " scm " }, { "id": "ext", "label": "  " } ] } ] }
             """), new JsonArray(), "yours");
-        Assert.Equal("""[{"id":"icon"},{"id":"scm","label":"scm"},{"id":"ext"}]""", sets[0]["columns"]!.ToJsonString());
+        Assert.Equal("""[{"id":"group1","width":22,"fit":"manual","kind":"group"},{"id":"tree","width":3,"in":"group1"},{"id":"icon","in":"group1","between":"space","betweenSpace":0},{"id":"scm","label":"scm"},{"id":"ext"}]""", sets[0]["columns"]!.ToJsonString());
         var engine = new Jint.Engine();
         engine.Execute(Source);
         engine.Execute(File.ReadAllText(Path.Combine(AppHost.FindProjectFolder(AppContext.BaseDirectory, "web")!, "filters.js")));
@@ -366,7 +392,7 @@ public class ColumnsTests : IDisposable
         var old = ColumnSetsFile.Sets(JsonNode.Parse("""
             { "sets": [ { "name": "Old", "columns": [ { "id": "name" }, { "id": "size" } ], "sort": { "id": "size", "desc": true }, "fit": true } ] }
             """), problems, "yours");
-        Assert.Equal("""{"name":"Old","columns":[{"id":"icon","width":2},{"id":"name","fit":"both"},{"id":"size","fit":"both"}],"sort":[{"id":"size","desc":true}]}""",
+        Assert.Equal("""{"name":"Old","columns":[{"id":"group1","width":22,"fit":"both","kind":"group"},{"id":"tree","width":3,"in":"group1"},{"id":"icon","width":2,"in":"group1","between":"space","betweenSpace":0},{"id":"name","fit":"both","in":"group1","between":"space","betweenSpace":0},{"id":"size","fit":"both"}],"sort":[{"id":"size","desc":true}]}""",
             old[0].ToJsonString());
         ColumnSetsFile.SaveSets(dir, JsonNode.Parse("""
             [ { "name": "Mine", "columns": [ { "id": "git", "fit": "enlarge", "min": 4, "max": 9, "giveWay": 2, "first": "desc" }, { "id": "name", "giveWay": 0.5, "first": "up" }, { "id": "ext", "hidden": true } ],
@@ -375,7 +401,7 @@ public class ColumnsTests : IDisposable
         var r = ColumnSetsFile.Load(dir, Shipped);
         Assert.Empty(r["problems"]!.AsArray());
         Assert.Equal(["Source control", "Mine", "Generic", "Folder tree", "Dates", "Pictures", "Music", "Films", "Documents"], Names(r));   // Git: its old name (plan 50 3.7)
-        Assert.Equal("""[{"id":"icon","width":2},{"id":"scm","min":4,"max":9,"giveWay":2,"first":"desc","fit":"enlarge"},{"id":"name"},{"id":"ext","hidden":true}]""", r["sets"]![1]!["columns"]!.ToJsonString());
+        Assert.Equal("""[{"id":"group1","width":22,"fit":"manual","kind":"group"},{"id":"tree","width":3,"in":"group1"},{"id":"icon","width":2,"in":"group1","between":"space","betweenSpace":0},{"id":"scm","min":4,"max":9,"giveWay":2,"first":"desc","fit":"enlarge"},{"id":"name"},{"id":"ext","hidden":true}]""", r["sets"]![1]!["columns"]!.ToJsonString());
         Assert.Equal("""[{"id":"scm","desc":false},{"id":"name","desc":true}]""", r["sets"]![1]!["sort"]!.ToJsonString());
         // Your sets written again without an order keep it.
         ColumnSetsFile.SaveSets(dir, JsonNode.Parse("""[ { "name": "Mine", "columns": [ { "id": "name" } ] } ]""")!);

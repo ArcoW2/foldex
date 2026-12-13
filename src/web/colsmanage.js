@@ -28,7 +28,36 @@ let refocus = false;     // a Show when changed by keyboard: its combo box focus
 
 const PaneEntry = ':pane';
 const manageEl = document.getElementById('manage');
-const columnInfo = id => columnTitles[id] ?? { title: id.split('.').pop().replace(/([a-z])([A-Z])/g, '$1 $2'), width: 10 };
+// Column groups (docs/plans/55-PLAN-tree-column.md 3.2, 3.5): an entry { id: 'group1', kind: 'group', ... }, its
+// columns after it with `in` its id (as columns.js keeps them).
+const isGroupEntry = c => c?.kind === 'group';
+const GroupSpaceDefault = 0.3;   // em, as columns.js BetweenSpaceDefault
+const columnInfo = id => id.startsWith('group') && Number.isInteger(Number(id.slice(5))) && id.length > 5 ? { title: 'Column group', width: 24 }
+  : columnTitles[id] ?? { title: id.split('.').pop().replace(/([a-z])([A-Z])/g, '$1 $2'), width: 10 };
+const groupName = (columns, g) => g.label || `Column group ${columns.filter(isGroupEntry).indexOf(g) + 1}`;
+
+// The columns put right after a change (plan 55 3.1, 3.2): each group's columns right after it, in their order; Tree
+// at the start (first, or first in the first column when that is its group), shown.
+function normalGroups(columns) {
+  const groups = new Set(columns.filter(isGroupEntry).map(g => g.id));
+  for (const c of columns) if (c.in && (!groups.has(c.in) || isGroupEntry(c))) { delete c.in; delete c.between; delete c.betweenSpace; delete c.betweenText; delete c.betweenColour; }
+  const out = [];
+  for (const c of columns) {
+    if (c.in) continue;
+    out.push(c);
+    if (isGroupEntry(c)) out.push(...columns.filter(m => m.in === c.id));
+  }
+  const tree = out.find(c => c.id === 'tree');
+  if (tree) {
+    delete tree.hidden;
+    const holder = tree.in ? out.find(c => c.id === tree.in) : tree;
+    const block = out.filter(c => c === holder || c.in === holder.id);
+    if (out[0] !== holder) { for (const c of block) out.splice(out.indexOf(c), 1); out.unshift(...block); }
+    if (tree.in && out[1] !== tree) { out.splice(out.indexOf(tree), 1); out.splice(1, 0, tree); }
+  }
+  columns.splice(0, columns.length, ...out);
+  return columns;
+}
 // The width the pane shows a column at now, when the right part shows what that pane shows (its own, or its folder's set).
 const shownWidth = id => paneShown && (managed === PaneEntry ? !paneShown.set : !!paneShown.set && managed === paneShown.set)
   ? paneShown.columns[id] ?? null : null;
@@ -89,6 +118,7 @@ const askYes = async title => !!await askWindowPage({ what: 'yes', title });
 function changeSet(name, change) {
   const set = copyColumns(setNamed(name));
   change(set);
+  keepChosen(set);
   saveMine([...columnSets.mine.filter(m => m.name.toLowerCase() !== name.toLowerCase()), { name, ...set }]);
 }
 
@@ -97,9 +127,17 @@ function changeChosen(change) {
   if (managed !== PaneEntry) return changeSet(managed, change);
   const c = copyColumns(paneCols);
   change(c);
+  keepChosen(c);
   Object.assign(paneCols, c);
   toWindow({ kind: 'paneColumns', id: paneCols.id, columns: c });
   drawManage();
+}
+
+// After a change the groups put right (normalGroups), the column chosen still the one it was.
+function keepChosen(set) {
+  const chosen = set.columns[chosenColumn];
+  normalGroups(set.columns);
+  if (chosen) chosenColumn = set.columns.indexOf(chosen);
 }
 
 // button (text, run, enabled, title): filterlines.js's.
@@ -227,7 +265,7 @@ function drawChosen() {
   // The columns to add chosen in a window of its own (dialogpage.js pickColumnHere): found by typing, or in the list;
   // one or more, added at the end in the list's order, the last one chosen here.
   const choices = [...ownColumns.map(c => ({ id: c.id, title: c.title })), ...propList.map(p => ({ id: p.name, title: `${p.title} (${p.name})` }))]
-    .filter(({ id }) => !set.columns.some(c => c.id === id));
+    .filter(({ id }) => id !== 'tree' && !set.columns.some(c => c.id === id));
   const add = button('Add a column...', async () => {
     const ids = await askWindowPage({ what: 'column', columns: choices });
     if (ids?.length) changeChosen(s => {
@@ -236,8 +274,19 @@ function drawChosen() {
     });
   }, choices.length > 0, 'Columns added to the set: Foldex\'s own or Windows\' properties (Ctrl+click or Shift+click chooses more than one)');
   manageEl.querySelector('.cs-columnbuttons').replaceChildren(
-    button('Remove', () => changeChosen(s => s.columns.splice(chosenColumn, 1)), !!chosen && chosen.id !== 'name',
-      'The column chosen out of the set (the name column stays)'), add);
+    // A group removed: its columns stay where it was, in no group.
+    button('Remove', () => changeChosen(s => s.columns.splice(chosenColumn, 1)), !!chosen && chosen.id !== 'name' && chosen.id !== 'tree',
+      'The column chosen out of the set (the name column and Tree stay); a column group: its columns stay, in no group'), add,
+    button('Add a column group', () => changeChosen(s => {
+      let n = 1;
+      while (s.columns.some(c => c.id === `group${n}`)) n++;
+      // After the column chosen, or after its group with that group's columns.
+      const at = s.columns[chosenColumn];
+      const holder = at?.in ? s.columns.find(c => c.id === at.in) : at;
+      const last = holder ? Math.max(s.columns.indexOf(holder), ...s.columns.map((c, i) => c.in === holder.id ? i : -1)) : s.columns.length - 1;
+      s.columns.splice(last + 1, 0, { id: `group${n}`, kind: 'group', width: 24 });
+      chosenColumn = last + 1;
+    }), true, 'A column group after the column chosen: columns put in it are drawn one after the other in one cell, each at its own width within the width of the group'));
   // The folders that use it.
   const folders = manageEl.querySelector('.setfolders');
   if (pane) return folders.replaceChildren();
@@ -252,7 +301,12 @@ function drawChosen() {
 
 // A column on two lines: the grip, its title, Shown, its width and its sort cell; its Fit, minimum, maximum and Give way.
 function columnRow(set, sort, col, k, list, clashes = new Map()) {
-  const row = Object.assign(document.createElement('div'), { className: 'cs-row cs-colrow' + (k === chosenColumn ? ' selected' : '') });
+  // A column group's line, a column in a group (under it, indented), and Tree, which stays at the start, shown (plan 55).
+  const group = isGroupEntry(col), tree = col.id === 'tree';
+  const member = !!col.in && set.columns.some(c => c.id === col.in);
+  const firstInGroup = member && set.columns.find(c => c.in === col.in) === col;
+  const row = Object.assign(document.createElement('div'), { className: 'cs-row cs-colrow' + (k === chosenColumn ? ' selected' : '')
+    + (member ? ' cs-member' : '') + (group ? ' cs-grouprow' : '') });
   row.dataset.i = k;
   row.dataset.movable = '1';
   row.addEventListener('mousedown', e => {
@@ -268,6 +322,7 @@ function columnRow(set, sort, col, k, list, clashes = new Map()) {
   });
   // A grip on each of its two lines: either drags the column.
   const grip = () => {
+    if (tree) return Object.assign(document.createElement('span'), { className: 'bm-handle cs-fixed', title: 'Tree stays at the start' });
     const handle = Object.assign(document.createElement('span'), { className: 'bm-handle', title: 'Drag to move the column' });
     handle.addEventListener('mousedown', e => dragRow(e, list, k, (from, to) => changeChosen(s => {
       moveIn(s.columns, from, to);
@@ -285,8 +340,9 @@ function columnRow(set, sort, col, k, list, clashes = new Map()) {
     wrap.append(box, unit);
     return wrap;
   };
-  const box = Object.assign(document.createElement('input'), { type: 'checkbox', className: 'cs-shown', checked: !col.hidden, disabled: col.id === 'name',
-    title: col.id === 'name' ? 'Shown: the name column always is' : 'Shown; off: kept in the set, not shown (Select columns... in a pane shows it)' });
+  const box = Object.assign(document.createElement('input'), { type: 'checkbox', className: 'cs-shown', checked: !col.hidden, disabled: col.id === 'name' || tree,
+    title: col.id === 'name' ? 'Shown: the name column always is' : tree ? 'Shown: a tree always is (a list leaves it out)'
+      : group ? 'Shown; off: the group and its columns not shown' : 'Shown; off: kept in the set, not shown (Select columns... in a pane shows it)' });
   box.addEventListener('change', () => changeChosen(s => { if (box.checked) delete s.columns[k].hidden; else s.columns[k].hidden = true; }));
   // How wide the pane it was opened from shows it now (an auto column fitted), when that pane shows these columns.
   const now = shownWidth(col.id);
@@ -307,7 +363,7 @@ function columnRow(set, sort, col, k, list, clashes = new Map()) {
   // The name as shown (docs/plans/executed/53-PLAN-column-shown-names.md 3.2): its own title to start with; emptied, that again; the
   // same name as another column's marked, not refused.
   const own = columnInfo(col.id).title;
-  const label = Object.assign(document.createElement('input'), { type: 'text', className: 'cs-shown', value: col.label || own, spellcheck: false,
+  const label = Object.assign(document.createElement('input'), { type: 'text', className: 'cs-showname', value: col.label || own, spellcheck: false,
     title: 'Shown as: the name in the header; empty: its own title' });
   const others = clashes.get(col.id);
   if (others) { label.classList.add('cs-dup'); label.title = `Also the name of ${others.join(', ')}. ${label.title}`; }
@@ -317,6 +373,27 @@ function columnRow(set, sort, col, k, list, clashes = new Map()) {
     if (!v || v === own) delete s.columns[k].label; else s.columns[k].label = v;
   }));
   first.append(grip(), box, Object.assign(document.createElement('span'), { className: 'cs-title', textContent: own, title: col.id }), label);
+  // Into or out of a column group (plan 55 3.5): at the end of the group chosen; out, right after its group.
+  const groups = set.columns.filter(isGroupEntry);
+  if (!group && !tree && groups.length) {
+    const into = select([['', 'No group'], ...groups.map(g => [g.id, groupName(set.columns, g)])], member ? col.in : '', v => changeChosen(s => {
+      const c = s.columns[k], from = c.in;
+      s.columns.splice(k, 1);
+      if (v) {
+        c.in = v;
+        if (!c.between) { c.between = 'space'; c.betweenSpace = GroupSpaceDefault; }
+        const after = Math.max(s.columns.findIndex(x => x.id === v), ...s.columns.map((x, i) => x.in === v ? i : -1));
+        s.columns.splice(after + 1, 0, c);
+      } else {
+        for (const key of ['in', 'between', 'betweenSpace', 'betweenText', 'betweenColour']) delete c[key];
+        const after = Math.max(s.columns.findIndex(x => x.id === from), ...s.columns.map((x, i) => x.in === from ? i : -1));
+        s.columns.splice(after + 1, 0, c);
+      }
+      chosenColumn = s.columns.indexOf(c);
+    }), 'The column group it is drawn in: one after the other in the group\'s cell, after the column before it there');
+    into.classList.add('cs-into');
+    first.append(into);
+  }
   if (now != null && !col.hidden) first.append(Object.assign(document.createElement('span'), { className: 'cs-now',
     textContent: `shown ${Math.round(now * 10) / 10} em`, title: `How wide the pane shows it now (${EmTip})` }));
   const fit = document.createElement('select');
@@ -349,8 +426,36 @@ function columnRow(set, sort, col, k, list, clashes = new Map()) {
     number(col.width ?? columnInfo(col.id).width, (c, v) => { c.width = v ?? columnInfo(col.id).width; },
       `Width asked for; an auto column fits from it (${EmTip})`, false, 'width'),
     number(col.min, (c, v) => { if (v) c.min = v; else delete c.min; }, `Minimum width (${EmTip})`, false, 'min'),
-    number(col.max, (c, v) => { if (v) c.max = v; else delete c.max; }, `Maximum width, empty: none (${EmTip})`, true, 'max'), giveWay, firstWrap, sortCell);
+    number(col.max, (c, v) => { if (v) c.max = v; else delete c.max; }, `Maximum width, empty: none (${EmTip})`, true, 'max'), giveWay,
+    ...(group || tree ? [] : [firstWrap, sortCell]));   // a group and Tree have no value to sort by
   row.append(first, second);
+  // What comes before a column in a group, not the first (plan 55 3.4): Space (a width) or Text, and its colour; in a
+  // box headed by the choice, as plan 51's.
+  if (member && !firstInGroup) {
+    const kind = select([['space', 'Space'], ['text', 'Text']], col.between === 'text' ? 'text' : 'space', v => changeChosen(s => {
+      const c = s.columns[k];
+      c.between = v;
+      if (v === 'text') { c.betweenText ??= ' - '; delete c.betweenSpace; } else { c.betweenSpace ??= GroupSpaceDefault; delete c.betweenText; }
+    }), 'What comes between this column and the one before it in the group: a space of a width, or a text');
+    const value = col.between === 'text'
+      ? Object.assign(document.createElement('input'), { type: 'text', className: 'cs-betweentext', value: col.betweenText ?? '', spellcheck: false,
+          title: 'The text between, as typed: spaces count (" - ", ": ")' })
+      : Object.assign(document.createElement('input'), { type: 'number', min: 0, max: 5, step: 0.1, value: col.betweenSpace ?? GroupSpaceDefault,
+          title: `The space between (${EmTip})` });
+    value.addEventListener('change', () => changeChosen(s => {
+      const c = s.columns[k];
+      if (col.between === 'text') c.betweenText = value.value;
+      else c.betweenSpace = Math.max(0, Math.min(5, Number(value.value) || 0));
+    }));
+    const colour = select([['plain', 'Plain'], ['left', 'As left part'], ['right', 'As right part']], col.betweenColour ?? 'plain', v => changeChosen(s => {
+      if (v === 'plain') delete s.columns[k].betweenColour; else s.columns[k].betweenColour = v;
+    }), 'How the part between is coloured: plain (as the row), as the column before it, or as this column');
+    const fields = Object.assign(document.createElement('div'), { className: 'cs-line' });
+    fields.append(value, ...(col.between === 'text' ? [] : [Object.assign(document.createElement('span'), { className: 'cs-unit', textContent: 'em', title: EmTip })]),
+      Object.assign(document.createElement('span'), { className: 'cs-caption', textContent: 'colour' }), colour);
+    row.append(choiceGroup('Between', kind, [fields]));
+  }
+  if (tree) return row;   // no Show when: a tree always shows it
   // Show when: Always on the second line; Filter, a box under the column headed by the same choice.
   const when = select([['always', 'Always'], ['filter', 'Filter']], col.showWhen ? 'filter' : 'always', v => {
     refocus = document.activeElement === when;

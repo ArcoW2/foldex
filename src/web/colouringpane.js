@@ -268,19 +268,20 @@ function copyTo(name) {
   saveColouring({ ...colouring, sets: colouring.sets.map(s => s === target ? { ...s, colourings: [...s.colourings, ...copies] } : s) });
 }
 
-// A sample in a colouring's look, as a row draws it (colouring.js colouringLook, colouringOn; app.css): an icon, the
-// name and the size, each coloured when the colouring is for it.
+// A sample in a colouring's look, as a row draws it (colouring.js colouringLook, colouringOn; app.css): a tree's
+// expander, an icon, the name and the size, each coloured when the colouring is for it.
 function sample(c) {
+  const tree = el('span', { className: 'cell co-sampletree', textContent: '-' });   // the Tree column (plan 55 3.8)
   const icon = el('span', { className: 'co-sampleicon' });
   const name = el('span', { className: 'cell has-name', textContent: 'name.ext' }), size = el('span', { className: 'cell', textContent: '12 KB' });
   // The other columns the colouring is for (Source control, a property, ...): a cell each, so it shows on them too.
-  const own = (Array.isArray(c.columns) ? c.columns : []).filter(p => !['icon', 'name', 'size'].includes(p))
+  const own = (Array.isArray(c.columns) ? c.columns : []).filter(p => !['tree', 'icon', 'name', 'size'].includes(p))
     .map(p => [el('span', { className: 'cell', textContent: SampleText[p] ?? titleOf(p) }), p]);
-  const row = el('div', { className: 'row co-sample' }, icon, name, size, ...own.map(([cell]) => cell));
-  const { parts } = colouringLook([{ test: () => true, c }], {}, ['icon', 'name', 'size', ...own.map(([, p]) => p)]);
+  const row = el('div', { className: 'row co-sample' }, tree, icon, name, size, ...own.map(([cell]) => cell));
+  const { parts } = colouringLook([{ test: () => true, c }], {}, ['tree', 'icon', 'name', 'size', ...own.map(([, p]) => p)]);
   if (!parts) return row;
   colouringOn(row, parts.line, { back: true });
-  for (const [place, col] of [[icon, 'icon'], [name, 'name'], [size, 'size'], ...own]) {
+  for (const [place, col] of [[tree, 'tree'], [icon, 'icon'], [name, 'name'], [size, 'size'], ...own]) {
     const look = parts.at(col);
     colouringOn(place, look, { text: col !== 'icon', back: !!look.back && look.back !== parts.line.back });
   }
@@ -293,7 +294,7 @@ const SampleText = { scm: 'M', attributes: 'A', ext: 'ext', type: 'Text Document
 // The places a colouring can be for: the icon, then every column (the fields that are a column); Foldex's own columns
 // as boxes, Windows' properties (many) picked from a list and shown as boxes once ticked.
 const columnFields = () => fields.filter(f => !FilterOnlyFields.some(o => o.id === f.id));
-const columnPlaces = c => [['icon', 'Icon'], ...columnFields().filter(f => !f.id.includes('.') || c.columns.includes(f.id)).map(f => [f.id, f.title])];
+const columnPlaces = c => [['tree', 'Tree'], ['icon', 'Icon'], ...columnFields().filter(f => !f.id.includes('.') || c.columns.includes(f.id)).map(f => [f.id, f.title])];
 
 // A colouring's columns (3.1, 3.8): All, the full line; or Selection, the places ticked.
 function columnsEditor(c) {

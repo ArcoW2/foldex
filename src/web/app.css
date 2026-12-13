@@ -1384,6 +1384,39 @@ body[data-focus-away] :is(.row, .tile).selected.focused {
   text-align: right;
 }
 
+/* A column group (docs/plans/55-PLAN-tree-column.md 3.2): one cell, its columns one after the other without the cell's
+   padding (the between parts are the room between them), the last one taking the rest and cut with "..."; Tree as wide
+   as its row's indent and expander. */
+.row .cell.group-cell {
+  display: flex;
+  padding: 0;
+}
+.row .cell.part {
+  padding: 0;
+}
+.row .cell.part.icon-cell { justify-content: flex-start; }
+.row .cell.last-part {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-right: 8px;
+}
+.row .cell.between {
+  flex: none;
+  padding: 0;
+  white-space: pre;
+}
+/* The Tree column (plan 55 3.1): its expander, and the tree lines it holds, in its text colour when a colouring gives it
+   one. */
+.row .cell.tree-cell {
+  display: flex;
+  align-items: center;
+  padding-right: 6px;
+  overflow: visible;
+}
+.row .cell.tree-cell.c-text .twisty { color: inherit; }
+.row .cell.tree-cell.c-text .guide { --tree-line-colour: currentColor; }
+.colcell .colpart:hover { text-decoration: underline; }
+
 
 /* The icons view (plan 03 3.1): tiles of large icons with their names under them, in rows as wide as the pane. */
 .tile {
@@ -1515,8 +1548,16 @@ dialog.pick-column { width: 26em; }
 .cs-title { flex: none; width: var(--cs-title-w, 10em); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A column's name as shown (plan 53 3.2): after the titles, all starting at the same place; the same name as another
    column's outlined in the warning colour. */
-.cs-shown { flex: 1; min-width: 6em; }
-.cs-shown.cs-dup { outline: 2px solid var(--warning, #c90); outline-offset: -1px; }
+.cs-showname { flex: 1; min-width: 6em; }
+.cs-showname.cs-dup { outline: 2px solid var(--warning, #c90); outline-offset: -1px; }
+/* Column groups in Manage sets (docs/plans/55-PLAN-tree-column.md 3.5): a group's line a little set off, its columns under
+   it indented with a line at their left; Tree's grip only a mark (it does not move); the group a column is in, and the
+   text between, short boxes. */
+.cs-grouprow > .cs-line:first-child .cs-title { font-weight: 600; }
+.cs-member { margin-left: 22px; border-left: 2px solid color-mix(in srgb, var(--accent) 50%, transparent); padding-left: 6px; }
+.bm-handle.cs-fixed { opacity: .3; cursor: default; }
+.cs-into { flex: none; max-width: 12em; }
+.cs-betweentext { width: 6em; }
 .cs-now { flex: none; color: var(--fg-dim); opacity: .8; font-size: .92em; white-space: nowrap; }
 .cs-size { display: inline-flex; align-items: center; gap: 3px; }
 .cs-size input { width: 4.5em; }
@@ -2644,6 +2685,7 @@ body[data-pane-inert-child] .pane:is(.tree, .list).child:not(.active) > .body * 
 .colouring-page .co-picker { display: inline-flex; align-items: center; gap: 6px; }
 .colouring-page .co-sample { align-items: center; gap: 4px; }
 .colouring-page .co-sampleicon { flex: none; width: 14px; height: 14px; border: 1px solid var(--border); border-radius: 3px; }
+.colouring-page .co-sampletree { flex: none; width: 14px; padding: 0; text-align: center; }
 .colouring-page .co-columns { max-width: none; }
 .colouring-page .co-columns .fl-check { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .colouring-page .co-swatch { display: inline-block; width: 1.4em; height: 1.1em; border: 1px solid var(--border); border-radius: 2px; }

@@ -361,7 +361,7 @@ function openManageFilters(paneId = null) {
 function filterFields() {
   const field = (id, title, kind) => ({ id, title, kind: filterKind(id, kind), slow: slowField(id) });
   // Contents (plan 20 3.2), the full path and a folder's facts (plan 50 3.6): no column, fields of a filter only.
-  return [...OwnColumns.filter(c => c.id !== 'icon').map(c => field(c.id, c.title, c.kind)), ...FilterOnlyFields.map(f => field(f.id, f.title, f.kind)),
+  return [...OwnColumns.filter(c => c.id !== 'icon' && c.id !== 'tree').map(c => field(c.id, c.title, c.kind)), ...FilterOnlyFields.map(f => field(f.id, f.title, f.kind)),
     ...(propList ?? []).map(p => field(p.name, p.title, p.kind))];
 }
 
@@ -1571,17 +1571,19 @@ class TreeView {
     this.showWhen(this.flat);
     const fontPx = this.fontPx();
     const drawn = shownWidths(this);   // Give way applied (columns.js)
-    // A deeper row shown widens a first Icon column (plan 54 3.3): the header follows.
     if (this.drawnWidths !== undefined && drawn.join() !== this.drawnWidths) this.drawHeader();
-    const cols = shownColumns(this.cols).map((c, k) => ({ ...columnInfo(c.id), width: drawn[k] * fontPx }));
+    // Each column shown, or a column group with its columns (docs/plans/55-PLAN-tree-column.md 3.2), at its width.
+    const cols = viewSlots(this).map((c, k) => ({ ...columnInfo(c.id), ...(isColumnGroup(c) ? { parts: c.parts, label: c.label } : {}), width: drawn[k] * fontPx }));
+    const inside = cols.map(c => c.parts ? groupLayout(this, c, c.width, fontPx) : null);
+    const flatShown = shownColumns(this.cols).filter(c => !isColumnGroup(c));
     const sorted = new Set(this.cols.sort.map(s => s.id));
     this.rows.style.height = `${this.flat.length * RowHeight}px`;
     this.rows.style.width = `${cols.reduce((a, c) => a + c.width, 0)}px`;
     const [first, last] = visibleRange(this.body, this.flat.length);
     const focus = this.focused();
     const missing = [], nodes = [], noProps = [];
-    const propNames = [...new Set([...cols.flatMap(c => propsFor(c.id)), ...colouringFields(this.id).flatMap(propsFor)])];
-    const places = ['icon', ...cols.map(c => c.id)];   // what a row shows, for its colouring (plan 46 3.6)
+    const propNames = [...new Set([...flatShown.flatMap(c => propsFor(c.id)), ...colouringFields(this.id).flatMap(propsFor)])];
+    const places = ['icon', ...flatShown.map(c => c.id)];   // what a row shows, for its colouring (plan 46 3.6)
     for (let i = first; i < last; i++) {
       const n = this.flat[i];
       if (propNames.length && /^[A-Za-z]:\\|^\\\\/.test(n.id) && propsToAsk(n, propNames)) noProps.push(n);
@@ -1599,13 +1601,16 @@ class TreeView {
       if (this.qaDrop?.node === n) row.classList.add({ before: 'qa-drop-before', after: 'qa-drop-after', into: 'qa-drop-into' }[this.qaDrop.where]);
       row.style.top = `${i * RowHeight}px`;
       row.dataset.index = i;
-      // What marks the node's place in the tree stays at the left of the row, at the start of the first column's cell
-      // whichever column that is (plan 28 3.3): its indent and its expander. Its icon is the Icon column's
+      // What marks the node's place in the tree is the Tree column's (docs/plans/55-PLAN-tree-column.md 3.1): its indent,
+      // expander and lines; the columns after it in its group follow it. Its icon is the Icon column's
       // (docs/plans/executed/54-PLAN-icon-column.md); a link's mark after the name.
-      cols.forEach((c, k) => {
-        const cell = columnCell(c, k, n, sorted);
-        if (k === 0) {
+      let treeCell = null;
+      const fill = (cell, c, k) => {
+        if (c.id === 'tree') {
+          treeCell = cell;
+          cell.classList.add('tree-cell');
           cell.style.paddingLeft = `${8 + n.depth * 14}px`;
+          if (cell.classList.contains('part')) cell.style.width = `${treePartPx(n.depth)}px`;
           const twisty = document.createElement('span');
           const leaf = !this.hasItems(n);
           // The expanders as the setting treeExpanders says (plan 16 3.1): + and -, or a chevron drawn by app.css.
@@ -1615,8 +1620,7 @@ class TreeView {
             twisty.textContent = leaf ? '' : n.expanded ? '-' : '+';
           }
           cell.append(twisty);
-        }
-        if (c.id === 'icon') {
+        } else if (c.id === 'icon') {
           if (n.qa || n.up) { /* the area's head and hint, "..": no icon */ }
           else if (n.bm && bookmarkById(n.bm)) cell.append(bookmarkIcon(bookmarkById(n.bm), n));
           else cell.append(iconImage(n, missing));
@@ -1631,11 +1635,17 @@ class TreeView {
           if (n.archive) name.after(archiveMark());
           if (n.link) cell.append(linkMark());
         } else columnValue(cell, k, n.qa || n.up ? '' : columnText(n, c.id));
+      };
+      cols.forEach((c, k) => {
+        if (c.parts) return row.append(groupCell(c, k, n, sorted, inside[k], fill, colours));
+        const cell = columnCell(c, k, n, sorted);
+        fill(cell, c, k);
         colourPlace(cell, colours, c.id);
         row.append(cell);
       });
-      // Its tree lines: the expander of level k is centred at 14 + 14k px (padding 8 + 14 per level, 12 wide).
-      if (n.guides) row.append(...guideElements(n.guides, k => 14 + 14 * k, 8));
+      // Its tree lines: the expander of level k is centred at 14 + 14k px (padding 8 + 14 per level, 12 wide), Tree being
+      // at the row's start; in its cell, so they take its colouring (plan 55 3.8).
+      if (n.guides) (treeCell ?? row).append(...guideElements(n.guides, k => 14 + 14 * k, 8));
       nodes.push(row);
     }
     this.rows.replaceChildren(...nodes);
@@ -1962,8 +1972,7 @@ class TreeView {
 
   showWhen(items) { return ListView.prototype.showWhen.call(this, items); }
 
-  // What comes before the icon when the Icon column is first (plan 54 3.3), px: the deepest row's indent (8 + 14 per
-  // level), its expander (12) and the gap after it (6).
+  // The deepest row's Tree part, px (treePartPx); its being here marks a view that draws Tree (columns.js viewSlots).
   treeLead() { return 8 + Math.max(0, ...this.flat.map(n => n.depth ?? 0)) * 14 + 12 + 6; }
 
   // Fit columns (plan 28 3.6; `which` as fittedWidths): as a list's, the first column counting each row's indent and
@@ -2749,15 +2758,18 @@ class ListView {
     // width; the first holds the icon (and a link's mark) before its value, whichever column it is (plan 28 3.3).
     const fontPx = this.fontPx();
     const drawn = shownWidths(this);   // Give way applied (columns.js)
-    const cols = shownColumns(this.cols).map((c, k) => ({ ...columnInfo(c.id), width: drawn[k] * fontPx }));
+    // Each column shown, or a column group with its columns (plan 55 3.2; Tree left out in a list), at its width.
+    const cols = viewSlots(this).map((c, k) => ({ ...columnInfo(c.id), ...(isColumnGroup(c) ? { parts: c.parts, label: c.label } : {}), width: drawn[k] * fontPx }));
+    const inside = cols.map(c => c.parts ? groupLayout(this, c, c.width, fontPx) : null);
+    const flatShown = shownColumns(this.cols).filter(c => !isColumnGroup(c) && c.id !== 'tree');
     const sorted = new Set(this.cols.sort.map(s => s.id));
     this.rows.style.height = `${this.entries.length * RowHeight}px`;
     this.rows.style.width = `${cols.reduce((a, c) => a + c.width, 0)}px`;
     const [first, last] = visibleRange(this.body, this.entries.length);
     const focus = layout.state(this.id).focus;
     const missing = [], own = [], nodes = [], noProps = [];
-    const propNames = [...new Set([...cols.flatMap(c => propsFor(c.id)), ...colouringFields(this.id).flatMap(propsFor)])];
-    const places = ['icon', ...cols.map(c => c.id)];   // what a row shows, for its colouring (plan 46 3.6)
+    const propNames = [...new Set([...flatShown.flatMap(c => propsFor(c.id)), ...colouringFields(this.id).flatMap(propsFor)])];
+    const places = ['icon', ...flatShown.map(c => c.id)];   // what a row shows, for its colouring (plan 46 3.6)
     for (let i = first; i < last; i++) {
       const x = this.entries[i];
       if (x.own) { own.push(x.id); x.own = false; }   // its own icon asked once, when in view
@@ -2769,9 +2781,8 @@ class ListView {
       row.style.top = `${i * RowHeight}px`;
       row.dataset.index = i;
       row.draggable = true;
-      cols.forEach((c, k) => {
-        const cell = columnCell(c, k, x, sorted);
-        // The icon in the Icon column's cell only (docs/plans/executed/54-PLAN-icon-column.md); a link's mark after the name.
+      // The icon in the Icon column's cell only (docs/plans/executed/54-PLAN-icon-column.md); a link's mark after the name.
+      const fill = (cell, c, k) => {
         if (c.id === 'icon') cell.append(iconImage(x, missing));
         else if (c.id === 'name') {
           const name = document.createElement('span');
@@ -2781,6 +2792,11 @@ class ListView {
           if (x.archive) cell.append(archiveMark());
           if (x.link) cell.append(linkMark());
         } else columnValue(cell, k, columnText(x, c.id));
+      };
+      cols.forEach((c, k) => {
+        if (c.parts) return row.append(groupCell(c, k, x, sorted, inside[k], fill, colours));
+        const cell = columnCell(c, k, x, sorted);
+        fill(cell, c, k);
         colourPlace(cell, colours, c.id);
         row.append(cell);
       });
