@@ -434,7 +434,7 @@ function rbTipTargets() {
   }
   const ti = rbTabIndex(), body = rb.els.bodies.querySelector(`[data-body="${ti}"]`);
   const els = [...body.querySelectorAll('.rb-btn[data-path], .rb-corner:not(.rb-empty)')].filter(b => !b.closest('[hidden]'));
-  const names = els.map(b => b.matches('[data-corner]') ? b.title.split('\n')[0] : b.querySelector('.rb-label').textContent);
+  const names = els.map(b => b.matches('[data-corner]') ? (b.dataset.hint ?? b.title).split('\n')[0] : b.querySelector('.rb-label').textContent);
   const own = els.map(b => b.matches('[data-path]') ? rbItemAt(rbPath(b.dataset.path))?.tip : '');
   return { els, tips: ribbonTips(names, own) };
 }

@@ -1,8 +1,9 @@
 # Plan 56: Hints drawn by Foldex, at an offset from the mouse pointer
 
-Status: not started; see Status.
+Status: executed; see Status.
 
 - 2026-12-13: draft.
+- 2026-12-13: executed.
 
 Imostra (`..\Imostra`, `src/web/frame/menu.js`, "hints drawn by the page"; `look.js`; `settingrows.js` group Hints) has
 this and is the model; LexPen has no hint offset. Builds on the settings window (`src/web/settingrows.js`) and on
@@ -28,16 +29,16 @@ off. Every page of Foldex gets it through `menu.js`; the pane pages take the set
 
 | Part | What | Reference |
 |---|---|---|
+| Hints by the page | `title` to `data-hint` (an observer of the page), the hint box after a rest, hidden on a click, a key, the wheel, leaving | 3.1; 6.1 |
+| Offset and tail | `hintOffsetX`, `hintOffsetY` (look.js: `--hint-dx`, `--hint-dy`); within the page; the tail | 3.2; 6.1 |
+| Settings | App, Hints: Show hints, Hint points to the mouse pointer, Hint offset to the right, Hint offset down | 3.3; 6.1 |
+| Code that reads a title | The one place found reads `data-hint` first | 3.4; 6.2 |
+| Tests | The suite; in a debug copy the window's page and a pane's page | 3.5; 6.3 |
 
 ### Not yet built
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
-| Hints by the page | `title` to `data-hint` (an observer of the page), the hint box after a rest, hidden on a click, a key, the wheel, leaving | -- | 3.1 |
-| Offset and tail | `hintOffsetX`, `hintOffsetY` (look.js: `--hint-dx`, `--hint-dy`); within the page; the tail | -- | 3.2 |
-| Settings | App, Hints: Show hints, Hint points to the mouse pointer, Hint offset to the right, Hint offset down | -- | 3.3 |
-| Code that reads a title | Every place that reads an element's `title` back reads `data-hint` too | -- | 3.4 |
-| Tests | The settings rows; by hand per page | -- | 3.5 |
 
 ## 3. Details
 
@@ -86,3 +87,29 @@ None.
 ## 5. Not used
 
 ## 6. As built
+
+Built 2026-12-13 on branch `plan01-foundation`.
+
+### 6.1 Hints, offset, settings
+
+Imostra's code taken over as it is (`menu.js`, at its end: `hintTake`, `hintHide`, `hintShow`, `hintTail`, the observer
+and the mouse and key listeners; 500 ms before a hint shows). `look.js` sets `--hint-dx`, `--hint-dy`,
+`data-hints` and `data-hint-tail` from the settings, for every page that applies the look (a pane's page with the
+window's). Differs from Imostra: Foldex's themes have no hint colours, so the box takes the side panels' background
+(`--bg-side`), the text colour and a border in the accent; no raised or sunken border setting. Settings, App, Hints
+(after Mouse), the four settings in `defaults/settings.json`.
+
+### 6.2 Code that reads a title
+
+A search for an element's `title` read back in `src/web` found one: the ribbon's corner buttons in the Customize list
+(`ribbon.js`), which now reads `dataset.hint` first. The Manage sets name box reads its own title before it is in the
+page, so before the observer moves it.
+
+### 6.3 Tests
+
+The full suite passes (`WebFilesTests`: no top-level name of `menu.js` twice on a page). In a debug copy with offsets of
+24 px right and 20 px down: no element with a `title` left in the window's page or a pane's page (135 and 15 hints);
+the mouse resting on Paste showed "Paste (Ctrl+V)" 23 px right and 20 px below the pointer, with its tail; on the
+light / dark button at the right edge the hint went left of the pointer (440 px), still 20 px below. Not checked by
+hand: a floating pane's window, a dialog page, Show hints off.
+

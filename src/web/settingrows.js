@@ -8,7 +8,7 @@
 // The tabs of the settings window, each with its groups in order: the app itself, the panes, what is in them, and
 // searching and scraps.
 const SETTING_TABS = [
-  ['App', ['Theme', 'Fonts', 'Mouse', 'Ribbon', 'Status line', 'Start', 'Memory', 'Administrator rights', 'Advanced']],
+  ['App', ['Theme', 'Fonts', 'Mouse', 'Hints', 'Ribbon', 'Status line', 'Start', 'Memory', 'Administrator rights', 'Advanced']],
   ['Panes', ['Colours', 'Behaviour', 'New panes', 'Scrollbars']],
   ['Contents', ['Rows', 'Columns', 'Highlights', 'Trees', 'Items', 'Thumbnails', 'Preview']],
   ['Search and scrap', ['Search bar', 'Find']],
@@ -41,6 +41,15 @@ const SETTING_ROWS = [
     hint: 'A debug build only. Foldex keeps a record of what happens in trees, listings and histories; Ctrl+Alt+Shift+D writes it with a snapshot of its state to Diagnostics in the data folder; a wrong state Foldex catches itself writes one too; Ctrl+Alt+Shift+L starts a log of every event, click and key, Ctrl+Alt+Shift+O stops it.' },
   { tab: 'App', group: 'Administrator rights', name: 'helperMinutes', kind: 'range', range: [0, 120, 1], unit: ' min', title: 'Keep the elevated helper',
     hint: 'After its last task (List as administrator, Take ownership, a symbolic link without developer mode) the helper stays this long, so the next task does not ask Windows again; 0: ended after each task. While it runs, a shield shows at the right of the tabs of the ribbon; a click on it ends it at once.' },
+  // Hints drawn by the page (docs/plans/executed/56-PLAN-hint-offset.md; as Imostra's), moved from the pointer.
+  { tab: 'App', group: 'Hints', name: 'hintsShown', kind: 'toggle', title: 'Show hints',
+    hint: 'A hint shows when the mouse rests on a button, a field or an item; off: none at all.' },
+  { tab: 'App', group: 'Hints', name: 'hintTail', kind: 'toggle', title: 'Hint points to the mouse pointer',
+    hint: 'With an offset right or down, a small triangle joins the hint to the pointer; off: the hint alone.' },
+  { tab: 'App', group: 'Hints', name: 'hintOffsetX', kind: 'range', range: [-100, 100, 1], unit: 'px', title: 'Hint offset to the right',
+    hint: 'How far right of the mouse pointer a hint shows, so the pointer does not cover it; below 0: to the left.' },
+  { tab: 'App', group: 'Hints', name: 'hintOffsetY', kind: 'range', range: [-100, 100, 1], unit: 'px', title: 'Hint offset down',
+    hint: 'How far below the mouse pointer a hint shows; below 0: above it.' },
   // In the background (docs/plans/49-PLAN-background-and-tray.md 3.1, 3.2, 3.5).
   { tab: 'App', group: 'Start', name: 'keepRunning', kind: 'toggle', title: 'Keep running without a window',
     hint: 'Independent of profiles: one value, whichever profile sets it. Closing the last window closes its project, but Foldex keeps running in the background, so the next start opens at once. Exit Foldex in the tray icon ends it.' },

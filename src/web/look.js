@@ -24,6 +24,12 @@ function applyLook(settings, themes) {
   applyHeadText(6);
   // The tree lines (docs/plans/16-PLAN-tree-look.md 3.1): app.css draws them solid or dotted, or not at all.
   root.dataset.treeLines = ['solid', 'dotted', 'none'].includes(settings.treeLines) ? settings.treeLines : 'dotted';
+  // Hints drawn by the page (docs/plans/executed/56-PLAN-hint-offset.md; menu.js hintShow): where from the pointer, at all, the tail.
+  const hintOffset = v => `${Math.min(100, Math.max(-100, Number(v) || 0))}px`;
+  root.style.setProperty('--hint-dx', hintOffset(settings.hintOffsetX));
+  root.style.setProperty('--hint-dy', hintOffset(settings.hintOffsetY));
+  root.dataset.hints = settings.hintsShown === false ? 'off' : 'on';
+  root.dataset.hintTail = settings.hintTail === false ? 'off' : 'on';
   // The scrollbars (app.css): the vertical one's width and the horizontal one's height.
   const barSize = (v, fallback) => `${Math.min(30, Math.max(4, Number(v) || fallback))}px`;
   root.style.setProperty('--scrollbar-w', barSize(settings.scrollbarWidth, 12));

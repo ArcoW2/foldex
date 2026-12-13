@@ -2707,3 +2707,34 @@ body[data-pane-inert-child] .pane:is(.tree, .list).child:not(.active) > .body * 
 .colouring-page .co-copy { display: inline-flex; gap: 4px; align-items: center; }
 .colouring-page .cs-setrow.co-drop { outline: 1px dashed var(--accent); outline-offset: -1px; }
 .colouring-page .co-filterlabel { margin-top: 8px; }
+
+/* A hint drawn by the page (docs/plans/executed/56-PLAN-hint-offset.md; menu.js hintShow, as Imostra's): the side panels' background,
+   the text colour, a border in the accent. */
+.page-hint {
+  position: fixed;
+  z-index: 1000;
+  max-width: 420px;
+  padding: 4px 8px;
+  background: var(--bg-side, var(--bg));
+  color: var(--fg);
+  border: 2px solid var(--accent);
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .3);
+  font-size: 12px;
+  white-space: pre-line;
+  pointer-events: none;
+}
+
+/* Its mark to the pointer, as a comic's balloon (menu.js hintTail): its fill the hint's, its sides in the accent. */
+.page-hint-tail {
+  position: fixed;
+  z-index: 1001;
+  overflow: visible;
+  pointer-events: none;
+}
+.page-hint-tail path {
+  fill: var(--bg-side, var(--bg));
+  stroke: var(--accent);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+}
