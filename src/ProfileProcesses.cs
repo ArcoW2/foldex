@@ -38,6 +38,15 @@ static class ProfileProcesses
 
     public static bool Send(int profile, JsonObject msg) => Program.Send(Name(profile), msg);
 
+    /// <summary>Whether the profile's process runs and has a window (plan 49 3.1: kept running, a process may have none).
+    /// Asked on a thread of its own, at most 2 seconds: two processes asking each other at once wait no longer.</summary>
+    public static bool HasWindows(int profile)
+    {
+        if (!Running(profile)) return false;
+        var ask = Task.Run(() => Program.Ask(Name(profile), new JsonObject { ["op"] = "windows" }));
+        return ask.Wait(2000) && ask.Result?["windows"]?.GetValue<int>() > 0;
+    }
+
     /// <summary>Its window to the front when it runs, else it is started.</summary>
     public static void Show(int profile)
     {

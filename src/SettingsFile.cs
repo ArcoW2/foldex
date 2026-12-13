@@ -127,17 +127,42 @@ static class SettingsFile
 
     public static string DefaultsPath => Path.Combine(AppHost.DefaultsDir, Name);
 
-    /// <summary>The merged settings for this installation: defaults\settings.json and yours in the data folder.</summary>
+    /// <summary>The settings of every profile, not of one (docs/plans/49-PLAN-background-and-tray.md 3.2): how Foldex
+    /// runs and starts. Kept in the top data folder's settings.json (Default's), whichever profile sets or reads them.</summary>
+    public static readonly string[] Shared = ["keepRunning", "startWithWindows", "keepWindowReady"];
+
+    /// <summary>The folder whose settings.json holds a setting: the top data folder for a shared one, else this one.</summary>
+    public static string FolderOf(string dataDir, string name) => Shared.Contains(name) ? AppHost.TopDir : dataDir;
+
+    static string? ReadUser(string userPath)
+    {
+        try { return File.Exists(userPath) ? File.ReadAllText(userPath) : null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>The merged settings for this installation: defaults\settings.json and yours in the data folder; the
+    /// shared ones from the top data folder's (`shared`: their names, for the settings window).</summary>
     public static JsonObject Load(string dataDir)
     {
         var userPath = Path.Combine(dataDir, Name);
-        string? user = null;
-        try
+        var defaults = File.ReadAllText(DefaultsPath);
+        var merged = Merge(defaults, ReadUser(userPath), userPath);
+        if (!string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(dataDir)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(AppHost.TopDir)),
+            StringComparison.OrdinalIgnoreCase))
         {
-            if (File.Exists(userPath)) user = File.ReadAllText(userPath);
+            var topPath = Path.Combine(AppHost.TopDir, Name);
+            var top = Merge(defaults, ReadUser(topPath), topPath);
+            var values = merged["values"]!.AsObject();
+            var mine = merged["user"]!.AsArray();
+            var topMine = top["user"]!.AsArray().Select(n => n!.GetValue<string>()).ToHashSet();
+            foreach (var name in Shared)
+            {
+                values[name] = top["values"]![name]?.DeepClone();
+                foreach (var n in mine.Where(n => n!.GetValue<string>() == name).ToList()) mine.Remove(n);
+                if (topMine.Contains(name)) mine.Add(name);
+            }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-        var merged = Merge(File.ReadAllText(DefaultsPath), user, userPath);
+        merged["shared"] = new JsonArray([.. Shared.Select(n => (JsonNode?)n)]);
         merged["userFile"] = userPath;
         // Windows' short date and short time, as the regional settings have them: the dates as System (dates.js).
         var format = System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat;
@@ -150,6 +175,7 @@ static class SettingsFile
     /// <summary>Sets one value in your file (written whole, as plain JSON: comments in it do not survive).</summary>
     public static void Write(string dataDir, string name, JsonNode? value)
     {
+        dataDir = FolderOf(dataDir, name);
         var userPath = Path.Combine(dataDir, Name);
         var user = File.Exists(userPath) ? File.ReadAllText(userPath) : null;
         var text = Set(File.ReadAllText(DefaultsPath), user, name, value);

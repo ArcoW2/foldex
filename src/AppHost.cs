@@ -343,6 +343,10 @@ sealed class AppHost : ApplicationContext
     {
         SettingsFile.Write(DataDir, name, value);
         Broadcast();
+        // A setting of every profile (plan 49 3.2): the other profiles running follow it.
+        if (SettingsFile.Shared.Contains(name))
+            foreach (var p in ProfileStore.Load(ProfilesPath).Listed.Where(p => p.Number != Profile && ProfileProcesses.Running(p.Number)))
+                ProfileProcesses.Send(p.Number, new JsonObject { ["op"] = "settings" });
     }
 
     /// <summary>Your bars.json written from a window's bars (docs/plans/executed/10-PLAN-bars.md 3.3), or removed (null: the
@@ -533,7 +537,12 @@ sealed class AppHost : ApplicationContext
         var fromBackground = windows.Count == 0;
         windows.Add(w);
         recent.Add(w);
-        if (fromBackground) ConfigureCache();   // the normal budget again, read ahead on (plan 49 3.5)
+        if (fromBackground)
+        {
+            ConfigureCache();   // the normal budget again (plan 49 3.5)
+            // Kept running, this profile is open again: it comes back at the next start as when it was started.
+            ProfileStore.Change(ProfilesPath, s => { if (s.Get(Profile) is { } me) (me.WasOpen, me.Opened) = (true, DateTime.Now); });
+        }
         w.Activated += (_, _) =>
         {
             recent.Remove(w);
@@ -700,11 +709,11 @@ sealed class AppHost : ApplicationContext
         {
             // Closed while another profile still runs: it does not come back at the next start; the last one to end
             // (and every one Windows ends) keeps its mark (plan 41 3.3).
-            if (reason is not (CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing))
-                ProfileStore.Change(ProfilesPath, s =>
-                {
-                    if (s.Get(Profile) is { } me && s.Listed.Any(p => p.Number != Profile && ProfileProcesses.Running(p.Number))) me.WasOpen = false;
-                });
+            // A profile counts when it has a window: kept running (plan 49 3.1) every profile runs. Not while exiting: Exit
+            // ends them as Windows does (and the others, ending too, could not answer).
+            if (reason is not (CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing) && !exiting
+                && ProfileStore.Load(ProfilesPath).Listed.Any(p => p.Number != Profile && ProfileProcesses.HasWindows(p.Number)))
+                ProfileStore.Change(ProfilesPath, s => { if (s.Get(Profile) is { } me) me.WasOpen = false; });
             listers?.Dispose();   // the plugin helper goes too
             // Close profile ends the process, kept running or not (plan 41 3.3): its windows come back when it opens.
             if (KeepRunning && !exiting && !closingProfile) InBackground();
@@ -1167,6 +1176,10 @@ sealed class AppHost : ApplicationContext
                             ["work"] = new JsonArray([.. RunningWork().Select(l => (JsonNode?)l)]) }.ToJsonString());
                         break;
                     case "profileChanged": TellProfile(); break;
+                    case "windows":   // whether this profile has a window (plan 49 3.1)
+                        await writer.WriteLineAsync(new JsonObject { ["windows"] = windows.Count }.ToJsonString());
+                        break;
+                    case "settings": Broadcast(); break;   // a setting of every profile changed in another (plan 49 3.2)
                     case "removeDeleted": _ = ProfileProcesses.RemoveDeleted(TopDir); break;
                     default:
                         var paths = msg["paths"]?.AsArray().Select(p => p!.GetValue<string>()).ToList() ?? [];

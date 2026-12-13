@@ -88,8 +88,9 @@ removed when the setting changes, and checked at each start (the exe moved by a 
 says. Implies keeping running: a process started in the background that ended at its first window's close would be
 gone after one use, so with this setting on, `keepRunning` is on and shown so.
 
-The setting is the user's, not the profile's: one Run entry, set from any profile's Settings [not yet checked where
-plan 41 keeps settings shared by every profile; the top `State` folder holds `profiles.json`].
+The Start settings (`keepRunning`, `startWithWindows`, `keepWindowReady`) are the user's, not a profile's: one value
+for every profile, set from any profile's Settings, kept in the top data folder's `settings.json` (Default's), and
+shown in a group "Start, every profile" whose hints say so. One Run entry.
 
 Windows' own Startup apps page can switch the entry off; Foldex then shows the setting as on but Windows does not start
 it [not yet checked how to read that state: `StartupApproved\Run`].
@@ -201,15 +202,24 @@ Built 2026-12-13 on branch `plan01-foundation`.
 `AppHost.KeepRunning` (`keepRunning`, or `startWithWindows`, which implies it), read with the cache's settings
 (`ConfigureCache`). The last window closed (`Closed`): its project closed as before, then `InBackground` instead of
 `ExitWhenOperationsDone`. A start reaches the process over its pipe as before (`Launch`, `Route`: no window, so a new
-one with the project closed last on that desktop). Settings, App: a group Start (Keep running without a window, Start
+one with the project closed last on that desktop). Which profiles come back: as at a start while none runs (plan 41
+3.3, the profiles open at the end), with "open" meaning has a window, since kept running every profile's process runs.
+A profile's mark is set when it gets a window again (`Open`) and cleared when its last window is closed by hand while
+another profile has a window (`Closed`, `ProfileProcesses.HasWindows`, pipe `op` `windows`; not while exiting). A start
+without a profile, paths or Shift, when no profile has a window (`Program`), brings back the marked profiles (a window
+in each, started when not running) and Default only as `DefaultAtStart` says. Close profile ends the process, kept
+running or not. Checked in a debug copy with two profiles, keep running on: Default closed first, the other last (the
+X's SC_CLOSE), both processes ran on; a start showed only the other, with its project. Settings, App: a group Start (Keep running without a window, Start
 with Windows) and in Memory Folder cache without a window.
 
 ### 6.2 Start with Windows
 
 `Startup.Sync` writes or removes the Run value `Foldex` = `"<exe>" --background`, from the Default profile's process at
 each start and change of the settings; it removes only an entry of its own exe, and a debug build writes nothing (it
-shares the data folder and would take the published Foldex's place). Differs from 3.2: the setting is each profile's
-own, and Default's decides the Run entry (a setting shared by every profile does not exist yet). `--background`
+shares the data folder and would take the published Foldex's place). The Start settings are every profile's
+(`SettingsFile.Shared`): `Load` takes them from the top data folder's `settings.json` for any profile, `Write` writes
+them there, and a change is told to the other profiles running (pipe `op` `settings`: they read the settings again).
+`--background`
 (Program): no window; a process running already makes it end; a profile with a password does not start; Default starts
 the profiles open at the end the same way.
 

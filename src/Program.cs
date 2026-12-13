@@ -56,6 +56,13 @@ static class Program
         if (!owner)
         {
             if (background) return;   // running already: nothing to start
+            // Kept running (docs/plans/49-PLAN-background-and-tray.md 3.1): no profile has a window, so this start is
+            // as one while none runs: the profiles open at the last end come back, Default only as below.
+            if (profileArg is null && paths.Length == 0 && !shift && !store.Listed.Any(p => ProfileProcesses.HasWindows(p.Number)))
+            {
+                foreach (var p in store.StartProfiles()) ProfileProcesses.Show(p.Number);
+                if (!store.DefaultAtStart()) return;
+            }
             if (Send(name, Launch(paths, shift))) return;
             // The running instance is closing: wait for it, then take over.
             try { owner = mutex.WaitOne(TimeSpan.FromSeconds(5)); }
@@ -78,7 +85,8 @@ static class Program
         // Foldex started while no profile runs (3.3): the profiles open at the last end come back, each in its own
         // process; Default shows its own window only when it was open too, nothing else comes back, or it was given
         // something to show.
-        if (owner && profileArg is null && !store.Listed.Any(p => p.Number != profile && ProfileProcesses.Running(p.Number)))
+        // A profile kept running without a window (plan 49 3.1) counts as not running.
+        if (owner && profileArg is null && !store.Listed.Any(p => p.Number != profile && ProfileProcesses.HasWindows(p.Number)))
         {
             // Started with Windows: the others in the background too, those with a password not (plan 49 3.6).
             foreach (var p in store.StartProfiles().Where(p => !background || !p.Locked)) ProfileProcesses.Start(p.Number, background);
