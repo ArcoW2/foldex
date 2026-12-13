@@ -170,7 +170,7 @@ function selectColumnsHere(a) {
     search.hidden = !!onlySet;
     const words = onlySet ? [] : search.value.toLowerCase().split(/\s+/).filter(Boolean);
     const ids = (onlySet ? a.setIds : [...titles.keys()]).filter(id => !shown.includes(id))
-      .filter(id => words.every(w => `${titles.get(id)} ${id}`.toLowerCase().includes(w))).slice(0, 400);
+      .filter(id => words.every(w => `${titles.get(id)} ${id} ${columnFindWords(id)}`.toLowerCase().includes(w))).slice(0, 400);
     left.set(ids.map(item));
     right.set(shown.map(item));
   };
@@ -221,7 +221,7 @@ function pickColumnHere(a) {
   const list = pickList(dialog.querySelector('.pc-list'), take);
   const fill = () => {
     const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
-    list.set(a.columns.filter(c => words.every(w => `${c.title} ${c.id}`.toLowerCase().includes(w))).slice(0, 400)
+    list.set(a.columns.filter(c => words.every(w => `${c.title} ${c.id} ${columnFindWords(c.id)}`.toLowerCase().includes(w))).slice(0, 400)
       .map(c => ({ id: c.id, text: c.title, title: c.id, slow: slowField(c.id) })));
     select.disabled = !list.chosen().length;
   };

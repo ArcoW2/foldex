@@ -61,6 +61,9 @@ const HoldsFields = new Set(['folderHolds', 'parentHolds', 'aboveHolds']);
 // 3.1), and the systems.
 const ScmWords = { M: 'Modified', A: 'Added', D: 'Deleted', R: 'Renamed', C: 'Conflict', U: 'Untracked', I: 'Ignored', X: 'External', L: 'Locked' };
 const ScmSystems = { git: 'Git', svn: 'SVN' };
+// Words a column is found by besides its title and id, where columns are looked for by typing (Add a column...,
+// Select columns): the Source control column by the systems and its old name, Git status.
+const columnFindWords = id => id === 'scm' ? 'git svn subversion status' : '';
 const scmWordsOf = letters => [...String(letters ?? '')].map(l => ScmWords[l] ?? l);
 // A Holds line's key in a folder's facts: its field and its wildcards ("aboveHolds:*.sln").
 const holdsKey = line => `${line.field}:${line.cond?.text ?? ''}`;

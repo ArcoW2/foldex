@@ -124,7 +124,7 @@ function fieldPicker(line) {
   let at = 0, shown = [];
   const fill = () => {
     const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
-    const all = input.dataset.typed ? fields.filter(x => words.every(w => `${x.title} ${x.id}`.toLowerCase().includes(w))) : fields;
+    const all = input.dataset.typed ? fields.filter(x => words.every(w => `${x.title} ${x.id} ${columnFindWords(x.id)}`.toLowerCase().includes(w))) : fields;
     shown = all.slice(0, 300);
     at = Math.max(0, shown.findIndex(x => x.id === line.field));
     list.replaceChildren(...shown.map((x, k) => {
