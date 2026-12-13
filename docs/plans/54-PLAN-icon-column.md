@@ -36,7 +36,7 @@ no Icon column gets one first, so what a pane shows does not change until the us
 |---|---|---|---|
 | The Icon column | `icon` in the catalogue; its cell draws the icon and the link mark; no other cell does | -- | 3.1 |
 | Existing sets | Icon added first where a set has none (host and page); shipped sets with it | The Icon column | 3.2 |
-| A tree's structure | Indent, lines, expander at the start of the first column, as now | open question 1 | 3.3 |
+| A tree's structure | Indent, lines, expander at the start of the first column, as now | -- | 3.3 |
 | Fitting and widths | Its width from the icon size; fitting counts the icon only in its own column | The Icon column | 3.4 |
 | Colouring | The place `icon` is the Icon column's cell | The Icon column | 3.5 |
 | Tests | Rows with and without it, moved, hidden; old sets get it; fitting | all above | 3.6 |
@@ -67,8 +67,8 @@ is read as `scm`). So every pane looks as it did; the user moves or hides the co
 
 A tree's indent, its lines and its expander say where a row sits in the tree; they stay at the start of the first
 column's cell, as plan 28 3.3 has them, so the columns stay in line from row to row. With Icon first (as every set will
-have it, 3.2), a tree row is: indent, lines, expander, icon, then the other columns, as now. Open question 1 asks
-whether they go with the Name column instead.
+have it, 3.2), a tree row is: indent, lines, expander, icon, then the other columns, as now. They stay at the front
+whatever column is first; they do not go with the Name column.
 
 ### 3.4 Fitting and widths
 
@@ -90,9 +90,7 @@ colours it as every other cell. With the Icon column hidden, a colouring for the
 
 ## 4. Open questions
 
-1. **A tree's structure.** Its indent, lines and expander at the start of the first column, whatever that is (as now,
-   3.3), or with the Name column wherever it is (the columns before Name then stay narrow in a tree too, and the
-   indent eats into the name, not into Source control)?
+None.
 
 ## 5. Not used
 

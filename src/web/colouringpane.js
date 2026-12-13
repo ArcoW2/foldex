@@ -273,16 +273,22 @@ function copyTo(name) {
 function sample(c) {
   const icon = el('span', { className: 'co-sampleicon' });
   const name = el('span', { className: 'cell has-name', textContent: 'name.ext' }), size = el('span', { className: 'cell', textContent: '12 KB' });
-  const row = el('div', { className: 'row co-sample' }, icon, name, size);
-  const { parts } = colouringLook([{ test: () => true, c }], {}, ['icon', 'name', 'size']);
+  // The other columns the colouring is for (Source control, a property, ...): a cell each, so it shows on them too.
+  const own = (Array.isArray(c.columns) ? c.columns : []).filter(p => !['icon', 'name', 'size'].includes(p))
+    .map(p => [el('span', { className: 'cell', textContent: SampleText[p] ?? titleOf(p) }), p]);
+  const row = el('div', { className: 'row co-sample' }, icon, name, size, ...own.map(([cell]) => cell));
+  const { parts } = colouringLook([{ test: () => true, c }], {}, ['icon', 'name', 'size', ...own.map(([, p]) => p)]);
   if (!parts) return row;
   colouringOn(row, parts.line, { back: true });
-  for (const [place, col] of [[icon, 'icon'], [name, 'name'], [size, 'size']]) {
+  for (const [place, col] of [[icon, 'icon'], [name, 'name'], [size, 'size'], ...own]) {
     const look = parts.at(col);
     colouringOn(place, look, { text: col !== 'icon', back: !!look.back && look.back !== parts.line.back });
   }
   return row;
 }
+
+// A sample cell's text for a column whose title would be long or say little.
+const SampleText = { scm: 'M', attributes: 'A', ext: 'ext', type: 'Text Document', modified: '13-12-2026' };
 
 // The places a colouring can be for: the icon, then every column (the fields that are a column); Foldex's own columns
 // as boxes, Windows' properties (many) picked from a list and shown as boxes once ticked.
