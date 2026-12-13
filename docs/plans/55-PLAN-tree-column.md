@@ -19,9 +19,9 @@ deepest row plus the icon. The structure cannot be sized, coloured or placed on 
 
 ## 2. The solution, in brief
 
-The tree's structure becomes a column of Foldex's own, Tree, as Icon is: in a set, at any place, with a width, Fit,
-minimum, maximum and Give way; its cell holds the indent, the tree lines and the expander, and no other cell does. Its
-width follows the deepest row shown unless set by hand. A colouring can be for it, as for any column: its background,
+The tree's structure becomes a column of Foldex's own, Tree: always the first column of a set and always shown in a
+tree pane, with a width, Fit, minimum, maximum and Give way; its cell holds the indent, the tree lines and the
+expander, and no other cell does. Its width follows the deepest row shown unless set by hand. A colouring can be for it, as for any column: its background,
 and its text colour for the lines and expanders. Only a tree pane draws it; a list pane leaves it out. Every set
 without a Tree column gets one first, so a tree pane looks as now (tree, then icon), only split into two columns.
 
@@ -36,7 +36,7 @@ without a Tree column gets one first, so a tree pane looks as now (tree, then ic
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
-| The Tree column | `tree` in the catalogue; its cell draws the indent, lines and expander; no other cell does | Q1; Q2 | 3.1 |
+| The Tree column | `tree` in the catalogue, always first and shown; its cell draws the indent, lines and expander; no other cell does | -- | 3.1 |
 | Existing sets | Tree added first where a set has none (host and page) | -- | 3.2 |
 | Width and fitting | Its width from the deepest row shown (Fit auto by default); the Icon column no longer widened for the tree | -- | 3.3 |
 | Colouring | The place `tree`: background, and the text colour for lines and expanders; the sample in Manage colouring | -- | 3.4 |
@@ -53,15 +53,20 @@ cell holds what `TreeView.render` now puts at the start of the first column: the
 (`guideElements`), which are now placed against the row's left edge and move to the Tree cell's left edge. A click on
 the expander expands or collapses, as now; a click elsewhere in the cell selects the row, as in any cell. Not
 sortable (a click on its header does nothing; the Sort window leaves it out), not a field of a filter (it has no
-value). In Manage sets it is a column as any: grip, Shown, width, Fit, minimum, maximum, Give way, its name as shown.
-Add a column... and Select columns list it.
+value).
+
+Always first and always shown: a tree cannot be hidden in a tree pane. In Manage sets it is the first line of every
+set, with width, Fit, minimum, maximum, Give way and its name as shown, but no grip, its Shown box checked and not
+changeable, no Remove, and no Show when; no column can be moved before it (the up arrow and a drop stop below it).
+Select columns shows it checked and not changeable; Add a column... does not offer it (every set has it). A set read
+with Tree elsewhere or hidden is made so again (3.2).
 
 The first column then holds only its value, as every column does.
 
 ### 3.2 Existing sets
 
 As plan 54 3.2 did for Icon: a set (shipped, yours, a pane's own columns in a layout) without `tree` gets it first,
-before Icon, Shown, Fit auto, in the host (`ColumnSetsFile.Sets`) and the page (`withIconColumn`'s place, extended), once
+before Icon, Shown, Fit auto; one with it elsewhere gets it moved first and shown, in the host (`ColumnSetsFile.Sets`) and the page (`withIconColumn`'s place, extended), once
 when read. So a tree pane shows tree, icon, name as before, in separate columns.
 
 ### 3.3 Width and fitting
@@ -90,16 +95,13 @@ stay as they are.
 - `ColumnSetsTests`: a set without `tree` gets it first, before Icon; a set with it keeps its place; the old id
   migrations (Icon, `git`) still hold.
 - Jint (`columns.js`): `withIconColumn` (or its successor) puts Tree first in a pane's own columns once.
-- In a debug copy: a tree pane draws the expander and lines in the Tree cell, the icon in the Icon cell; the Tree
-  column moved after Name draws there; a list pane with the same set shows no Tree column; a colouring for Tree colours
+- In a debug copy: a tree pane draws the expander and lines in the Tree cell, the icon in the Icon cell; Manage sets
+  does not let Tree be moved, hidden or removed; a list pane with the same set shows no Tree column; a colouring for Tree colours
   its lines.
 
 ## 4. Open questions
 
-1. Can the Tree column be hidden (Shown off) in a tree pane? Hidden, the rows have no indent and no expander: the tree
-   reads as a flat list, expanded only by double-click and the arrow keys. Proposed: yes, it is a column as any.
-2. Can the Tree column stand anywhere, or only first? Anywhere is what Icon allows; after Name the tree would read
-   oddly but stays usable. Proposed: anywhere.
+None.
 
 ## 5. Not used
 
