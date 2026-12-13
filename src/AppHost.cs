@@ -706,8 +706,13 @@ sealed class AppHost : ApplicationContext
                     if (s.Get(Profile) is { } me && s.Listed.Any(p => p.Number != Profile && ProfileProcesses.Running(p.Number))) me.WasOpen = false;
                 });
             listers?.Dispose();   // the plugin helper goes too
-            if (KeepRunning && !exiting) InBackground();
-            else ExitWhenOperationsDone();
+            // Close profile ends the process, kept running or not (plan 41 3.3): its windows come back when it opens.
+            if (KeepRunning && !exiting && !closingProfile) InBackground();
+            else
+            {
+                DropReady();   // the window kept ready goes with the process
+                ExitWhenOperationsDone();
+            }
         }
     }
 
