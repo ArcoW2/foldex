@@ -90,8 +90,8 @@ The host looks upward from the folder for a `.git` (a folder, or a file: a workt
 The nearest wins, so a Git repository inside an SVN working copy is Git, and the other way round. Nothing found: the
 folder is not under source control, and no process is started. Today `git rev-parse` is started for every folder
 when the column is shown; the upward look replaces it, which also keeps `git` from starting for folders outside a
-repository. The answer is kept per folder until the folder watcher reports a change in it, so Show when (3.4) can ask
-it often.
+repository. The look is made with the listing and its answer (the system, or none) goes with the listing to the page
+and into the folder cache, so Show when (3.4) has it at the first draw.
 
 The answer to the page becomes `{ system: "git" | "svn", status: { name: letters } }`, or `status: null` outside a
 working copy or when the tool is not installed (`Win32Exception`, as now). A share is checked first, as now
@@ -108,7 +108,8 @@ command-line client (TortoiseSVN's optional command-line tools, or another clien
 not under source control (3.4).
 
 The cost: `svn status` reads the whole working copy under the folder; on a large one at its top that is slow
-([not yet calculated]). It runs off the UI thread, as `git status` does, and the column is empty until it answers.
+([not yet measured]). It runs off the UI thread, as `git status` does, and the column's cells are empty until it
+answers; whether the column is shown does not wait for it (3.4).
 The folder watcher's refresh asks again, as for Git. Whether `svn status` writes in the folder watched (as git's index
 did, hence `GIT_OPTIONAL_LOCKS=0`), which would make it ask itself again: [not yet checked]; SVN 1.7+ keeps its
 database in `.svn\wc.db` at the top of the working copy.
@@ -145,15 +146,35 @@ An empty folder has no items, so a column with lines is not shown there.
 | Pictures are shown | `Files, Extension matches jpg;jpeg;heic` |
 
 **Slow fields.** A field read per item after the listing (plan 32 3.1: the tortoise) is read for Show when as a
-colouring reads it (plan 46 3.6): fields read per folder (Source control, the status, Folder or above holds) for every
-item, as they come once per folder; Windows' properties for the rows in view only, so a column testing a property can
-come in while scrolling. Contents is not offered (it reads every file). The editor's tortoise warns as it does in
-Manage filters.
+colouring reads it (plan 46 3.6): the letters for every item, once per folder; Windows' properties for the rows in view
+only, so a column testing a property can come in while scrolling. Contents is not offered (it reads every file).
 
-**Until the values come** a column with lines is left out. It comes in (and goes) with the next layout, as a column
-switched on in the set would: the name column's fitting gives it room. The host's answers are kept per folder (3.2),
-so moving between folders does not make the column flicker while they are asked again. A pane whose set sorts on a
-column not shown keeps the sort; the values are all empty, so the sort falls through to the next.
+**Decided at the first draw where it can be.** A column that comes in after the rows are drawn shifts the columns
+right of it, so Show when is decided before the first draw wherever its fields allow, and the column is then there from
+the start, its cells empty until their values come. By the fields the lines test:
+
+| Fields | Known | The column |
+|---|---|---|
+| In the listing (Name, Extension, Size, the dates, Attributes, Full path, ...) | with the listing | decided at the first draw |
+| Source control system, Folder or above holds | with the listing: the host adds them to its answer (3.2), kept per folder | decided at the first draw |
+| Source control (the letters), Windows' properties | after `git status` / `svn status`, or per row in view | decided when read; then kept |
+
+The second row costs a look upward from the folder: a test for `.git`, `.svn` or the pattern in each folder up to the
+drive or share, on the listing's own thread, before the listing is answered; kept per folder in the folder cache
+(plan 24) with the listing, so a folder read from the cache has it at once [not yet measured: the time of the look on a
+local disk and on a share]. On a share that is not reachable the listing waits as it does now (`NetworkGuard`).
+
+So the shipped Source control set tests Source control system (3.7), not the letters: it is in its place at the first
+draw in a working copy, its letters filling in as `git status` or `svn status` answers.
+
+For lines with a slow field (the third row) the column is left out until a value lets an item pass, then comes in,
+once. What was decided is kept per folder with the listing in the folder cache, so the next visit draws it at once; a
+change in the folder decides it again. The line editor marks such lines with the tortoise (plan 32 3.1) and says under
+them that the column may come in after the rows are drawn.
+
+Leaving a folder for one where the lines do not pass takes the column out at the new folder's first draw, so the
+shift then is part of the new listing being drawn, not a second step. A pane whose set sorts on a column not shown
+keeps the sort; the values are all empty, so the sort falls through to the next.
 
 **Where it is set.** Manage sets' columns list (plan 28 3.3) gets a Show when... button per column, opening the filter
 line editor (`filterlines.js`, as Manage colouring uses it) for that column's lines; the list shows a mark on a column
@@ -184,11 +205,12 @@ finds a modified file whether locked or not.
 Two filter-only fields (as Full path and Contents are: in filters, colourings and Show when, not columns):
 
 - **Source control system** (a list: Git, SVN): the system of the working copy the item lies in (3.2), for every item
-  in one, changed or not; no value outside one. `Source control system has a value` is "in source control". Read per
-  folder, from the upward look only: no `git` or `svn` started for it.
+  in one, changed or not; no value outside one. `Source control system has a value` is "in source control". From the
+  upward look made with the listing (3.2): no `git` or `svn` started for it.
 - **Folder or above holds** (its condition: wildcards, `;` between them): the item's folder or any folder above it, up
-  to the drive or share, holds a file or folder whose name matches. Read per folder by the host (one look per folder
-  up the path, kept per folder until the watcher reports a change in it). For the item's own folder alone a Name line
+  to the drive or share, holds a file or folder whose name matches. Looked up by the host with the listing, for the
+  patterns the pane's Show when and filters use (one test per folder up the path), and kept with the listing in the
+  folder cache (3.4). For the item's own folder alone a Name line
   does it (`Name matches *.csproj` passes for that item, so the pane shows the column).
 
 ### 3.7 Shipped sets
@@ -213,6 +235,9 @@ Two filter-only fields (as Full path and Contents are: in filters, colourings an
 - Show when, in the page (Jint, as `setFor` now): every example of 3.4 with a pane where it passes and one where it does
   not; a list moving between them; a tree with one expanded folder where it passes; a scrap with items from a folder
   where it passes and from one where it does not; no lines: always shown; an empty folder.
+- No shift: a list going into a working copy with the shipped set has the column at its first draw, before the letters
+  come; a folder read from the folder cache the same; lines with a slow field bring the column in once, and at the
+  next visit at the first draw.
 - The new fields: Source control system in a Git, an SVN and a plain folder; Folder or above holds for the folder
   itself, a folder above, none.
 - Filters: `in` with two words on an item.
