@@ -237,9 +237,25 @@ let propList = null;   // Windows' properties for columns (the host's propList),
 const propInfo = new Map();
 
 function setColumnSets(m) {
+  const before = new Map(columnSets.sets.map(s => [s.name.toLowerCase(), JSON.stringify(copyColumns(s))]));
   columnSets = gitToScm(m);   // the column Git status saved by its old id (plan 50 3.5)
   if (m.problems?.length) status(m.problems.join(' '), true);
   for (const v of views.values()) if (v instanceof ListView && !isPaged(v) && v.location) v.chooseColumns(true);
+  // A pane whose columns came from a set for it only (`from`; a tree's always): that set changed, the pane follows; the
+  // sort chosen in the pane stays unless the set's own sort changed.
+  for (const v of views.values()) {
+    if (isPaged(v) || !v.cols?.from || v.cols.set) continue;
+    const set = setNamed(v.cols.from), was = before.get(v.cols.from.toLowerCase());
+    const now = set && JSON.stringify(copyColumns(set));
+    if (!set || !was || was === now) continue;
+    const sort = JSON.stringify(JSON.parse(was).sort) === JSON.stringify(JSON.parse(now).sort) ? v.cols.sort : null;
+    for (const k of Object.keys(v.cols)) delete v.cols[k];
+    Object.assign(v.cols, copyColumns(set), { from: set.name });
+    if (sort) v.cols.sort = sort;
+    v.columnsChanged();
+    v.sortEntries();
+    v.autoFit?.();
+  }
   paneOfKind('columnsets')?.render();
 }
 
