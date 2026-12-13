@@ -23,13 +23,14 @@ such as the folder holding a file of a given name, or a folder above it holding 
 The Git status column becomes the Source control column (`scm`): a letter per state, at most two (the state, and L
 when SVN has the file locked), the words and the system (Git or SVN) in its hint. The host finds the working copy a
 folder is in by looking upward for `.git` or `.svn`, then asks `git status` or `svn status` and turns both into the same
-letters, with the folder roll-up the Git column already has. Every column of a column set gets a Show when: filter
-lines, written and worked out as a filter's (any field, And, Or, Not, brackets), edited with the same editor as
-Manage colouring's. A column with them is shown while at least one of the pane's items passes, a scrap's and a search
-result's included; no lines: always shown. Two new filter fields make the folder conditions: Source control
+letters, with the folder roll-up the Git column already has. Every column of a column set keeps its Shown check and
+gets a Show when beside it: Always (the default) or Filter: filter lines, written and worked out as a filter's (any
+field, And, Or, Not, brackets), edited in Manage sets in a group box under the column whose header is the Show when
+choice itself, with a splitter under it to size it. A shown column with a filter is shown while at least one of the
+pane's items passes, a scrap's and a search result's included. Two new filter fields make the folder conditions: Source control
 system (the system of the working copy an item lies in) and Folder or above holds (an item named ... in the item's
-folder or a folder above it). The shipped sets move to the new column, shown when an item is in source control. The old id `git`
-is read as `scm` wherever it is saved.
+folder or a folder above it). The shipped sets move to the new column, shown when an item is in source control. The
+old id `git` is read as `scm` wherever it is saved.
 
 ## Status
 
@@ -45,7 +46,8 @@ is read as `scm` wherever it is saved.
 | Letters | A letter per state, at most two; the words and the system in the hint | -- | 3.1 |
 | Find the system | `.git` or `.svn` upward from the folder; nearest wins | -- | 3.2 |
 | SVN status | `svn status` into the same letters and folder roll-up; externals and locks | Find the system | 3.3 |
-| Show when | Per column of a set: filter lines; shown while any item of the pane passes; Manage sets' editor | -- | 3.4 |
+| Show when | Per column of a set: Always or Filter; shown while any item of the pane passes | -- | 3.4 |
+| Show when in Manage sets | The choice in the column's row; Filter: the group box with the lines, its splitter | Show when | 3.4 |
 | New filter fields | Source control (Git, SVN); Folder or above holds | Find the system | 3.6 |
 | Id `scm` | The column renamed; `git` read as `scm` in sets, sorts, filters, colourings, panes | -- | 3.5 |
 | Two words in a filter | `in` true when any of the item's words is in the list | Letters | 3.6 |
@@ -116,13 +118,15 @@ database in `.svn\wc.db` at the top of the working copy.
 
 ### 3.4 Show when
 
-Every column of a column set gets a Show when, beside Shown (plan 28 3.7: the user's own switch, unchanged). Shown
-off: never shown. Shown on: shown when Show when lets it.
+Every column of a column set keeps its Shown check (plan 28 3.3, 3.7: the quick switch, unchanged) and gets a Show
+when beside it. Shown off: never shown, whatever Show when says; so Show when has no Never. Shown on: Show when decides:
+Always (the default: shown, as now) or Filter (shown when the filter lets it, below).
 
 **What it is.** Filter lines, as a filter's (plan 32 3.1, 3.2): any field Foldex has (its own columns, Windows'
 properties, the filter-only fields such as Full path, and the two of 3.6), each line for folders, files or both, with
-And, Or, Not and brackets, worked out as a filter is (`filters.js`). No lines (the default): always shown. They are
-written in place, in the column set, as a colouring's lines are in its set (plan 46), not a kept filter named by it.
+And, Or, Not and brackets, worked out as a filter is (`filters.js`). Filter with no lines yet: shown, as Always. They
+are written in place, in the column set, as a colouring's lines are in its set (plan 46), not a kept filter named by
+it.
 
 **When the column shows.** While at least one of the pane's items passes the lines. The items:
 
@@ -176,15 +180,31 @@ Leaving a folder for one where the lines do not pass takes the column out at the
 shift then is part of the new listing being drawn, not a second step. A pane whose set sorts on a column not shown
 keeps the sort; the values are all empty, so the sort falls through to the next.
 
-**Where it is set.** Manage sets' columns list (plan 28 3.3) gets a Show when... button per column, opening the filter
-line editor (`filterlines.js`, as Manage colouring uses it) for that column's lines; the list shows a mark on a column
-that has lines, with the lines as its tooltip (`filters.js` writes a line as text, as Manage filters' list does). In
-`columnsets.json` a column's `"showWhen": [lines]`, each line as in `filters.json`. A pane's own generic columns (plan 11
-3.2) are a copy of a set's, so they carry it too. Select columns (plan 28 3.7) lists a column whose lines do not pass
-among the shown ones, marked "(not here)", so it is not added a second time.
+**Where it is set: Manage sets.** In the columns' list (plan 28 3.3) each column's row gets, on its second line after
+Fit, minimum and maximum, a combo box Show when: Always, Filter.
 
-What can be: the line editor opens in Manage sets, a modal floating window as now (plan 14 3.7); if it does not fit
-there it is a modal floating window of its own, as Manage colouring's [not yet checked how Manage colouring places it].
+- **Always** (the default): nothing more; the row is as now.
+- **Filter**: under the row's two lines a group box is drawn, the width of the row. Its header is the Show when
+  label with the combo box itself, set to Filter (it moves there from the second line, so there is one Show when per
+  column). Inside the box all of the filter, as Manage colouring has it for a colouring (`colouringpane.js`, `.fl-*`,
+  `filterlines.js`): the lines (`drawLineRows`) with the arrows up and down at their left, the buttons Add, Remove and
+  Lines from filter... (a copy of a kept filter's lines), the line editor of the line chosen (`drawLineEditor`), and the
+  problem text when the brackets do not match. A new Filter starts with one line, Name, as a new filter line does.
+- **The splitter.** Under the group box a splitter, the width of the box: dragging it makes the box higher or lower;
+  the lines' list takes the room, scrolling when there are more lines than fit. The height is kept per set and column
+  in Manage sets' own window state (as its size is), not in the column set: it is how the window looks, not what the
+  set does. A box without a kept height fits its lines and the line editor.
+- **Back to Always** in the header's combo box: the group box and its splitter go, the lines are taken out of the set.
+  While Manage sets stays open, Filter again brings back the lines the column had.
+
+The columns' list scrolls as a whole when group boxes make it higher than its place. A row's selection, its grip and the
+arrows that move a column (plan 28 3.3) work on the row with its group box: they move together.
+
+In `columnsets.json` a column's `"showWhen": [lines]`, each line as in `filters.json`; absent: Always. A pane's own
+generic columns (plan 11 3.2) are a copy of a set's, so they carry it too. Select columns (plan 28 3.7) lists a column
+whose filter does not pass among the shown ones, marked "(not here)", so it is not added a second time.
+
+What can be: Manage sets stays a modal floating window (plan 14 3.7); the group box is part of it, not a window.
 
 ### 3.5 The id
 
@@ -243,7 +263,8 @@ Two filter-only fields (as Full path and Contents are: in filters, colourings an
 - Filters: `in` with two words on an item.
 - Reading `git` as `scm`: a column set, a filter line and a colouring line with `git` load and work.
 - By hand: a real SVN working copy and a real Git repository, the hint, the colours of the shipped set in each theme;
-  Manage sets' Show when field.
+  Manage sets: Always and Filter in the combo box, the group box with its header, the lines and their buttons, the
+  splitter and the height kept, back to Always, Shown off over a filter.
 
 ## 4. Open questions
 
