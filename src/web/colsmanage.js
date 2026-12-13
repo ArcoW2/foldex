@@ -143,23 +143,25 @@ function keepChosen(set) {
 // button (text, run, enabled, title): filterlines.js's.
 
 // A row of a list dragged by its handle: it goes before the row whose middle is below the mouse when let go. While
-// dragged, a line shows where (`indent(to)`: true where it would go into a column group, the line indented as its
-// columns are); near the list's top or bottom edge the list scrolls.
-function dragRow(e, list, k, moved, indent = () => false, still = () => {}, ontoSet = null) {
+// dragged, a line shows where (`groupAt(to, x)`: the column group it would go into there, the mouse's x deciding at the
+// end of a group; the line then indented as its columns are); near the list's top or bottom edge the list scrolls.
+// `moved(from, to, group)`; `changes(to, group)`: let go at its own place, whether that still changes something.
+function dragRow(e, list, k, moved, groupAt = () => null, still = () => {}, ontoSet = null, changes = () => false) {
   e.preventDefault();
   const rows = [...list.children].filter(r => r.dataset.movable);
   const row = rows.find(r => +r.dataset.i === k);
   row.classList.add('dragging');
   const line = Object.assign(document.createElement('div'), { className: 'drop-line', hidden: true });
   list.append(line);
-  let to = k, y = e.clientY;
+  let to = k, y = e.clientY, x = e.clientX, group = null;
   const place = () => {
     const at = rows.findIndex(r => { const b = r.getBoundingClientRect(); return y < b.top + b.height / 2; });
     to = at < 0 ? +rows[rows.length - 1].dataset.i + 1 : +rows[at].dataset.i;
     const ref = at < 0 ? rows[rows.length - 1] : rows[at];
     line.style.top = `${(at < 0 ? ref.offsetTop + ref.offsetHeight : ref.offsetTop) - 1}px`;
-    line.style.left = indent(to) ? '22px' : '0';
-    line.hidden = to === k || to === k + 1;   // where it is already
+    group = groupAt(to, x);
+    line.style.left = group ? '22px' : '0';
+    line.hidden = (to === k || to === k + 1) && !changes(to, group);   // where it is already (and in the same group)
   };
   const scroll = setInterval(() => {
     const b = list.getBoundingClientRect();
@@ -175,20 +177,28 @@ function dragRow(e, list, k, moved, indent = () => false, still = () => {}, onto
     for (const r of manageEl.querySelectorAll('.cs-setrow')) r.classList.toggle('cs-drop', r === onto);
     return !!onto;
   };
-  const move = m => { y = m.clientY; if (over(m)) line.hidden = true; else place(); };
+  let dragged = false;   // moved at all (a few px): else a click
+  const move = m => {
+    (y = m.clientY, x = m.clientX);
+    if (Math.abs(m.clientY - e.clientY) > 4 || Math.abs(m.clientX - e.clientX) > 4) dragged = true;
+    if (!dragged) return;
+    if (over(m)) line.hidden = true; else place();
+  };
   const up = m => {
     removeEventListener('mousemove', move);
     removeEventListener('mouseup', up);
     clearInterval(scroll);
     line.remove();
     row.classList.remove('dragging');
+    if (!dragged) return still();
     if (over(m)) {
       onto.classList.remove('cs-drop');
       return ontoSet(onto.dataset.name);
     }
-    y = m.clientY;
+    (y = m.clientY, x = m.clientX);
     place();
-    if (to !== k && to !== k + 1) moved(k, to > k ? to - 1 : to);
+    if (to !== k && to !== k + 1) moved(k, to > k ? to - 1 : to, group);
+    else if (changes(to, group)) moved(k, k, group);   // where it was, but into or out of a group
     else still();   // let go where it was: a click
   };
   addEventListener('mousemove', move);
@@ -445,25 +455,28 @@ function columnRow(set, sort, col, k, list, clashes = new Map()) {
       // A click on the grip chooses the column too (the keyboard to the list); with a Show when to draw, once let go.
       list.focus({ preventScroll: true });
       choose(false);
-      dragRow(e, list, k, (from, to) => changeChosen(s => {
+      dragRow(e, list, k, (from, to, into) => changeChosen(s => {
       moveIn(s.columns, from, to);
       chosenColumn = to;
-      // Its group from where it was dropped (plan 55 3.5): after a group's line or one of its columns, that group;
-      // anywhere else, none. A group itself is in none.
-      const c = s.columns[to], before = s.columns[to - 1];
-      if (isGroupEntry(c)) return;
-      const into = isGroupEntry(before) ? before.id : before?.in ?? null;
-      if (into === (c.in ?? null)) return;
+      // Its group from where it was dropped (plan 55 3.5; groupAt below). A group itself is in none.
+      const c = s.columns[to];
+      if (isGroupEntry(c) || (into ?? null) === (c.in ?? null)) return;
       if (into) {
         c.in = into;
         if (!c.between) { c.between = 'space'; c.betweenSpace = GroupSpaceDefault; }
       } else for (const key of ['in', 'between', 'betweenSpace', 'betweenText', 'betweenColour']) delete c[key];
-    }), to => {
-      // Whether it would go into a group there: as the drop decides (a group itself never does).
-      if (isGroupEntry(col)) return false;
-      const before = set.columns[to - 1 === k ? k - 1 : to - 1];
-      return !!before && (isGroupEntry(before) || !!before.in);
-    }, () => choose(true), name => copyIntoSet(name, set.columns, [col.id]));
+    }), (to, x) => {
+      // The group it would go into there: right after a group's line or one of its columns. Among its columns, that
+      // group; at its end (after its last column, or an empty group's line) the mouse decides: right of the grips, in
+      // it; at the left, after the group, in none. A group itself, and Tree, go into none.
+      if (isGroupEntry(col) || col.id === 'tree') return null;
+      const above = set.columns[to - 1 === k ? k - 1 : to - 1], below = set.columns[to === k ? k + 1 : to];
+      const group = isGroupEntry(above) ? above.id : above?.in ?? null;
+      if (!group || below?.in === group) return group;
+      return x >= list.getBoundingClientRect().left + 20 ? group : null;   // the indent of a group's columns: 22 px
+    }, () => choose(true), name => copyIntoSet(name, set.columns, [col.id]),
+      // Let go at its own place: a change when that puts it into a group or out of one.
+      (to, group) => !isGroupEntry(col) && col.id !== 'tree' && (to === k || to === k + 1) && (group ?? null) !== (col.in ?? null));
     });
     return handle;
   };
