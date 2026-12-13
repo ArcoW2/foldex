@@ -8,7 +8,7 @@
 // The tabs of the settings window, each with its groups in order: the app itself, the panes, what is in them, and
 // searching and scraps.
 const SETTING_TABS = [
-  ['App', ['Theme', 'Fonts', 'Mouse', 'Ribbon', 'Status line', 'Start, every profile', 'Memory', 'Administrator rights', 'Advanced']],
+  ['App', ['Theme', 'Fonts', 'Mouse', 'Ribbon', 'Status line', 'Start', 'Memory', 'Administrator rights', 'Advanced']],
   ['Panes', ['Colours', 'Behaviour', 'New panes', 'Scrollbars']],
   ['Contents', ['Rows', 'Columns', 'Highlights', 'Trees', 'Items', 'Thumbnails', 'Preview']],
   ['Search and scrap', ['Search bar', 'Find']],
@@ -42,12 +42,12 @@ const SETTING_ROWS = [
   { tab: 'App', group: 'Administrator rights', name: 'helperMinutes', kind: 'range', range: [0, 120, 1], unit: ' min', title: 'Keep the elevated helper',
     hint: 'After its last task (List as administrator, Take ownership, a symbolic link without developer mode) the helper stays this long, so the next task does not ask Windows again; 0: ended after each task. While it runs, a shield shows at the right of the tabs of the ribbon; a click on it ends it at once.' },
   // In the background (docs/plans/49-PLAN-background-and-tray.md 3.1, 3.2, 3.5).
-  { tab: 'App', group: 'Start, every profile', name: 'keepRunning', kind: 'toggle', title: 'Keep running without a window',
-    hint: 'For every profile. Closing the last window closes its project, but Foldex keeps running in the background, so the next start opens at once. Exit Foldex in the tray icon ends it.' },
-  { tab: 'App', group: 'Start, every profile', name: 'startWithWindows', kind: 'toggle', title: 'Start with Windows',
-    hint: 'For every profile. Foldex starts when you log on, in the background, without a window, with the profiles that were open (not those with a password). It keeps running too.' },
-  { tab: 'App', group: 'Start, every profile', name: 'keepWindowReady', kind: 'toggle', title: 'Keep a window ready',
-    hint: 'For every profile. With Keep running on: one window is kept made and hidden, its page loaded, so a start of Foldex shows it at once; the next one is made behind it. It costs the memory of one window while waiting.' },
+  { tab: 'App', group: 'Start', name: 'keepRunning', kind: 'toggle', title: 'Keep running without a window',
+    hint: 'Independent of profiles: one value, whichever profile sets it. Closing the last window closes its project, but Foldex keeps running in the background, so the next start opens at once. Exit Foldex in the tray icon ends it.' },
+  { tab: 'App', group: 'Start', name: 'startWithWindows', kind: 'toggle', title: 'Start with Windows',
+    hint: 'Independent of profiles: one value, whichever profile sets it. Foldex starts when you log on, in the background, without a window, with the profiles that were open (not those with a password). It keeps running too.' },
+  { tab: 'App', group: 'Start', name: 'keepWindowReady', kind: 'toggle', title: 'Keep a window ready',
+    hint: 'Independent of profiles: one value, whichever profile sets it. With Keep running on: one window is kept made and hidden, its page loaded, so a start of Foldex shows it at once; the next one is made behind it. It costs the memory of one window while waiting.' },
   { tab: 'App', group: 'Memory', name: 'backgroundCacheMB', kind: 'range', range: [16, 4096, 16], unit: ' MB', title: 'Folder cache without a window',
     hint: 'How much of the folder cache stays while Foldex runs in the background without a window; the rest is given back to Windows. A window opening lets it grow again.' },
   { tab: 'App', group: 'Memory', name: 'cacheNetwork', kind: 'toggle', title: 'Cache network shares',

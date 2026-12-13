@@ -90,7 +90,8 @@ gone after one use, so with this setting on, `keepRunning` is on and shown so.
 
 The Start settings (`keepRunning`, `startWithWindows`, `keepWindowReady`) are the user's, not a profile's: one value
 for every profile, set from any profile's Settings, kept in the top data folder's `settings.json` (Default's), and
-shown in a group "Start, every profile" whose hints say so. One Run entry.
+shown in the group Start marked as independent of profiles: a grey bar inside the left edge, a tag "independent of
+profiles" after the title, and hints that say so. One Run entry.
 
 Windows' own Startup apps page can switch the entry off; Foldex then shows the setting as on but Windows does not start
 it [not yet checked how to read that state: `StartupApproved\Run`].

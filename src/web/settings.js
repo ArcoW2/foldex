@@ -218,6 +218,13 @@ function build() {
       el.innerHTML = '<div class="st-text"><div class="st-title"></div><div class="st-hint"></div></div><div class="st-control"></div>' +
         '<button class="st-reset" title="Back to the default">Reset</button>';
       el.querySelector('.st-title').textContent = def.title;
+      // A setting independent of profiles (docs/plans/49-PLAN-background-and-tray.md 3.2): one value, whichever profile
+      // sets it; marked by a bar of its own and a tag after its title.
+      if (look.settings.shared?.includes(def.name)) {
+        el.classList.add('st-anyprofile');
+        el.querySelector('.st-title').append(Object.assign(document.createElement('span'), { className: 'st-anytag',
+          textContent: 'independent of profiles', title: 'One value for every profile: changed here, it changes for all profiles' }));
+      }
       el.querySelector('.st-hint').textContent = def.hint ?? '';
       const c = control(def);
       el.querySelector('.st-control').append(c.el);
