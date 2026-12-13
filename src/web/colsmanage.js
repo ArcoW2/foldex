@@ -252,7 +252,8 @@ function drawChosen() {
     : `Set: ${set.name}${set.shipped && set.mine ? ' (changed)' : set.shipped ? '' : ' (yours)'}`;
   chosenColumn = Math.min(chosenColumn, set.columns.length - 1);
   const sort = Array.isArray(set.sort) ? set.sort : [];
-  const clashes = shownNameClashes(set.columns, id => columnInfo(id).title);
+  // Names that count: the groups' and the columns' not in a group (plan 55: a column's name in a group counts nowhere).
+  const clashes = shownNameClashes(set.columns.filter(c => !c.in || !set.columns.some(g => g.id === c.in)), id => columnInfo(id).title);
   list.replaceChildren(...set.columns.map((col, k) => columnRow(set, sort, col, k, list, clashes)));
   // The titles as wide as the longest, so every name-as-shown box starts at the same place (plan 53 3.2).
   const measure = document.createElement('canvas').getContext('2d');
@@ -323,13 +324,26 @@ function columnRow(set, sort, col, k, list, clashes = new Map()) {
   // A grip on each of its two lines: either drags the column.
   const grip = () => {
     if (tree) return Object.assign(document.createElement('span'), { className: 'bm-handle cs-fixed', title: 'Tree stays at the start' });
-    const handle = Object.assign(document.createElement('span'), { className: 'bm-handle', title: 'Drag to move the column' });
+    const handle = Object.assign(document.createElement('span'), { className: 'bm-handle', title: 'Drag to move the column; dropped right after a column group or among its columns, it goes into that group' });
     handle.addEventListener('mousedown', e => dragRow(e, list, k, (from, to) => changeChosen(s => {
       moveIn(s.columns, from, to);
       chosenColumn = to;
+      // Its group from where it was dropped (plan 55 3.5): after a group's line or one of its columns, that group;
+      // anywhere else, none. A group itself is in none.
+      const c = s.columns[to], before = s.columns[to - 1];
+      if (isGroupEntry(c)) return;
+      const into = isGroupEntry(before) ? before.id : before?.in ?? null;
+      if (into === (c.in ?? null)) return;
+      if (into) {
+        c.in = into;
+        if (!c.between) { c.between = 'space'; c.betweenSpace = GroupSpaceDefault; }
+      } else for (const key of ['in', 'between', 'betweenSpace', 'betweenText', 'betweenColour']) delete c[key];
     })));
     return handle;
   };
+  // One grip for all the column's lines, at its left (the lines and its boxes in `body`).
+  const body = Object.assign(document.createElement('div'), { className: 'cs-body' });
+  row.append(grip(), body);
   const number = (value, change, title, empty = false, caption = '') => {
     const box = Object.assign(document.createElement('input'), { type: 'number', min: 1, step: 0.5, value: value ?? '', title,
       placeholder: empty ? 'none' : '' });
@@ -372,7 +386,8 @@ function columnRow(set, sort, col, k, list, clashes = new Map()) {
     const v = label.value.trim();
     if (!v || v === own) delete s.columns[k].label; else s.columns[k].label = v;
   }));
-  first.append(grip(), box, Object.assign(document.createElement('span'), { className: 'cs-title', textContent: own, title: col.id }), label);
+  first.append(box, Object.assign(document.createElement('span'), { className: 'cs-title', textContent: own, title: col.id }),
+    member ? Object.assign(document.createElement('span'), { className: 'cs-showname cs-ingroup', textContent: 'in a group: the name of the group counts' }) : label);
   // Into or out of a column group (plan 55 3.5): at the end of the group chosen; out, right after its group.
   const groups = set.columns.filter(isGroupEntry);
   if (!group && !tree && groups.length) {
@@ -422,13 +437,13 @@ function columnRow(set, sort, col, k, list, clashes = new Map()) {
   firstBox.addEventListener('change', () => changeChosen(s => { if (firstBox.value === 'desc') s.columns[k].first = 'desc'; else delete s.columns[k].first; }));
   firstWrap.append(Object.assign(document.createElement('span'), { className: 'cs-caption', textContent: 'first' }), firstBox);
   const second = Object.assign(document.createElement('div'), { className: 'cs-line cs-fitline' });
-  second.append(grip(), Object.assign(document.createElement('span'), { className: 'cs-caption', textContent: 'Fit' }), fit,
+  second.append(Object.assign(document.createElement('span'), { className: 'cs-caption', textContent: 'Fit' }), fit,
     number(col.width ?? columnInfo(col.id).width, (c, v) => { c.width = v ?? columnInfo(col.id).width; },
       `Width asked for; an auto column fits from it (${EmTip})`, false, 'width'),
     number(col.min, (c, v) => { if (v) c.min = v; else delete c.min; }, `Minimum width (${EmTip})`, false, 'min'),
     number(col.max, (c, v) => { if (v) c.max = v; else delete c.max; }, `Maximum width, empty: none (${EmTip})`, true, 'max'), giveWay,
     ...(group || tree ? [] : [firstWrap, sortCell]));   // a group and Tree have no value to sort by
-  row.append(first, second);
+  body.append(first, second);
   // What comes before a column in a group, not the first (plan 55 3.4): Space (a width) or Text, and its colour; in a
   // box headed by the choice, as plan 51's.
   if (member && !firstInGroup) {
@@ -453,7 +468,7 @@ function columnRow(set, sort, col, k, list, clashes = new Map()) {
     const fields = Object.assign(document.createElement('div'), { className: 'cs-line' });
     fields.append(value, ...(col.between === 'text' ? [] : [Object.assign(document.createElement('span'), { className: 'cs-unit', textContent: 'em', title: EmTip })]),
       Object.assign(document.createElement('span'), { className: 'cs-caption', textContent: 'colour' }), colour);
-    row.append(choiceGroup('Between', kind, [fields]));
+    body.append(choiceGroup('Between', kind, [fields]));
   }
   if (tree) return row;   // no Show when: a tree always shows it
   // Show when: Always on the second line; Filter, a box under the column headed by the same choice.
@@ -472,7 +487,7 @@ function columnRow(set, sort, col, k, list, clashes = new Map()) {
   if (!col.showWhen) second.append(choiceGroup('Show when', when, null));
   else {
     const key = boxKey(col.id);
-    row.append(choiceGroup('Show when', when, k === chosenColumn ? showWhenEditor(col) : showWhenLines(col),
+    body.append(choiceGroup('Show when', when, k === chosenColumn ? showWhenEditor(col) : showWhenLines(col),
       { height: boxHeights[key] ?? null, resized: at => { boxHeights[key] = at; toWindow({ kind: 'boxHeight', key, at }); } }));
   }
   return row;

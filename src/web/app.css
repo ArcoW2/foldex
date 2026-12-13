@@ -1415,7 +1415,6 @@ body[data-focus-away] :is(.row, .tile).selected.focused {
 }
 .row .cell.tree-cell.c-text .twisty { color: inherit; }
 .row .cell.tree-cell.c-text .guide { --tree-line-colour: currentColor; }
-.colcell .colpart:hover { text-decoration: underline; }
 
 
 /* The icons view (plan 03 3.1): tiles of large icons with their names under them, in rows as wide as the pane. */
@@ -1537,12 +1536,15 @@ dialog.pick-column { width: 26em; }
 .cs-row:hover .bm-handle, .cs-row.selected .bm-handle { opacity: 1; }
 .cs-setrow { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 .cs-setrow .cs-name { overflow: hidden; text-overflow: ellipsis; }
-.cs-colrow { border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+.cs-colrow { display: flex; gap: 4px; border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+/* One grip for all of a column's lines, as high as they are (plan 55). */
+.cs-colrow > .bm-handle { height: auto; align-self: stretch; margin: 4px 0; background-size: 4px 4px; }
+.cs-body { flex: 1; min-width: 0; }
 .cs-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-height: 26px; }
-/* A column's two lines: the grip, Shown and the title, how wide the pane shows it (dimmed); its grip again, then under
-   the title its Fit, width, minimum, maximum and Give way, its sort at the right. The second line's fields start where
-   the title does: after its grip (8px) the room of the first line's margin (2px), Shown (14px) and a gap. */
-.cs-fitline .bm-handle { margin-right: calc(2px + 14px + 6px); }
+/* A column's lines, after its grip: Shown and the title, how wide the pane shows it (dimmed); then under the title its
+   Fit, width, minimum, maximum and Give way, its sort at the right. The second line's fields start where the title
+   does: after Shown (14px) and a gap. */
+.cs-fitline { padding-left: calc(14px + 6px); }
 .cs-fitline .cs-sort { margin-left: auto; }
 .cs-colrow input.cs-shown { flex: none; width: 14px; height: 14px; margin: 0; }
 .cs-title { flex: none; width: var(--cs-title-w, 10em); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1553,11 +1555,12 @@ dialog.pick-column { width: 26em; }
 /* Column groups in Manage sets (docs/plans/55-PLAN-tree-column.md 3.5): a group's line a little set off, its columns under
    it indented with a line at their left; Tree's grip only a mark (it does not move); the group a column is in, and the
    text between, short boxes. */
-.cs-grouprow > .cs-line:first-child .cs-title { font-weight: 600; }
+.cs-grouprow > .cs-body > .cs-line:first-child .cs-title { font-weight: 600; }
 .cs-member { margin-left: 22px; border-left: 2px solid color-mix(in srgb, var(--accent) 50%, transparent); padding-left: 6px; }
 .bm-handle.cs-fixed { opacity: .3; cursor: default; }
 .cs-into { flex: none; max-width: 12em; }
 .cs-betweentext { width: 6em; }
+.cs-ingroup { color: var(--fg-dim); font-style: italic; }
 .cs-now { flex: none; color: var(--fg-dim); opacity: .8; font-size: .92em; white-space: nowrap; }
 .cs-size { display: inline-flex; align-items: center; gap: 3px; }
 .cs-size input { width: 4.5em; }
@@ -1568,7 +1571,8 @@ dialog.pick-column { width: 26em; }
 /* The column chosen in Manage sets: its two lines marked, not its Show when box, so the field with the focus in the box
    shows as it does anywhere. */
 .cs-colrow.selected { background: none; }
-.cs-colrow.selected > .cs-line { background: var(--select); margin: 0 -6px; padding: 0 6px; }
+.cs-colrow.selected > .cs-body > .cs-line { background: var(--select); margin: 0 -6px; padding: 0 6px; }
+.cs-colrow.selected > .cs-body > .cs-fitline { padding-left: calc(6px + 14px + 6px); }
 .cg-wrap { display: flex; flex-direction: column; margin: 4px 0 2px; }
 .cg-box { display: flex; flex-direction: column; gap: 4px; min-height: 0; margin: 4px 0 2px; padding: 4px 8px 6px;
   border: 1px solid var(--border); border-radius: 4px; }

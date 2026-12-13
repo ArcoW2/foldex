@@ -210,6 +210,8 @@ function withTreeGroup(cols) {
   const list = cols?.columns;
   if (!Array.isArray(list)) return cols;
   const tree = list.find(c => c.id === 'tree');
+  // A group without a name of its own holding Name (made before groups took Name's name): named Name.
+  for (const g of list.filter(isColumnGroup)) if (!g.label && list.some(c => c.id === 'name' && c.in === g.id)) g.label = columnInfo('name').title;
   if (tree) {
     delete tree.hidden;
     const first = list[0];
@@ -224,7 +226,9 @@ function withTreeGroup(cols) {
   const icon = list[iconAt], name = iconAt >= 0 && list[iconAt + 1]?.id === 'name' && !list[iconAt + 1].in ? list[iconAt + 1] : null;
   const id = freeGroupId(list);
   const group = { id, kind: 'group', width: name?.width ?? columnInfo('name').width, fit: name ? fitOf(name) : 'manual' };
-  for (const k of ['min', 'max', 'giveWay', 'label']) if (name?.[k] != null) group[k] = name[k];
+  for (const k of ['min', 'max', 'giveWay']) if (name?.[k] != null) group[k] = name[k];
+  // Its name as shown is Name's (a column's name in a group counts nowhere).
+  if (name) { group.label = name.label ?? columnInfo('name').title; delete name.label; }
   const parts = [{ id: 'tree', width: columnInfo('tree').width, in: id }];
   if (icon && !icon.in) parts.push(Object.assign(icon, { in: id, between: 'space', betweenSpace: 0 }));
   if (name) parts.push(Object.assign(name, { in: id, between: 'space', betweenSpace: 0 }));
@@ -755,17 +759,11 @@ function drawColumnHeader(view) {
     const title = Object.assign(document.createElement('span'), { className: 'coltitle', textContent: col.id === 'icon' || col.id === 'tree' ? '' : shown });
     cell.append(title);
     cell.title = (shown !== info.title ? `${shown}: ` : '') + info.title + (info.id.includes('.') || shown !== info.title ? ` (${info.id})` : '');
-    // A group (plan 55 3.7): its own name as shown, else its columns' names (Tree's and Icon's none), each a part a click
-    // sorts by; its tooltip names its columns.
+    // A group (plan 55 3.7): its own name as shown only (its columns' names count nowhere), none when it holds only
+    // Tree and Icon; its tooltip names its columns.
     if (isColumnGroup(col)) {
-      const named = col.parts.filter(p => p.id !== 'tree' && p.id !== 'icon');
-      const partName = p => {
-        const span = Object.assign(document.createElement('span'), { className: 'colpart', textContent: shownColumnName(p, id => columnInfo(id).title) });
-        span.dataset.id = p.id;
-        return span;
-      };
-      if (!col.label) title.replaceChildren(...named.flatMap((p, j) => [...(j ? [p.between === 'text' ? p.betweenText ?? ' ' : ' '] : []), partName(p)]));
-      cell.title = `${col.label ? `${col.label}: ` : ''}Column group of ${col.parts.map(p => shownColumnName(p, id => columnInfo(id).title)).join(', ')}`;
+      if (!col.label && col.parts.every(p => p.id === 'tree' || p.id === 'icon')) title.textContent = '';
+      cell.title = `${shown}: column group of ${col.parts.map(p => columnInfo(p.id).title).join(', ')}`;
     }
     const sortId = isColumnGroup(col) ? col.parts.find(p => sort.some(s => s.id === p.id))?.id : col.id;
     const at = sort.findIndex(s => s.id === sortId);
@@ -780,9 +778,8 @@ function drawColumnHeader(view) {
       const now = view.cols.columns.find(c => c.id === id);
       if (!now) return;
       if (e.target.classList.contains('colgrip')) resizeColumn(view, now, e);
-      // In a group a click sorts by the column whose name it is on, else by its first column with a value.
-      else moveColumn(view, now, e, isColumnGroup(col) ? e.target.closest('.colpart')?.dataset.id
-        || col.parts.find(p => p.id !== 'tree' && p.id !== 'icon')?.id : col.id);
+      // A group's title sorts by its first column with a value.
+      else moveColumn(view, now, e, isColumnGroup(col) ? col.parts.find(p => p.id !== 'tree' && p.id !== 'icon')?.id : col.id);
     });
     // The edge between two titles is grabbed on both sides of the line: at this one's right (its own width) and at
     // the next one's left (this one's).

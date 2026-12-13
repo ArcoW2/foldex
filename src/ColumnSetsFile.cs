@@ -210,6 +210,9 @@ static class ColumnSetsFile
             if (c["in"]?.GetValue<string>() is { } g && (!groups.Contains(g) || c["kind"] is not null))
                 foreach (var k in new[] { "in", "between", "betweenSpace", "betweenText", "betweenColour" }) c.Remove(k);
         string Id(JsonObject c) => c["id"]!.GetValue<string>();
+        // A group without a name of its own holding Name (made before groups took Name's name): named Name.
+        foreach (var g in list.Where(c => c["kind"] is not null && c["label"] is null))
+            if (list.Any(c => Id(c) == "name" && c["in"]?.GetValue<string>() == Id(g))) g["label"] = "Name";
         var tree = list.FirstOrDefault(c => Id(c) == "tree");
         if (tree is not null)
         {
@@ -236,7 +239,8 @@ static class ColumnSetsFile
             foreach (var k in new[] { "min", "max", "giveWay" })
                 if (name?[k] is { } v) group[k] = v.DeepClone();
             group["fit"] = name?["fit"]?.DeepClone() ?? "manual";
-            if (name?["label"] is { } named) group["label"] = named.DeepClone();
+            // Its name as shown is Name's (a column's name in a group counts nowhere).
+            if (name is not null) { group["label"] = name["label"]?.DeepClone() ?? "Name"; name.Remove("label"); }
             group["kind"] = "group";
             var parts = new List<JsonObject> { new() { ["id"] = "tree", ["width"] = 3.0, ["in"] = id } };
             foreach (var part in new[] { icon, name })

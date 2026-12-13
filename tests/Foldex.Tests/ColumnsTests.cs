@@ -145,7 +145,7 @@ public class ColumnsTests : IDisposable
             """);
         Assert.Equal("""[["group1(tree icon name) ext type","group1(icon name) ext type"],""" +
             """[{"id":"group1","kind":"group","width":30,"fit":"both","label":"File"},{"id":"tree","width":3,"in":"group1"},""" +
-            """{"id":"icon","width":2,"in":"group1","between":"space","betweenSpace":0},{"id":"name","width":30,"fit":"both","label":"File","in":"group1","between":"space","betweenSpace":0},{"id":"size"}],""" +
+            """{"id":"icon","width":2,"in":"group1","between":"space","betweenSpace":0},{"id":"name","width":30,"fit":"both","in":"group1","between":"space","betweenSpace":0},{"id":"size"}],""" +
             """["tree","size"]]""", r.GetRawText());
     }
 
@@ -158,7 +158,7 @@ public class ColumnsTests : IDisposable
             { "sets": [ { "name": "A", "columns": [ { "id": "name" } ] }, { "name": "B", "columns": [ { "id": "name" }, { "id": "icon", "hidden": true } ] } ] }
             """), new JsonArray(), "yours");
         // And then the group of Tree, Icon and Name (plan 55 3.6): Icon in it wherever it stood, Name when it followed it.
-        Assert.Equal("""[{"id":"group1","width":22,"fit":"manual","kind":"group"},{"id":"tree","width":3,"in":"group1"},{"id":"icon","width":2,"in":"group1","between":"space","betweenSpace":0},{"id":"name","in":"group1","between":"space","betweenSpace":0}]""", sets[0]["columns"]!.ToJsonString());
+        Assert.Equal("""[{"id":"group1","width":22,"fit":"manual","label":"Name","kind":"group"},{"id":"tree","width":3,"in":"group1"},{"id":"icon","width":2,"in":"group1","between":"space","betweenSpace":0},{"id":"name","in":"group1","between":"space","betweenSpace":0}]""", sets[0]["columns"]!.ToJsonString());
         Assert.Equal("""[{"id":"group1","width":22,"fit":"manual","kind":"group"},{"id":"tree","width":3,"in":"group1"},{"id":"icon","hidden":true,"in":"group1","between":"space","betweenSpace":0},{"id":"name"}]""", sets[1]["columns"]!.ToJsonString());
         var r = Run("""[withIconColumn({ columns: [{ id: 'scm' }, { id: 'name' }] }).columns.map(c => c.id), withIconColumn({ columns: [{ id: 'name' }, { id: 'icon' }] }).columns.map(c => c.id)]""");
         Assert.Equal("""[["icon","scm","name"],["name","icon"]]""", r.GetRawText());
@@ -392,7 +392,7 @@ public class ColumnsTests : IDisposable
         var old = ColumnSetsFile.Sets(JsonNode.Parse("""
             { "sets": [ { "name": "Old", "columns": [ { "id": "name" }, { "id": "size" } ], "sort": { "id": "size", "desc": true }, "fit": true } ] }
             """), problems, "yours");
-        Assert.Equal("""{"name":"Old","columns":[{"id":"group1","width":22,"fit":"both","kind":"group"},{"id":"tree","width":3,"in":"group1"},{"id":"icon","width":2,"in":"group1","between":"space","betweenSpace":0},{"id":"name","fit":"both","in":"group1","between":"space","betweenSpace":0},{"id":"size","fit":"both"}],"sort":[{"id":"size","desc":true}]}""",
+        Assert.Equal("""{"name":"Old","columns":[{"id":"group1","width":22,"fit":"both","label":"Name","kind":"group"},{"id":"tree","width":3,"in":"group1"},{"id":"icon","width":2,"in":"group1","between":"space","betweenSpace":0},{"id":"name","fit":"both","in":"group1","between":"space","betweenSpace":0},{"id":"size","fit":"both"}],"sort":[{"id":"size","desc":true}]}""",
             old[0].ToJsonString());
         ColumnSetsFile.SaveSets(dir, JsonNode.Parse("""
             [ { "name": "Mine", "columns": [ { "id": "git", "fit": "enlarge", "min": 4, "max": 9, "giveWay": 2, "first": "desc" }, { "id": "name", "giveWay": 0.5, "first": "up" }, { "id": "ext", "hidden": true } ],

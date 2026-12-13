@@ -55,7 +55,7 @@ group first holding Tree, Icon and Name, so a tree pane looks as now.
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
-| Checks by hand | A text between and each between colour; Fit of a group after expanding a deep folder; moving columns into and out of a group in Manage sets; a colouring for Tree | -- | 3.10; 6.6 |
+| Checks by hand | A text between and each between colour; Fit of a group after expanding a deep folder; a colouring for Tree | -- | 3.10; 6.6 |
 
 ## 3. Details
 
@@ -200,12 +200,18 @@ the rest (`.last-part`, cut with "..."), the between parts as spans. Header: the
 columns' names each in a `.colpart` span; a click on one sorts by it, elsewhere by the group's first column with a
 value. Fit of a group: the widest row of the whole cell. A drag moves the group with its columns.
 
+A column's name as shown counts only outside a group: a group's header shows the group's own name as shown (none when
+it holds only Tree and Icon), never its columns' names, and a click on it sorts by its first column with a value.
+
 ### 6.3 Manage sets
 
-Differs from 3.5: no dragging into or out of a group; instead every column (not Tree, not a group) has a Group choice
-(No group, or a group by its name as shown, else "Column group N"): chosen, it goes at the end of that group; No group,
-right after it. Arrows and grips move as before; after every change `normalGroups` puts each group's columns right
-after it and Tree at the start. A group's line: Shown, its name, width, Fit, minimum, maximum, Give way, Show when; no
+A column dragged by its grip goes into the group it is dropped in: right after a group's line or after one of its
+columns, that group; anywhere else, none. Each column has one grip at its left as high as all its lines. Every column
+(not Tree, not a group) also has a Group choice (No group, or a group by its name as shown, else "Column group N"):
+chosen, it goes at the end of that group; No group, right after it. The arrows move as before; after every change
+`normalGroups` puts each group's columns right after it and Tree at the start. A column in a group has no box for its
+name as shown ("in a group: the name of the group counts"), and the same-name outline looks only at the groups and the
+columns outside a group. A group's line: Shown, its name, width, Fit, minimum, maximum, Give way, Show when; no
 sort. Its columns are indented with a line at their left. A column in a group, not the first, has a box Between (Space
 or Text) with the size or the text and colour (Plain, As left part, As right part). Remove on a group leaves its
 columns in no group; Tree and Name cannot be removed. Add a column group puts an empty one after the column chosen (or
@@ -217,7 +223,9 @@ Host (`ColumnSetsFile.WithTreeGroup`, run by `Sets` for every set read or writte
 pane's own columns), the same way. Differs from 3.6: Name gets a space of 0 em before it, not the default, since the
 Icon column's own width (2 em) already leaves room after the icon; so a tree looks as before. The host also drops `in`
 naming a group that is not there, and a group in a group; it keeps a text between of up to 20 characters and a space up
-to 5 em (choices, not measured).
+to 5 em (choices, not measured). The group takes Name's name as shown ("Name" when it had none) and Name loses its own (a
+column's name in a group counts nowhere); a group without a name holding Name, made by an earlier build, is named
+Name when read.
 
 ### 6.5 Colouring
 
@@ -230,6 +238,7 @@ not offer Tree as a field. The between part takes the colouring of the column be
 none shown left out, Tree left out of a list, the page's migration, Tree put back first). The column set tests now
 expect the group first. The full suite passes. In a debug copy (scratch data): a tree pane with icons and names
 indented by depth under one header Name, its lines and expanders as before; a list pane with icon and name under Name;
-Manage sets showing the group with Tree, Icon and Name under it and Between for Icon and Name. Not checked by hand:
+Manage sets showing the group with Tree, Icon and Name under it and Between for Icon and Name, one grip per column;
+Size dragged (CDP mouse events) among the group's columns went into it, dragged to the end out of it. Not checked by hand:
 see Status.
 
