@@ -777,10 +777,15 @@ function activate(id) {
   for (const v of views.values()) v.el.classList.toggle('active', v.id === id);
   drawHeads();   // and the tabs (drawTabs): the active pane's tab is the bright one
   showLocation(views.get(id)?.locationText() ?? '');
-  // Manage colouring open: its Use in, None and Cancel are for the pane active now (one that can be coloured).
+  // Manage colouring or Manage filters open: its Use in, None and Cancel are for the pane active now (a tree, a list or
+  // a scrap).
   if (colourable(id) && colouringFor?.id !== id && paneOfKind('colouring')) {
     colouringFor = { id, before: layout.pane(id).colouring ?? null };
     paneOfKind('colouring').render();
+  }
+  if (colourable(id) && filtersFor?.id !== id && paneOfKind('filters')) {
+    filtersFor = { id, before: paneFilterSet(id) };
+    paneOfKind('filters').render();
   }
 }
 
