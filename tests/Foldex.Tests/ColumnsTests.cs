@@ -138,6 +138,28 @@ public class ColumnsTests : IDisposable
         Assert.Equal("""[["icon","scm","name"],["name","icon"]]""", r.GetRawText());
     }
 
+    // A column's name as shown (docs/plans/executed/53-PLAN-column-shown-names.md): the host keeps it trimmed and drops an empty one;
+    // the same name twice (case not counting, a column without one by its own title) is found, not refused.
+    [Fact]
+    public void AColumnsNameAsShownIsKeptAndTheSameNameTwiceFound()
+    {
+        var sets = ColumnSetsFile.Sets(JsonNode.Parse("""
+            { "sets": [ { "name": "A", "columns": [ { "id": "icon" }, { "id": "scm", "label": " scm " }, { "id": "ext", "label": "  " } ] } ] }
+            """), new JsonArray(), "yours");
+        Assert.Equal("""[{"id":"icon"},{"id":"scm","label":"scm"},{"id":"ext"}]""", sets[0]["columns"]!.ToJsonString());
+        var engine = new Jint.Engine();
+        engine.Execute(Source);
+        engine.Execute(File.ReadAllText(Path.Combine(AppHost.FindProjectFolder(AppContext.BaseDirectory, "web")!, "filters.js")));
+        var r = engine.Evaluate("""
+            JSON.stringify((() => {
+              const titleOf = id => columnInfo(id).title;
+              const cols = [{ id: 'name' }, { id: 'scm', label: 'NAME' }, { id: 'ext', label: 'x' }, { id: 'type', label: 'X' }, { id: 'size' }];
+              return [[...shownNameClashes(cols, titleOf)], shownColumnName(cols[1], titleOf), shownColumnName(cols[4], titleOf)];
+            })())
+            """).ToString();
+        Assert.Equal("""[[["name",["Source control"]],["scm",["Name"]],["ext",["Type"]],["type",["Extension"]]],"NAME","Size"]""", r);
+    }
+
     [Fact]
     public void AFolderUsesItsOwnSetOrTheNearestAboveItWithSubfolders()
     {

@@ -1,8 +1,9 @@
 # Plan 53: A column's name as shown, set per column of a set
 
-Status: not started; see Status.
+Status: executed; see Status.
 
 - 2026-12-13: draft.
+- 2026-12-13: executed.
 
 Builds on the column sets and Manage sets (`docs/plans/executed/28-PLAN-column-sets-window.md` 3.3: a column's two lines),
 the header (`src/web/columns.js` `drawColumnHeader`), fitting (`fitViewColumns`, which measures the title) and the Sort
@@ -30,15 +31,15 @@ set get a warning outline and a hint, nothing is refused. Emptied, a box goes ba
 
 | Part | What | Reference |
 |---|---|---|
+| The name kept | `label` per column in a set and a pane's own columns; the host keeps it trimmed | 3.1; 6.1 |
+| Manage sets | The box after the title, aligned after the longest title; the same name outlined with a hint | 3.2; 6.1 |
+| Where it shows | Header, its tooltip, fitting, the Sort window, the status line's "Reading ..." | 3.3; 6.1 |
+| Tests | The host keeps and cleans it; the same names found | 3.4; 6.2 |
 
 ### Not yet built
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
-| The name kept | `label` per column in a set and a pane's own columns; the host keeps it | -- | 3.1 |
-| Manage sets | The box after the title, aligned; the same name marked | The name kept | 3.2 |
-| Where it shows | Header, its tooltip, fitting, the Sort window, the status line's "Reading ..." | The name kept | 3.3 |
-| Tests | The host keeps and cleans it; the page's header and fitting; the same names found | all above | 3.4 |
 
 ## 3. Details
 
@@ -92,3 +93,19 @@ None.
 ## 5. Not used
 
 ## 6. As built
+
+Built 2026-12-13 on branch `plan01-foundation`.
+
+### 6.1 What was built
+
+`shownColumnName(col, titleOf)` and `shownNameClashes(columns, titleOf)` are in `filters.js`, the script without DOM that
+both the window's page and Manage sets load (Manage sets has no `columns.js`). The titles in Manage sets take the width
+of the longest one, measured with the list's font (`--cs-title-w`); the box saves on leaving it or Enter, and a name
+emptied or equal to the own title takes the `label` away. The header's tooltip: "src: Source control (scm)". The Sort
+window shows "src (Source control)".
+
+### 6.2 Tests
+
+`ColumnsTests.AColumnsNameAsShownIsKeptAndTheSameNameTwiceFound`; the full suite: 405 of 405 passed. Seen in a debug
+copy over CDP (a screenshot of Manage sets): the boxes aligned after the titles, `src` for Source control. Not checked
+by hand by the user.

@@ -64,6 +64,18 @@ const ScmSystems = { git: 'Git', svn: 'SVN' };
 // Words a column is found by besides its title and id, where columns are looked for by typing (Add a column...,
 // Select columns): the Source control column by the systems and its old name, Git status.
 const columnFindWords = id => id === 'scm' ? 'git svn subversion status' : '';
+// A column's name as shown (docs/plans/executed/53-PLAN-column-shown-names.md): its own label, else its own title (`titleOf(id)`).
+const shownColumnName = (col, titleOf) => col?.label || titleOf(col.id);
+// Per column of a set whose name as shown another one has too (case not counting): the own titles of the others.
+function shownNameClashes(columns, titleOf) {
+  const byName = new Map();
+  for (const c of columns) {
+    const key = shownColumnName(c, titleOf).toLowerCase();
+    byName.set(key, [...(byName.get(key) ?? []), c]);
+  }
+  return new Map(columns.map(c => [c.id, byName.get(shownColumnName(c, titleOf).toLowerCase()).filter(o => o !== c).map(o => titleOf(o.id))])
+    .filter(([, others]) => others.length));
+}
 const scmWordsOf = letters => [...String(letters ?? '')].map(l => ScmWords[l] ?? l);
 // A Holds line's key in a folder's facts: its field and its wildcards ("aboveHolds:*.sln").
 const holdsKey = line => `${line.field}:${line.cond?.text ?? ''}`;

@@ -84,7 +84,7 @@ static class ColumnSetsFile
         }
     }
 
-    /// <summary>The sets of a file, cleaned: a name, columns of { id, width, hidden, fit, min, max, showWhen } (widths in em; the
+    /// <summary>The sets of a file, cleaned: a name, columns of { id, label, width, hidden, fit, min, max, showWhen } (widths in em; the
     /// Icon column first when a set has none), a sort
     /// [{ id, desc }] (plan 28 3.9). Written before: a sort { id, desc } is a list of one, "fit": true makes every column
     /// fit both ways, a column without a fit has none (the page's default).</summary>
@@ -135,6 +135,9 @@ static class ColumnSetsFile
                 if (col["first"]?.GetValueKind() == JsonValueKind.String && col["first"]!.GetValue<string>() == "desc") c["first"] = "desc";
                 var fit = col["fit"]?.GetValueKind() == JsonValueKind.String ? col["fit"]!.GetValue<string>() : fitAll ? "both" : null;
                 if (fit is not null && FitModes.Contains(fit)) c["fit"] = fit;
+                // The name as shown (docs/plans/executed/53-PLAN-column-shown-names.md 3.1): kept trimmed, none when empty.
+                if (col["label"]?.GetValueKind() == JsonValueKind.String && col["label"]!.GetValue<string>().Trim() is { Length: > 0 } label)
+                    c["label"] = label;
                 // Show when (plan 50 3.4): filter lines, as in filters.json; checked by the page as a filter's are.
                 if (col["showWhen"] is JsonArray { Count: > 0 } when)
                 {

@@ -1512,7 +1512,11 @@ dialog.pick-column { width: 26em; }
 .cs-fitline .bm-handle { margin-right: calc(2px + 14px + 6px); }
 .cs-fitline .cs-sort { margin-left: auto; }
 .cs-colrow input.cs-shown { flex: none; width: 14px; height: 14px; margin: 0; }
-.cs-title { flex: 1; min-width: 6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-title { flex: none; width: var(--cs-title-w, 10em); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A column's name as shown (plan 53 3.2): after the titles, all starting at the same place; the same name as another
+   column's outlined in the warning colour. */
+.cs-label { flex: 1; min-width: 6em; }
+.cs-label.cs-dup { outline: 2px solid var(--warning, #c90); outline-offset: -1px; }
 .cs-now { flex: none; color: var(--fg-dim); opacity: .8; font-size: .92em; white-space: nowrap; }
 .cs-size { display: inline-flex; align-items: center; gap: 3px; }
 .cs-size input { width: 4.5em; }

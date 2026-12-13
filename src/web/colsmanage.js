@@ -214,7 +214,12 @@ function drawChosen() {
     : `Set: ${set.name}${set.shipped && set.mine ? ' (changed)' : set.shipped ? '' : ' (yours)'}`;
   chosenColumn = Math.min(chosenColumn, set.columns.length - 1);
   const sort = Array.isArray(set.sort) ? set.sort : [];
-  list.replaceChildren(...set.columns.map((col, k) => columnRow(set, sort, col, k, list)));
+  const clashes = shownNameClashes(set.columns, id => columnInfo(id).title);
+  list.replaceChildren(...set.columns.map((col, k) => columnRow(set, sort, col, k, list, clashes)));
+  // The titles as wide as the longest, so every name-as-shown box starts at the same place (plan 53 3.2).
+  const measure = document.createElement('canvas').getContext('2d');
+  measure.font = getComputedStyle(list).font;
+  list.style.setProperty('--cs-title-w', `${Math.ceil(Math.max(0, ...set.columns.map(c => measure.measureText(columnInfo(c.id).title).width))) + 4}px`);
   manageEl.querySelector('.cs-set .up').disabled = chosenColumn <= 0;
   manageEl.querySelector('.cs-set .down').disabled = chosenColumn >= set.columns.length - 1;
   // Remove the column chosen (not the name); a column added, from Foldex's own and Windows' properties.
@@ -246,7 +251,7 @@ function drawChosen() {
 }
 
 // A column on two lines: the grip, its title, Shown, its width and its sort cell; its Fit, minimum, maximum and Give way.
-function columnRow(set, sort, col, k, list) {
+function columnRow(set, sort, col, k, list, clashes = new Map()) {
   const row = Object.assign(document.createElement('div'), { className: 'cs-row cs-colrow' + (k === chosenColumn ? ' selected' : '') });
   row.dataset.i = k;
   row.dataset.movable = '1';
@@ -299,7 +304,19 @@ function columnRow(set, sort, col, k, list) {
     : `${sort[at].desc ? 'Descending' : 'Ascending'}; a click: not sorted by`);
   sortCell.className = 'cs-sort';
   const first = Object.assign(document.createElement('div'), { className: 'cs-line' });
-  first.append(grip(), box, Object.assign(document.createElement('span'), { className: 'cs-title', textContent: columnInfo(col.id).title, title: col.id }));
+  // The name as shown (docs/plans/executed/53-PLAN-column-shown-names.md 3.2): its own title to start with; emptied, that again; the
+  // same name as another column's marked, not refused.
+  const own = columnInfo(col.id).title;
+  const label = Object.assign(document.createElement('input'), { type: 'text', className: 'cs-label', value: col.label || own, spellcheck: false,
+    title: 'Shown as: the name in the header; empty: its own title' });
+  const others = clashes.get(col.id);
+  if (others) { label.classList.add('cs-dup'); label.title = `Also the name of ${others.join(', ')}. ${label.title}`; }
+  label.addEventListener('keydown', e => { if (e.key === 'Enter') label.blur(); });
+  label.addEventListener('change', () => changeChosen(s => {
+    const v = label.value.trim();
+    if (!v || v === own) delete s.columns[k].label; else s.columns[k].label = v;
+  }));
+  first.append(grip(), box, Object.assign(document.createElement('span'), { className: 'cs-title', textContent: own, title: col.id }), label);
   if (now != null && !col.hidden) first.append(Object.assign(document.createElement('span'), { className: 'cs-now',
     textContent: `shown ${Math.round(now * 10) / 10} em`, title: `How wide the pane shows it now (${EmTip})` }));
   const fit = document.createElement('select');

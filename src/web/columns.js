@@ -570,7 +570,7 @@ function fitViewColumns(view, items, marks, which) {
     // The Icon column: the icon and a little room either side (app.css .icon-cell), and a tree's marks when first.
     if (col.id === 'icon')
       return (iconSize + 8 + (k === 0 ? Math.max(0, ...items.map(x => marks(x, measure))) : 0)) / fontPx;
-    let widest = measure.measureText(columnInfo(col.id).title).width + 16;
+    let widest = measure.measureText(shownColumnName(col, id => columnInfo(id).title)).width + 16;
     for (const x of items)
       widest = Math.max(widest, measure.measureText(col.id === 'name' ? shownName(x) : columnText(x, col.id)).width + (k === 0 ? marks(x, measure) : 0)
         + (col.id === 'name' ? (x.link ? measure.measureText(' link').width : 0) + (x.archive ? ArchiveMarkWidth : 0) : 0));
@@ -609,8 +609,10 @@ function drawColumnHeader(view) {
     cell.style.width = `${drawn[k] * fontPx}px`;
     // The title in a part of its own (it gives way, with ...), the sort's arrow and place after it, never over it. The
     // Icon column has none (its tooltip says what it is; plan 54 3.1).
-    cell.append(Object.assign(document.createElement('span'), { className: 'coltitle', textContent: col.id === 'icon' ? '' : info.title }));
-    cell.title = info.title + (info.id.includes('.') ? ` (${info.id})` : '');
+    // The name as shown (plan 53 3.3): the column's label, else its title; its tooltip the title and id too.
+    const shown = shownColumnName(col, id => columnInfo(id).title);
+    cell.append(Object.assign(document.createElement('span'), { className: 'coltitle', textContent: col.id === 'icon' ? '' : shown }));
+    cell.title = (shown !== info.title ? `${shown}: ` : '') + info.title + (info.id.includes('.') || shown !== info.title ? ` (${info.id})` : '');
     const at = sort.findIndex(s => s.id === col.id);
     if (at >= 0) {
       cell.classList.add(sort[at].desc ? 'desc' : 'asc');
@@ -860,8 +862,10 @@ function moveShownColumns(cols, ids, by) {
 async function openSortWindow(view, from) {
   if (!view.cols.sort.some(s => s.id === from)) sortChanged(view, [...view.cols.sort, { id: from, desc: false }]);
   const set = view.cols.set ? setNamed(view.cols.set) : null;
-  const titles = Object.fromEntries(view.cols.columns.filter(c => c.id !== 'icon').map(c => [c.id, columnInfo(c.id).title]));
-  titles.name = columnInfo('name').title;
+  // The names as shown (plan 53 3.3), the own title after one that differs.
+  const titles = Object.fromEntries(view.cols.columns.filter(c => c.id !== 'icon')
+    .map(c => [c.id, c.label && c.label !== columnInfo(c.id).title ? `${c.label} (${columnInfo(c.id).title})` : columnInfo(c.id).title]));
+  titles.name ??= columnInfo('name').title;
   await dialogWindow('Sort', { what: 'sort', sort: view.cols.sort, titles, setSort: set ? normalColumns(set).sort : null },
     m => sortChanged(view, m.sort));
 }

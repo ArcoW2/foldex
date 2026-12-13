@@ -2156,7 +2156,7 @@ class ListView {
     if (names.length) {
       const missing = this.entries.filter(x => !(x.props && names.every(p => p in x.props)) && !x.propsAll);
       if (missing.length) {
-        status(`Reading ${by.map(s => columnInfo(s.id).title).join(', ')} of ${missing.length} items to sort by it...`, false, 'verbose');
+        status(`Reading ${by.map(s => shownColumnName(this.cols.columns.find(c => c.id === s.id) ?? { id: s.id }, id => columnInfo(id).title)).join(', ')} of ${missing.length} items to sort by it...`, false, 'verbose');
         await this.askProps(missing, names);
         for (const x of missing) x.propsAll = true;
         status(`${this.name ?? ''}: ${this.entries.length} items`, false, 'verbose');
