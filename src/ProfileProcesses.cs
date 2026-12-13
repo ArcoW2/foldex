@@ -38,6 +38,16 @@ static class ProfileProcesses
 
     public static bool Send(int profile, JsonObject msg) => Program.Send(Name(profile), msg);
 
+    /// <summary>When the profile's window on the desktop shown now was last in front; null: it has none there or does
+    /// not run (plan 49 3.1). Asked as HasWindows is.</summary>
+    public static DateTime? UsedHere(int profile)
+    {
+        if (!Running(profile)) return null;
+        var ask = Task.Run(() => Program.Ask(Name(profile), new JsonObject { ["op"] = "here" }));
+        return ask.Wait(2000) && ask.Result?["used"]?.GetValue<string>() is { } at
+            && DateTime.TryParse(at, null, System.Globalization.DateTimeStyles.RoundtripKind, out var t) ? t : null;
+    }
+
     /// <summary>Whether the profile's process runs and has a window (plan 49 3.1: kept running, a process may have none).
     /// Asked on a thread of its own, at most 2 seconds: two processes asking each other at once wait no longer.</summary>
     public static bool HasWindows(int profile)

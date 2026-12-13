@@ -547,6 +547,7 @@ sealed class AppHost : ApplicationContext
         {
             recent.Remove(w);
             recent.Insert(0, w);
+            used[w] = DateTime.Now;
             projects.Touch(w.Key);
             WindowPlaceChanged(w);
         };
@@ -686,8 +687,15 @@ sealed class AppHost : ApplicationContext
         w.Settled.TrySetResult();
     }
 
+    // When each window was last in front: which profile a start on a desktop goes to (Here; plan 49 3.1).
+    readonly Dictionary<MainForm, DateTime> used = [];
+
     void Closed(MainForm w, CloseReason reason)
     {
+        // Its desktop, while it is known: the last window of this profile closed by hand there is kept, so a start on
+        // that desktop opens this profile again (plan 49 3.1).
+        var desktop = projects.WindowOf(w.Key)?.Desktop ?? VirtualDesktop.DesktopOf(w.Handle);
+        used.Remove(w);
         Folders?.Forget(w);
         Cache.Forget(w);
         windows.Remove(w);
@@ -705,6 +713,9 @@ sealed class AppHost : ApplicationContext
         });
         SaveProjects();
         ProjectsChanged();
+        if (desktop is not null && !exiting && reason is not (CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing)
+            && !windows.Any(o => o.IsHandleCreated && VirtualDesktop.DesktopOf(o.Handle) == desktop))
+            ProfileStore.Change(ProfilesPath, s => { if (s.Get(Profile) is { } me) me.ClosedOn[desktop] = DateTime.Now; });
         if (windows.Count == 0)
         {
             // Closed while another profile still runs: it does not come back at the next start; the last one to end
@@ -1176,6 +1187,11 @@ sealed class AppHost : ApplicationContext
                             ["work"] = new JsonArray([.. RunningWork().Select(l => (JsonNode?)l)]) }.ToJsonString());
                         break;
                     case "profileChanged": TellProfile(); break;
+                    case "here":   // when its window on the desktop shown now was last in front; none there: null (plan 49 3.1)
+                        var here = used.Where(u => !u.Key.IsDisposed && u.Key.Visible && VirtualDesktop.OnCurrentDesktop(u.Key.Handle)).Select(u => (DateTime?)u.Value).Max()
+                            ?? (windows.Any(o => o.IsHandleCreated && o.Visible && VirtualDesktop.OnCurrentDesktop(o.Handle)) ? DateTime.MinValue : null);
+                        await writer.WriteLineAsync(new JsonObject { ["used"] = here?.ToString("o") }.ToJsonString());
+                        break;
                     case "windows":   // whether this profile has a window (plan 49 3.1)
                         await writer.WriteLineAsync(new JsonObject { ["windows"] = windows.Count }.ToJsonString());
                         break;

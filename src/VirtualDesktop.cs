@@ -35,6 +35,22 @@ static class VirtualDesktop
         }
     }
 
+    /// <summary>The desktop shown now, for a process without a window yet (a start of Foldex choosing a profile,
+    /// docs/plans/49-PLAN-background-and-tray.md 3.1): what Explorer keeps in the registry (Windows 11; Windows 10 under
+    /// SessionInfo); null when it is not there.</summary>
+    public static string? Current()
+    {
+        try
+        {
+            const string explorer = @"Software\Microsoft\Windows\CurrentVersion\Explorer";
+            foreach (var key in new[] { $@"{explorer}\VirtualDesktops", $@"{explorer}\SessionInfo\{System.Diagnostics.Process.GetCurrentProcess().SessionId}\VirtualDesktops" })
+                if (Microsoft.Win32.Registry.CurrentUser.OpenSubKey(key)?.GetValue("CurrentVirtualDesktop") is byte[] { Length: 16 } id)
+                    return new Guid(id).ToString();
+        }
+        catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { }
+        return null;
+    }
+
     /// <summary>Whether Windows has virtual desktops for us (the interface could be made).</summary>
     public static bool Available => Manager is not null;
 

@@ -210,7 +210,19 @@ another profile has a window (`Closed`, `ProfileProcesses.HasWindows`, pipe `op`
 without a profile, paths or Shift, when no profile has a window (`Program`), brings back the marked profiles (a window
 in each, started when not running) and Default only as `DefaultAtStart` says. Close profile ends the process, kept
 running or not. Checked in a debug copy with two profiles, keep running on: Default closed first, the other last (the
-X's SC_CLOSE), both processes ran on; a start showed only the other, with its project. Settings, App: a group Start (Keep running without a window, Start
+X's SC_CLOSE), both processes ran on; a start showed only the other, with its project.
+
+Per desktop: a plain start (no profile, no paths, no Shift; `Program`) first asks every running profile when its
+window on the desktop shown now was last in front (pipe `op` `here`, `ProfileProcesses.UsedHere`; `AppHost` keeps the
+time a window was last activated) and goes to the latest; with no window of Foldex on this desktop, it opens the
+profile whose last window there was closed last by hand (`ProfileStore.Profile.ClosedOn`, desktop id -> time, written
+by `AppHost.Closed`; not a profile that never opens by itself); only with neither does the start fall back to the
+profiles open at the end. The desktop shown now is read from the registry, where Explorer keeps it
+(`VirtualDesktop.Current`: `HKCU\...\Explorer\VirtualDesktops\CurrentVirtualDesktop`, on Windows 10 under
+`SessionInfo\<session>`), since a process without a window cannot ask Windows' interface. Checked in a debug copy on one
+desktop: with Default and the other profile open, the other in front, a start went to the other's window (no new
+window); both closed, the other last, a start opened only the other; the close times kept under the desktop id the
+registry gives. Not checked: two desktops (by hand). Settings, App: a group Start (Keep running without a window, Start
 with Windows) and in Memory Folder cache without a window.
 
 ### 6.2 Start with Windows

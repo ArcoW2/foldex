@@ -49,6 +49,29 @@ static class Program
         }
         Environment.SetEnvironmentVariable(AppHost.ProfileVariable, profile.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
+        // Which profile a plain start goes to depends on the desktop shown now (docs/plans/49-PLAN-background-and-tray.md
+        // 3.1): the one whose window there was in front last; with none there, the one whose last window there was
+        // closed last (not one that never opens by itself). Another profile: shown or started, and this start is done.
+        var chosenHere = false;
+        if (profileArg is null && !background && paths.Length == 0 && !shift)
+        {
+            int? target = null;
+            DateTime? latest = null;
+            foreach (var p in store.Listed)
+                if (ProfileProcesses.UsedHere(p.Number) is { } at && (latest is null || at > latest)) (target, latest) = (p.Number, at);
+            if (target is null && VirtualDesktop.Current() is { } desktop)
+                target = store.Listed.Where(p => !p.NeverOpen && p.ClosedOn.ContainsKey(desktop)).MaxBy(p => p.ClosedOn[desktop])?.Number;
+            if (target is int t)
+            {
+                chosenHere = true;
+                if (t != ProfileStore.Default)
+                {
+                    ProfileProcesses.Show(t);
+                    return;
+                }
+            }
+        }
+
         // One instance per user, exe and profile: a debug build and the published one do not meet.
         var name = ProfileProcesses.Name(profile);
 
@@ -58,7 +81,7 @@ static class Program
             if (background) return;   // running already: nothing to start
             // Kept running (docs/plans/49-PLAN-background-and-tray.md 3.1): no profile has a window, so this start is
             // as one while none runs: the profiles open at the last end come back, Default only as below.
-            if (profileArg is null && paths.Length == 0 && !shift && !store.Listed.Any(p => ProfileProcesses.HasWindows(p.Number)))
+            if (!chosenHere && profileArg is null && paths.Length == 0 && !shift && !store.Listed.Any(p => ProfileProcesses.HasWindows(p.Number)))
             {
                 foreach (var p in store.StartProfiles()) ProfileProcesses.Show(p.Number);
                 if (!store.DefaultAtStart()) return;
@@ -86,7 +109,7 @@ static class Program
         // process; Default shows its own window only when it was open too, nothing else comes back, or it was given
         // something to show.
         // A profile kept running without a window (plan 49 3.1) counts as not running.
-        if (owner && profileArg is null && !store.Listed.Any(p => p.Number != profile && ProfileProcesses.HasWindows(p.Number)))
+        if (owner && !chosenHere && profileArg is null && !store.Listed.Any(p => p.Number != profile && ProfileProcesses.HasWindows(p.Number)))
         {
             // Started with Windows: the others in the background too, those with a password not (plan 49 3.6).
             foreach (var p in store.StartProfiles().Where(p => !background || !p.Locked)) ProfileProcesses.Start(p.Number, background);

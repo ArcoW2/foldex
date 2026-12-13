@@ -32,6 +32,9 @@ sealed class ProfileStore
         public bool NeverOpen;           // never opens by itself at start (3.3)
         public bool WasOpen;             // open when Foldex last ended (3.3)
         public bool Deleted;             // its folder goes once its process has ended (3.6)
+        /// <summary>Per virtual desktop, when its last window there was closed by hand: a start on that desktop opens the
+        /// profile closed there last (docs/plans/49-PLAN-background-and-tray.md 3.1).</summary>
+        public Dictionary<string, DateTime> ClosedOn = [];
 
         public bool Locked => Hash is not null;
     }
@@ -76,6 +79,7 @@ sealed class ProfileStore
                 NeverOpen = o["neverOpen"]?.GetValue<bool>() ?? false,
                 WasOpen = o["wasOpen"]?.GetValue<bool>() ?? false,
                 Deleted = o["deleted"]?.GetValue<bool>() ?? false,
+                ClosedOn = o["closedOn"] is JsonObject on ? on.Where(kv => Time(kv.Value) is not null).ToDictionary(kv => kv.Key, kv => Time(kv.Value)!.Value) : [],
             });
             store.next = Math.Max(store.next, number + 1);
         }
@@ -108,6 +112,7 @@ sealed class ProfileStore
                 ["neverOpen"] = p.NeverOpen,
                 ["wasOpen"] = p.WasOpen,
                 ["deleted"] = p.Deleted,
+                ["closedOn"] = p.ClosedOn.Count == 0 ? null : new JsonObject(p.ClosedOn.Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)kv.Value.ToString("o")))),
             }).ToArray()),
         };
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
