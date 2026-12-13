@@ -145,7 +145,7 @@ function keepChosen(set) {
 // A row of a list dragged by its handle: it goes before the row whose middle is below the mouse when let go. While
 // dragged, a line shows where (`indent(to)`: true where it would go into a column group, the line indented as its
 // columns are); near the list's top or bottom edge the list scrolls.
-function dragRow(e, list, k, moved, indent = () => false, still = () => {}) {
+function dragRow(e, list, k, moved, indent = () => false, still = () => {}, ontoSet = null) {
   e.preventDefault();
   const rows = [...list.children].filter(r => r.dataset.movable);
   const row = rows.find(r => +r.dataset.i === k);
@@ -166,13 +166,26 @@ function dragRow(e, list, k, moved, indent = () => false, still = () => {}) {
     const by = y < b.top + 24 ? -12 : y > b.bottom - 24 ? 12 : 0;
     if (by) { list.scrollTop += by; place(); }
   }, 40);
-  const move = m => { y = m.clientY; place(); };
+  // A column dragged onto another set at the left (`ontoSet`): that set lit, no line; let go there, copied into it.
+  let onto = null;
+  const over = m => {
+    const target = ontoSet && document.elementFromPoint(m.clientX, m.clientY)?.closest('.cs-setrow');
+    const name = target?.dataset.name;
+    onto = name && name !== (managed ?? '') ? target : null;
+    for (const r of manageEl.querySelectorAll('.cs-setrow')) r.classList.toggle('cs-drop', r === onto);
+    return !!onto;
+  };
+  const move = m => { y = m.clientY; if (over(m)) line.hidden = true; else place(); };
   const up = m => {
     removeEventListener('mousemove', move);
     removeEventListener('mouseup', up);
     clearInterval(scroll);
     line.remove();
     row.classList.remove('dragging');
+    if (over(m)) {
+      onto.classList.remove('cs-drop');
+      return ontoSet(onto.dataset.name);
+    }
     y = m.clientY;
     place();
     if (to !== k && to !== k + 1) moved(k, to > k ? to - 1 : to);
@@ -195,6 +208,7 @@ function drawSets() {
   const rows = [];
   if (paneCols) {
     const row = Object.assign(document.createElement('div'), { className: 'cs-row cs-setrow' + (managed === PaneEntry ? ' selected' : '') });
+    row.dataset.name = PaneEntry;
     row.append(Object.assign(document.createElement('span'), { className: 'cs-name', textContent: `This pane's columns (${paneCols.title})` }));
     row.addEventListener('click', () => { managed = PaneEntry; chosenColumn = 0; drawManage(); });
     rows.push(row);
@@ -202,6 +216,7 @@ function drawSets() {
   columnSets.sets.forEach((s, k) => {
     const row = Object.assign(document.createElement('div'), { className: 'cs-row cs-setrow' + (s.name === managed ? ' selected' : '') });
     row.dataset.i = k;
+    row.dataset.name = s.name;
     row.dataset.movable = '1';
     const handle = Object.assign(document.createElement('span'), { className: 'bm-handle', title: 'Drag to move the set' });
     handle.addEventListener('mousedown', e => dragRow(e, list, k, moveSet));
@@ -340,8 +355,30 @@ async function copyColumnsFrom(from) {
   const name = c => isGroupEntry(c) ? `${groupName(from.columns, c)} (column group)` : c.label ? `${c.label} (${columnInfo(c.id).title})` : columnInfo(c.id).title;
   const ids = await askWindowPage({ what: 'column', title: `Copy from ${from.shown ?? from.name}`, columns: source.map(c => ({ id: c.id, title: name(c) })) });
   if (!ids?.length) return;
+  changeChosen(s => copyColumnsInto(s, source, ids));
+}
+
+// A column dragged onto another set at the left (or the pane's own columns): copied into it as Copy from does, its
+// settings replacing those of the same column there.
+function copyIntoSet(name, columns, ids) {
+  const source = columns.filter(c => c.id !== 'tree');
+  const keep = chosenColumn;
+  if (name !== PaneEntry) {
+    changeSet(name, s => copyColumnsInto(s, source, ids));
+    chosenColumn = keep;   // the column chosen here stays chosen (changeSet followed the other set's)
+    return;
+  }
+  const c = copyColumnsInto(copyColumns(paneCols), source, ids);
+  normalGroups(c.columns);
+  paneCols.columns = c.columns;
+  toWindow({ kind: 'paneColumns', id: paneCols.id, columns: c });
+  chosenColumn = keep;
+}
+
+// The columns `ids` of `source` copied into the set `s` (3.5's Copy from): see copyColumnsFrom.
+function copyColumnsInto(s, source, ids) {
   const GroupKeys = ['in', 'between', 'betweenSpace', 'betweenText', 'betweenColour'];
-  changeChosen(s => {
+  {
     let last = null;
     for (const id of ids) {
       const c = source.find(x => x.id === id);
@@ -367,7 +404,8 @@ async function copyColumnsFrom(from) {
       }
     }
     if (last) chosenColumn = s.columns.indexOf(last);
-  });
+  }
+  return s;
 }
 
 // A column on two lines: the grip, its title, Shown, its width and its sort cell; its Fit, minimum, maximum and Give way.
@@ -425,7 +463,7 @@ function columnRow(set, sort, col, k, list, clashes = new Map()) {
       if (isGroupEntry(col)) return false;
       const before = set.columns[to - 1 === k ? k - 1 : to - 1];
       return !!before && (isGroupEntry(before) || !!before.in);
-    }, () => choose(true));
+    }, () => choose(true), name => copyIntoSet(name, set.columns, [col.id]));
     });
     return handle;
   };

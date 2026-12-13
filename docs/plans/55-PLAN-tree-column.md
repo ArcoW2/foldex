@@ -222,7 +222,10 @@ when the window was opened from a pane), then the window of Add a column... titl
 columns (a group as "<name> (column group)"; not Tree); the ones chosen are copied with their settings to the end, one
 already in the set has its settings replaced (and stays in its group here), a group comes with its columns under an id
 of its own when the set has that id. A click on a column's grip chooses that column and gives the list the keyboard
-(with a Show when to draw, once let go, since drawing anew would end a drag).
+(with a Show when to draw, once let go, since drawing anew would end a drag). A column (or a group with its columns) dragged onto
+another set at the left, or onto the pane's own columns, is copied into it as Copy from copies (the set lit while over
+it; the same column there gets the copied settings); checked in a debug copy with CDP mouse events: Attributes dragged
+onto Music was added, Size dragged onto Music took Generic's width.
 
 ### 6.4 Existing sets
 
