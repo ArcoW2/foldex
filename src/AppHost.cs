@@ -131,7 +131,11 @@ sealed class AppHost : ApplicationContext
         KeepRunning = StartWithWindows || values?["keepRunning"]?.GetValue<bool>() == true;
         var background = Math.Clamp(values?["backgroundCacheMB"]?.GetValue<double>() ?? 64, 16, mb);
         Cache.BudgetBytes = (long)((windows.Count == 0 && KeepRunning ? background : mb) * 1024 * 1024);
-        if (readAhead is not null) readAhead.Paused = windows.Count == 0;
+        // Read ahead goes on without a window too, within that budget: started with Windows it starts at once.
+        if (windows.Count == 0 && KeepRunning) StartReadAhead();
+        KeepWindowReady = KeepRunning && values?["keepWindowReady"]?.GetValue<bool>() == true;
+        if (KeepWindowReady) MakeReadySoon();
+        else DropReady();
         if (Profile == ProfileStore.Default) Startup.Sync(StartWithWindows);
         Cache.CacheNetwork = values?["cacheNetwork"]?.GetValue<bool>() != false;
         Shell.Archives.On = values?["archivesAsFolders"]?.GetValue<bool>() == true;
@@ -225,7 +229,11 @@ sealed class AppHost : ApplicationContext
         cacheTimer.Tick += (_, _) =>
         {
             Use.Save();
-            if (lowMemory != IntPtr.Zero && QueryMemoryResourceNotification(lowMemory, out var low) && low) Cache.Trim(true);
+            if (lowMemory != IntPtr.Zero && QueryMemoryResourceNotification(lowMemory, out var low) && low)
+            {
+                Cache.Trim(true);
+                DropReady();   // the window kept ready goes too; made again at the next start of a window (plan 49 3.5)
+            }
             var cacheInfo = CacheInfo();   // for a Settings pane (its folder cache row)
             foreach (var w in windows) w.Tell((JsonObject)cacheInfo.DeepClone());
         };
@@ -514,7 +522,8 @@ sealed class AppHost : ApplicationContext
     {
         var entry = key != 0 ? projects.WindowOf(key) : null;
         entry ??= projects.AddWindow(project ?? projects.NewProject(""));
-        var w = new MainForm(this, entry.Key, paths) { ToDesktop = toDesktop, ReopenHere = reopenHere };
+        var w = TakeReady(entry.Key, paths) ?? new MainForm(this, entry.Key, paths);
+        (w.ToDesktop, w.ReopenHere) = (toDesktop, reopenHere);
         Place(w, entry);
         Watch();
         Folders ??= new Shell.FolderWatch((folder, shown) =>
@@ -539,7 +548,70 @@ sealed class AppHost : ApplicationContext
         projects.Touch(entry.Key);
         w.Show();
         ProjectsChanged();
+        if (KeepWindowReady) MakeReadyAfter(w);
         return w;
+    }
+
+    // ---------- A window kept ready (docs/plans/49-PLAN-background-and-tray.md 3.7) ----------
+
+    /// <summary>The setting keepWindowReady, only with keepRunning on.</summary>
+    public bool KeepWindowReady { get; private set; }
+
+    // Hidden, no project, its page loaded and waiting for its hello; not in windows (no window to the user).
+    MainForm? ready;
+
+    MainForm? TakeReady(int key, IReadOnlyList<string> paths)
+    {
+        if (ready is not { IsDisposed: false } w) return null;
+        ready = null;
+        w.Claim(key, paths);
+        return w;
+    }
+
+    // The next one behind a window shown: once its page had its hello, and a moment later, so it does not slow that
+    // window (the 2 seconds: a choice, not measured).
+    async void MakeReadyAfter(MainForm shown)
+    {
+        await Task.WhenAny(shown.Greeted.Task, Task.Delay(30_000));
+        await Task.Delay(2000);
+        MakeReady();
+    }
+
+    // With no window open to wait for (started in the background, the setting just turned on): after the same moment.
+    // A timer of the UI thread: this is called from the constructor too, before the message loop runs.
+    void MakeReadySoon()
+    {
+        if (ready is not null) return;
+        if (readyTimer is null)
+        {
+            readyTimer = new System.Windows.Forms.Timer { Interval = 2000 };
+            readyTimer.Tick += (_, _) =>
+            {
+                readyTimer.Stop();
+                if (windows.All(w => w.Greeted.Task.IsCompleted)) MakeReady();
+            };
+        }
+        readyTimer.Stop();
+        readyTimer.Start();
+    }
+
+    System.Windows.Forms.Timer? readyTimer;
+
+    void MakeReady()
+    {
+        if (!KeepWindowReady || exiting || ready is { IsDisposed: false }) return;
+        var w = new MainForm(this, 0, []);
+        ready = w;
+        w.FormClosed += (_, _) => { if (ready == w) ready = null; };
+        Diagnostics.Note("app.windowReady");
+        w.Prepare();
+    }
+
+    void DropReady()
+    {
+        if (ready is not { } w) return;
+        ready = null;
+        if (!w.IsDisposed) w.Close();
     }
 
     // Its own place when that is on a screen; the first window of a run: the place of the window closed last; else a
@@ -687,6 +759,7 @@ sealed class AppHost : ApplicationContext
     {
         if (ask && !ConfirmExit(owner, [(ProfileName, RunningWork())])) return;
         exiting = true;
+        DropReady();
         Diagnostics.Note("app.exit", "windows", windows.Count, "running", FileOps.All.Count(o => !o.Finished));
         foreach (var w in windows.ToList()) w.Close();
         await FileOps.CancelAll(TimeSpan.FromSeconds(10));

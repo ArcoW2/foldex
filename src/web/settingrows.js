@@ -46,6 +46,8 @@ const SETTING_ROWS = [
     hint: 'Closing the last window closes its project, but Foldex keeps running in the background, so the next start opens at once. Exit Foldex in the tray icon ends it.' },
   { tab: 'App', group: 'Start', name: 'startWithWindows', kind: 'toggle', title: 'Start with Windows',
     hint: 'Foldex starts when you log on, in the background, without a window, with the profiles that were open (not those with a password). It keeps running too.' },
+  { tab: 'App', group: 'Start', name: 'keepWindowReady', kind: 'toggle', title: 'Keep a window ready',
+    hint: 'With Keep running on: one window is kept made and hidden, its page loaded, so a start of Foldex shows it at once; the next one is made behind it. It costs the memory of one window while waiting.' },
   { tab: 'App', group: 'Memory', name: 'backgroundCacheMB', kind: 'range', range: [16, 4096, 16], unit: ' MB', title: 'Folder cache without a window',
     hint: 'How much of the folder cache stays while Foldex runs in the background without a window; the rest is given back to Windows. A window opening lets it grow again.' },
   { tab: 'App', group: 'Memory', name: 'cacheNetwork', kind: 'toggle', title: 'Cache network shares',

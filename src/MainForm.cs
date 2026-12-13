@@ -171,13 +171,45 @@ sealed class MainForm : Form
         base.OnFormClosing(e);
     }
 
-    // The page only once the window is on its desktop and in its project: which layout it gets depends on that.
+    // The page only once the window is on its desktop and in its project: which layout it gets depends on that. A
+    // window kept ready (docs/plans/49-PLAN-background-and-tray.md 3.7) has its page loaded already: it gets its hello
+    // now, or when it says it is ready.
     protected override async void OnShown(EventArgs e)
     {
         base.OnShown(e);
         await app.WindowShown(this);
+        settled = true;
+        if (prepared)
+        {
+            if (helloWaiting) SendHello();
+            return;
+        }
         if (!await StartPage()) Close();
     }
+
+    // settled: shown, on its desktop and in its project (OnShown); before that a page that is ready waits for its hello
+    // (helloWaiting). prepared: made hidden with its page loading (Prepare).
+    bool settled, helloWaiting, prepared;
+
+    /// <summary>A window kept ready (plan 49 3.7): hidden, no project, its browser made and its page loaded, waiting
+    /// for its hello until AppHost shows it as a window of a project (Claim). Its handle is made without showing it.</summary>
+    public async void Prepare()
+    {
+        prepared = true;
+        _ = Handle;
+        _ = web.Handle;
+        if (!await StartPage()) Close();
+    }
+
+    /// <summary>The window kept ready becomes the window of `key` with these paths; AppHost places and shows it.</summary>
+    public void Claim(int key, IReadOnlyList<string> more)
+    {
+        Key = key;
+        paths = more;
+    }
+
+    /// <summary>Its page had its hello: the window kept ready behind it may be made (AppHost.MakeReady).</summary>
+    public TaskCompletionSource Greeted { get; } = new();
 
     async Task<bool> StartPage()
     {
@@ -263,6 +295,25 @@ sealed class MainForm : Form
             AddBrowser();
             if (!await StartPage()) Close();
         });
+    }
+
+    // What the page starts with, once it is ready and the window is in its project: its paths and layout too.
+    void SendHello()
+    {
+        helloWaiting = false;
+        pageReady = true;
+        var hello = Hello();
+        hello["paths"] = PathsArray(paths);
+        hello["layout"] = freshLayout ? null : pageLayout?.DeepClone() ?? app.LayoutFor(this);
+        replyTo.Value = null;
+        Post(hello);
+        // In front already (the start): the keyboard to the page now that it is there, which gives it to the
+        // pane that was active (web/app.js); given when the window came to the front, the page was not ready.
+        if (InFront() && !web.ContainsFocus) web.Focus();
+        foreach (var queued in queue) web.CoreWebView2.PostWebMessageAsJson(queued);
+        queue.Clear();
+        freshLayout = false;
+        Greeted.TrySetResult();
     }
 
     async void OnMessage(string json, string[] files, Action<string>? reply = null)
@@ -372,17 +423,8 @@ sealed class MainForm : Form
                 Post(new JsonObject { ["event"] = "answer", ["req"] = msg["req"]?.DeepClone(), ["choice"] = AskForm.Choose(app, this, msg) });
                 break;
             case "ready":
-                pageReady = true;
-                var hello = Hello();
-                hello["paths"] = PathsArray(paths);
-                hello["layout"] = freshLayout ? null : pageLayout?.DeepClone() ?? app.LayoutFor(this);
-                Post(hello);
-                // In front already (the start): the keyboard to the page now that it is there, which gives it to the
-                // pane that was active (web/app.js); given when the window came to the front, the page was not ready.
-                if (InFront() && !web.ContainsFocus) web.Focus();
-                foreach (var queued in queue) web.CoreWebView2.PostWebMessageAsJson(queued);
-                queue.Clear();
-                freshLayout = false;
+                if (!settled) { helloWaiting = true; break; }   // a window kept ready: its hello when it is shown
+                SendHello();
                 break;
             case "list":
                 // F5: from disk again, not from the cache; a share found down is tried again at once.

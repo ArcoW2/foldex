@@ -4,6 +4,7 @@ Status: partly executed; see Status.
 
 - 2026-12-12: draft.
 - 2026-12-13: partly executed: keep running, start with Windows, the tray icon, Exit, the background memory.
+- 2026-12-13: partly executed: a window kept ready; read ahead going on without a window.
 
 Builds on closing during a file operation (`docs/plans/02-PLAN-ui-technology.md` 3.9: the last window closes its
 project, the process waits in the background), the folder cache and its budget (`docs/plans/executed/24-PLAN-folder-cache.md`,
@@ -30,8 +31,8 @@ running profile (New window, Exit) and Exit Foldex, which ends every profile, wi
 never stops a file operation; Exit does: with file operations or macros running it first lists them as what will be
 stopped, the default answer is not to close, and going on cancels them. Started with Windows, every profile open
 when Foldex last ended starts, except those with a password. Without a window the folder cache is cut to a background
-budget of its own (a setting), the memory that is no cache is given back to Windows, and the cache grows again once a
-window opens.
+budget of its own (a setting), read ahead goes on within it, the memory that is no cache is given back to Windows, and
+the cache grows again once a window opens.
 
 ## Status
 
@@ -43,19 +44,20 @@ window opens.
 | Start with Windows | `startWithWindows`; the Run entry; `--background`: no window; the profiles open at the end without a password | 3.2; 3.6; 6.2 |
 | Tray icon | One icon for every profile; New window and Exit per profile (a submenu each when several run); Exit Foldex; a click opens a window | 3.3; 6.3 |
 | Exit | Exit Foldex, a profile's Exit, the action `app.exit`: the file operations listed, Don't close the default, Stop and close cancels them | 3.4; 6.4 |
-| Background memory | The cache cut to `backgroundCacheMB`, read ahead paused, a full collection, the working set given back | 3.5; 6.5 |
+| Background memory | The cache cut to `backgroundCacheMB`, read ahead going on within it, a full collection, the working set given back | 3.5; 6.5 |
+| Window kept ready | `keepWindowReady`; a hidden window, its page loaded and waiting for its hello, shown at a start; the next one made behind it | 3.7; 6.7 |
 | Tests | A copy running stopped by Exit's cancel; in a debug copy: kept running, a start opening a window in it, Exit, `--background` | 3.8; 6.6 |
 
 ### Not yet built
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
-| Window kept ready | The setting; a hidden window with its WebView2 made, shown at a start, a new one made behind it | -- | 3.7 |
+| Window kept ready: desktops | Checked by hand that the window kept ready comes on the virtual desktop you are on | -- | 3.7; 6.7 |
 | Tray: more items | The projects closed last and Settings... per profile | -- | 3.3 |
 | Exit: macros | Running macros in the warning (they run in the windows' pages; they end with them now) | -- | 3.4; 6.4 |
 | Exit: the list follows | Work that ends while the warning is open taken off its list | -- | 3.4 |
 | Startup apps state | Windows' Startup apps switch (`StartupApproved\Run`) shown with the setting | -- | 3.2 |
-| Measured | A start with and without the process running; the memory without a window over a day | -- | 3.1; 3.5 |
+| Measured | The memory without a window over a day, with and without a window kept ready; a start on the user's own data | -- | 3.1; 3.5; 6.7 |
 | Checks by hand | The tray icon and its menu with two profiles; the warning with a copy running; a log-on with Start with Windows | -- | 3.8 |
 
 ## 3. Details
@@ -136,7 +138,8 @@ Without a window Foldex uses memory for:
 - The folder cache: cut to a budget of its own, the setting `backgroundCacheMB` (Settings, App, Memory; 16 to the
   folder cache's budget; default 64 MB: a choice, not a measurement), the folders used longest ago going first
   (`FolderCache.Trim`, as for the normal budget). A window opening: the normal budget again (`folderCacheMB`), the
-  cache grows as folders are read. Read ahead stops while there is no window.
+  cache grows as folders are read. Read ahead goes on without a window, within that budget, so the folders you use
+  are cached when a window opens (network shares too, with `cacheNetwork`); started with Windows it starts at once.
 - The thumbnails, icons and other caches of the windows: gone with them.
 - What .NET keeps: after the cut, a full garbage collection with compaction, and the working set given back to
   Windows (`SetProcessWorkingSetSize(-1, -1)`), so the pages come back from disk when needed.
@@ -229,9 +232,10 @@ group app: the command palette, keys, the ribbon by Customize); Foldex has no Fi
 
 ### 6.5 Memory in the background
 
-`InBackground`: the cache's budget `backgroundCacheMB` (16 to the normal budget), read ahead paused
-(`ReadAhead.Paused`), a full blocking compacting collection, `SetProcessWorkingSetSize(-1, -1)`. A window opening
-(`Open`) sets the normal budget again and read ahead on. One sample in a debug copy (Task Manager's working set by
+`InBackground`: the cache's budget `backgroundCacheMB` (16 to the normal budget), a full blocking compacting
+collection, `SetProcessWorkingSetSize(-1, -1)`. Read ahead goes on (`ConfigureCache` starts it without a window too:
+started with Windows it starts at once); it reads only while the cache has room (`FolderCache.Room`), so within the
+background budget. A window opening (`Open`) sets the normal budget again. One sample in a debug copy (Task Manager's working set by
 `Get-Process`, the Foldex process only, a few folders read): 121 MB with a window, 63 MB four seconds after the last
 window closed; the WebView2 processes not counted. Not measured over a day: see Status.
 
@@ -241,3 +245,20 @@ window closed; the WebView2 processes not counted. Not measured over a day: see 
 debug copy with keep running on: the last window closed, the process stayed (no window); a second start opened a window
 in the same process (a window handle after 520 ms, one sample); Exit ended the process (exit code 0); `--background`
 started it without a window. The tray icon itself was not seen (not reachable over CDP); not checked by hand.
+
+### 6.7 A window kept ready
+
+`keepWindowReady` (Settings, App, Start: Keep a window ready; only with keep running). `AppHost.MakeReady` makes a
+`MainForm` without a project and without showing it (`Prepare`: its handle and its browser's made, the page loaded);
+it is not in `windows`, so not counted as a window, not told anything, not in the taskbar or Alt+Tab. Its page says
+`ready` and waits: the hello (paths, layout, settings) is sent only once the window is shown and in its project
+(`OnShown`, `SendHello`), so it gets the settings as they are then. `Open` takes it (`TakeReady`, `Claim`: its key and
+paths), places and shows it as a new window. The next one is made 2 seconds (a choice, not measured) after the shown
+window's page had its hello (`Greeted`), or 2 seconds after the setting is turned on or a start in the background
+(a UI timer: called from the constructor too). Gone at Exit, when the setting goes off and when Windows says memory is
+short (`DropReady`); made again at the next window.
+
+Measured (a debug copy, scratch data, keep running on, `ready.mjs`: a start of the exe until the second pane shows
+rows; three starts each, the same session): without a window kept ready 1475, 1497 and 1555 ms; with one 757, 811 and
+845 ms. Not checked: which virtual desktop the hidden window comes on when shown (it was made on the desktop current
+then); the memory it costs while waiting.
