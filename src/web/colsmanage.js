@@ -164,7 +164,7 @@ function drawSets() {
       const name = await askText('Name of the new column set', '');
       if (!name) return;
       managed = name;
-      saveMine([...others(name), { name, columns: [{ id: 'name', width: columnInfo('name').width }], sort: [] }]);
+      saveMine([...others(name), { name, columns: [{ id: 'icon', width: columnInfo('icon').width }, { id: 'name', width: columnInfo('name').width }], sort: [] }]);
     }),
     button('Rename...', async () => {
       const name = await askText('New name of the set', set.name);

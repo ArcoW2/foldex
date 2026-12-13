@@ -31,7 +31,8 @@ public class ColumnsTests : IDisposable
         var r = ColumnSetsFile.Load(dir, Shipped);
         Assert.Empty(r["problems"]!.AsArray());
         Assert.Equal(["Generic", "Folder tree", "Dates", "Pictures", "Music", "Films", "Documents", "Source control"], Names(r));
-        Assert.Equal("name", r["sets"]![0]!["columns"]![0]!["id"]!.GetValue<string>());
+        Assert.Equal("icon", r["sets"]![0]!["columns"]![0]!["id"]!.GetValue<string>());   // plan 54 3.2
+        Assert.Equal("name", r["sets"]![0]!["columns"]![1]!["id"]!.GetValue<string>());
     }
 
     [Fact]
@@ -47,11 +48,11 @@ public class ColumnsTests : IDisposable
         Assert.Equal(["Generic", "Folder tree", "Dates", "Pictures", "Music", "Documents", "source control", "Mine"], Names(r));
         var scm = r["sets"]!.AsArray().First(s => s!["name"]!.GetValue<string>() == "source control")!;
         Assert.True(scm["shipped"]!.GetValue<bool>() && scm["mine"]!.GetValue<bool>());
-        Assert.Equal(5, scm["columns"]![1]!["width"]!.GetValue<double>());
-        Assert.Equal("scm", scm["columns"]![1]!["id"]!.GetValue<string>());   // the column Git status by its old id (plan 50 3.5)
+        Assert.Equal(5, scm["columns"]![2]!["width"]!.GetValue<double>());   // after the Icon column put first (plan 54 3.2)
+        Assert.Equal("scm", scm["columns"]![2]!["id"]!.GetValue<string>());   // the column Git status by its old id (plan 50 3.5)
         var mine = r["sets"]!.AsArray().Last()!;
         // Written before plan 28: its sort a list of one, "fit": true every column fitting both ways (3.9).
-        Assert.True(mine["sort"]![0]!["desc"]!.GetValue<bool>() && mine["columns"]![0]!["fit"]!.GetValue<string>() == "both"
+        Assert.True(mine["sort"]![0]!["desc"]!.GetValue<bool>() && mine["columns"]![1]!["fit"]!.GetValue<string>() == "both"
             && !mine["shipped"]!.GetValue<bool>());
     }
 
@@ -63,7 +64,7 @@ public class ColumnsTests : IDisposable
             { "sets": [ { "columns": [] }, { "name": "A" }, { "name": "B", "columns": [ { "width": 3 }, { "id": "size", "width": -1 } ] } ] }
             """), problems, "yours");
         Assert.Single(sets);
-        Assert.Equal("""{"name":"B","columns":[{"id":"size"}]}""", sets[0].ToJsonString());
+        Assert.Equal("""{"name":"B","columns":[{"id":"icon","width":2},{"id":"size"}]}""", sets[0].ToJsonString());
         Assert.Equal(3, problems.Count);   // no name, no columns, a column without an id
     }
 
@@ -121,6 +122,20 @@ public class ColumnsTests : IDisposable
             """).ToString();
         Assert.Equal("""[[true,["name","scm","size","type"]],[true,["name","ext","System.Photo.DateTaken","size","type"]],""" +
             """[false,["name","ext","System.Photo.DateTaken","size","type"]],[true,["name","size","type"]]]""", r);
+    }
+
+    // The Icon column (docs/plans/executed/54-PLAN-icon-column.md 3.2): a set without it gets it first, shown; a set with it, hidden
+    // or moved, keeps it as it is; the page does the same for a pane's own columns.
+    [Fact]
+    public void ASetWithoutTheIconColumnGetsItFirst()
+    {
+        var sets = ColumnSetsFile.Sets(JsonNode.Parse("""
+            { "sets": [ { "name": "A", "columns": [ { "id": "name" } ] }, { "name": "B", "columns": [ { "id": "name" }, { "id": "icon", "hidden": true } ] } ] }
+            """), new JsonArray(), "yours");
+        Assert.Equal("""[{"id":"icon","width":2},{"id":"name"}]""", sets[0]["columns"]!.ToJsonString());
+        Assert.Equal("""[{"id":"name"},{"id":"icon","hidden":true}]""", sets[1]["columns"]!.ToJsonString());
+        var r = Run("""[withIconColumn({ columns: [{ id: 'scm' }, { id: 'name' }] }).columns.map(c => c.id), withIconColumn({ columns: [{ id: 'name' }, { id: 'icon' }] }).columns.map(c => c.id)]""");
+        Assert.Equal("""[["icon","scm","name"],["name","icon"]]""", r.GetRawText());
     }
 
     [Fact]
@@ -329,7 +344,7 @@ public class ColumnsTests : IDisposable
         var old = ColumnSetsFile.Sets(JsonNode.Parse("""
             { "sets": [ { "name": "Old", "columns": [ { "id": "name" }, { "id": "size" } ], "sort": { "id": "size", "desc": true }, "fit": true } ] }
             """), problems, "yours");
-        Assert.Equal("""{"name":"Old","columns":[{"id":"name","fit":"both"},{"id":"size","fit":"both"}],"sort":[{"id":"size","desc":true}]}""",
+        Assert.Equal("""{"name":"Old","columns":[{"id":"icon","width":2},{"id":"name","fit":"both"},{"id":"size","fit":"both"}],"sort":[{"id":"size","desc":true}]}""",
             old[0].ToJsonString());
         ColumnSetsFile.SaveSets(dir, JsonNode.Parse("""
             [ { "name": "Mine", "columns": [ { "id": "git", "fit": "enlarge", "min": 4, "max": 9, "giveWay": 2, "first": "desc" }, { "id": "name", "giveWay": 0.5, "first": "up" }, { "id": "ext", "hidden": true } ],
@@ -338,7 +353,7 @@ public class ColumnsTests : IDisposable
         var r = ColumnSetsFile.Load(dir, Shipped);
         Assert.Empty(r["problems"]!.AsArray());
         Assert.Equal(["Source control", "Mine", "Generic", "Folder tree", "Dates", "Pictures", "Music", "Films", "Documents"], Names(r));   // Git: its old name (plan 50 3.7)
-        Assert.Equal("""[{"id":"scm","min":4,"max":9,"giveWay":2,"first":"desc","fit":"enlarge"},{"id":"name"},{"id":"ext","hidden":true}]""", r["sets"]![1]!["columns"]!.ToJsonString());
+        Assert.Equal("""[{"id":"icon","width":2},{"id":"scm","min":4,"max":9,"giveWay":2,"first":"desc","fit":"enlarge"},{"id":"name"},{"id":"ext","hidden":true}]""", r["sets"]![1]!["columns"]!.ToJsonString());
         Assert.Equal("""[{"id":"scm","desc":false},{"id":"name","desc":true}]""", r["sets"]![1]!["sort"]!.ToJsonString());
         // Your sets written again without an order keep it.
         ColumnSetsFile.SaveSets(dir, JsonNode.Parse("""[ { "name": "Mine", "columns": [ { "id": "name" } ] } ]""")!);

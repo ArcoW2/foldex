@@ -84,7 +84,8 @@ static class ColumnSetsFile
         }
     }
 
-    /// <summary>The sets of a file, cleaned: a name, columns of { id, width, hidden, fit, min, max, showWhen } (widths in em), a sort
+    /// <summary>The sets of a file, cleaned: a name, columns of { id, width, hidden, fit, min, max, showWhen } (widths in em; the
+    /// Icon column first when a set has none), a sort
     /// [{ id, desc }] (plan 28 3.9). Written before: a sort { id, desc } is a list of one, "fit": true makes every column
     /// fit both ways, a column without a fit has none (the page's default).</summary>
     public static List<JsonObject> Sets(JsonNode? root, JsonArray problems, string source, bool mine = false)
@@ -144,6 +145,8 @@ static class ColumnSetsFile
                 }
                 cols.Add(c);
             }
+            // Sets of before the Icon column (docs/plans/executed/54-PLAN-icon-column.md 3.2): it first, shown, so a pane looks as it did.
+            if (!cols.Any(c => c?["id"]?.GetValue<string>() == "icon")) cols.Insert(0, new JsonObject { ["id"] = "icon", ["width"] = 2.0 });
             var s = new JsonObject { ["name"] = name, ["columns"] = cols };
             var sorts = set["sort"] switch { JsonArray list => list.ToArray(), JsonObject one => [one], _ => [] };
             var sort = new JsonArray();

@@ -361,7 +361,7 @@ function openManageFilters(paneId = null) {
 function filterFields() {
   const field = (id, title, kind) => ({ id, title, kind: filterKind(id, kind), slow: slowField(id) });
   // Contents (plan 20 3.2), the full path and a folder's facts (plan 50 3.6): no column, fields of a filter only.
-  return [...OwnColumns.map(c => field(c.id, c.title, c.kind)), ...FilterOnlyFields.map(f => field(f.id, f.title, f.kind)),
+  return [...OwnColumns.filter(c => c.id !== 'icon').map(c => field(c.id, c.title, c.kind)), ...FilterOnlyFields.map(f => field(f.id, f.title, f.kind)),
     ...(propList ?? []).map(p => field(p.name, p.title, p.kind))];
 }
 
@@ -1571,6 +1571,8 @@ class TreeView {
     this.showWhen(this.flat);
     const fontPx = this.fontPx();
     const drawn = shownWidths(this);   // Give way applied (columns.js)
+    // A deeper row shown widens a first Icon column (plan 54 3.3): the header follows.
+    if (this.drawnWidths !== undefined && drawn.join() !== this.drawnWidths) this.drawHeader();
     const cols = shownColumns(this.cols).map((c, k) => ({ ...columnInfo(c.id), width: drawn[k] * fontPx }));
     const sorted = new Set(this.cols.sort.map(s => s.id));
     this.rows.style.height = `${this.flat.length * RowHeight}px`;
@@ -1597,8 +1599,9 @@ class TreeView {
       if (this.qaDrop?.node === n) row.classList.add({ before: 'qa-drop-before', after: 'qa-drop-after', into: 'qa-drop-into' }[this.qaDrop.where]);
       row.style.top = `${i * RowHeight}px`;
       row.dataset.index = i;
-      // What marks the node stays at the left of the row, at the start of the first column's cell whichever column that
-      // is (plan 28 3.3): its indent, its expander, its icon (and a link's mark when the name is elsewhere).
+      // What marks the node's place in the tree stays at the left of the row, at the start of the first column's cell
+      // whichever column that is (plan 28 3.3): its indent and its expander. Its icon is the Icon column's
+      // (docs/plans/executed/54-PLAN-icon-column.md); a link's mark after the name.
       cols.forEach((c, k) => {
         const cell = columnCell(c, k, n, sorted);
         if (k === 0) {
@@ -1612,13 +1615,12 @@ class TreeView {
             twisty.textContent = leaf ? '' : n.expanded ? '-' : '+';
           }
           cell.append(twisty);
+        }
+        if (c.id === 'icon') {
           if (n.qa || n.up) { /* the area's head and hint, "..": no icon */ }
           else if (n.bm && bookmarkById(n.bm)) cell.append(bookmarkIcon(bookmarkById(n.bm), n));
           else cell.append(iconImage(n, missing));
-          if (colours) colourPlace(cell.lastChild, colours, 'icon');
-          if (n.link && c.id !== 'name') cell.append(linkMark());
-        }
-        if (c.id === 'name') {
+        } else if (c.id === 'name') {
           const name = document.createElement('span');
           name.className = 'name';
           name.textContent = shownName(n);
@@ -1627,7 +1629,7 @@ class TreeView {
           if (n.bm && !n.bmGroup && n.parent.children.some(c => c !== n && !c.bmGroup && c.name.toLowerCase() === n.name.toLowerCase()))
             name.after(Object.assign(document.createElement('span'), { className: 'qa-where', textContent: folderParent(n.id) }));
           if (n.archive) name.after(archiveMark());
-          if (n.link && k === 0) cell.append(linkMark());
+          if (n.link) cell.append(linkMark());
         } else columnValue(cell, k, n.qa || n.up ? '' : columnText(n, c.id));
         colourPlace(cell, colours, c.id);
         row.append(cell);
@@ -1960,10 +1962,14 @@ class TreeView {
 
   showWhen(items) { return ListView.prototype.showWhen.call(this, items); }
 
-  // Fit columns (plan 28 3.6; `which` as fittedWidths): as a list's, the first column counting each row's indent,
-  // expander and icon.
+  // What comes before the icon when the Icon column is first (plan 54 3.3), px: the deepest row's indent (8 + 14 per
+  // level), its expander (12) and the gap after it (6).
+  treeLead() { return 8 + Math.max(0, ...this.flat.map(n => n.depth ?? 0)) * 14 + 12 + 6; }
+
+  // Fit columns (plan 28 3.6; `which` as fittedWidths): as a list's, the first column counting each row's indent and
+  // expander (the icon is a column of its own, plan 54); the name's cell its link mark and archive mark.
   fitColumns(which = 'all') {
-    const marks = (n, measure) => n.depth * 14 + 12 + iconSize + 12 + (n.link ? measure.measureText(' link').width : 0) + (n.archive ? ArchiveMarkWidth : 0);
+    const marks = n => n.depth * 14 + 12 + 6;
     if (!fitViewColumns(this, this.flat.slice(0, 5000), marks, which)) return;
     this.drawHeader();
     this.render();
@@ -2217,9 +2223,10 @@ class ListView {
     return Promise.all(batches);
   }
 
-  // Fit columns (plan 28 3.6; `which` as fittedWidths): the first column counting the icon and a link's mark.
+  // Fit columns (plan 28 3.6; `which` as fittedWidths): nothing before the first column's value (the icon is a column
+  // of its own, plan 54); the name's cell its link mark and archive mark.
   fitColumns(which = 'all') {
-    const marks = (x, measure) => iconSize + 14 + (x.link ? measure.measureText(' link').width : 0) + (x.archive ? ArchiveMarkWidth : 0);
+    const marks = () => 0;
     if (!fitViewColumns(this, this.entries.slice(0, 5000), marks, which)) return;
     this.drawHeader();
     this.render();
@@ -2764,16 +2771,15 @@ class ListView {
       row.draggable = true;
       cols.forEach((c, k) => {
         const cell = columnCell(c, k, x, sorted);
-        if (k === 0) cell.append(iconImage(x, missing));
-        if (k === 0) colourPlace(cell.lastChild, colours, 'icon');
-        if (k === 0 && x.link && c.id !== 'name') cell.append(linkMark());
-        if (c.id === 'name') {
+        // The icon in the Icon column's cell only (docs/plans/executed/54-PLAN-icon-column.md); a link's mark after the name.
+        if (c.id === 'icon') cell.append(iconImage(x, missing));
+        else if (c.id === 'name') {
           const name = document.createElement('span');
           name.className = 'name';
           name.textContent = shownName(x);
           cell.append(name);
           if (x.archive) cell.append(archiveMark());
-          if (x.link && k === 0) cell.append(linkMark());
+          if (x.link) cell.append(linkMark());
         } else columnValue(cell, k, columnText(x, c.id));
         colourPlace(cell, colours, c.id);
         row.append(cell);

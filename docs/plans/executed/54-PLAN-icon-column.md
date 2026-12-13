@@ -1,8 +1,9 @@
 # Plan 54: The icon as a column of its own
 
-Status: not started; see Status.
+Status: executed; see Status.
 
 - 2026-12-13: draft.
+- 2026-12-13: executed.
 
 Builds on the column sets (`docs/plans/executed/28-PLAN-column-sets-window.md` 3.3: what marks an item is drawn at the start
 of the first column's cell, before its value), the tree in a list's columns (`docs/plans/executed/18-PLAN-pane-content-and-shape.md`
@@ -29,17 +30,17 @@ no Icon column gets one first, so what a pane shows does not change until the us
 
 | Part | What | Reference |
 |---|---|---|
+| The Icon column | `icon` in the catalogue; its cell draws the icon; no other cell does | 3.1; 6.1 |
+| Existing sets | Icon added first where a set has none (host and page) | 3.2; 6.2 |
+| A tree's structure | Indent, lines, expander at the start of the first column; a first Icon column as wide as the deepest row needs | 3.3; 6.3 |
+| Fitting and widths | Its width from the icon size; fitting counts the icon only in its own column | 3.4; 6.1 |
+| Colouring | The place `icon` is the Icon column's cell | 3.5 |
+| Tests | Old sets get it first, a set with it keeps it; the column set tests with it | 3.6; 6.4 |
 
 ### Not yet built
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
-| The Icon column | `icon` in the catalogue; its cell draws the icon and the link mark; no other cell does | -- | 3.1 |
-| Existing sets | Icon added first where a set has none (host and page); shipped sets with it | The Icon column | 3.2 |
-| A tree's structure | Indent, lines, expander at the start of the first column, as now | -- | 3.3 |
-| Fitting and widths | Its width from the icon size; fitting counts the icon only in its own column | The Icon column | 3.4 |
-| Colouring | The place `icon` is the Icon column's cell | The Icon column | 3.5 |
-| Tests | Rows with and without it, moved, hidden; old sets get it; fitting | all above | 3.6 |
 
 ## 3. Details
 
@@ -95,3 +96,31 @@ None.
 ## 5. Not used
 
 ## 6. As built
+
+Built 2026-12-13 on branch `plan01-foundation`.
+
+### 6.1 The column
+
+`{ id: 'icon', title: 'Icon', kind: 'icon', width: 2 }` first in `OwnColumns`: 2 em, a choice (the 16 px icon and 4 px
+either side at the default font). Its header cell is empty (tooltip Icon); a click on it sorts nothing; the Sort window
+and the filter fields leave it out. Its cell (`.icon-cell`) centres the icon. Differs from 3.1: a link's mark is after
+the name in the Name cell, wherever Name is, not in the Icon cell (the mark is the word "link", too wide for an icon's
+cell); fitting counts it, and an archive's mark, in the Name column.
+
+### 6.2 Old sets
+
+The host puts `{ id: 'icon', width: 2 }` first in every set read without it (`ColumnSetsFile.Sets`), so the shipped
+`columnsets.json` needed no change; the page does the same for a pane's own columns (`withIconColumn`, with
+`git` to `scm`). A new set in Manage sets starts with Icon and Name.
+
+### 6.3 A tree
+
+Found in the app: with Icon first in a tree, the indent and expander (at the front, 3.3) pushed the icon out of a 2 em
+cell. The first Icon column of a tree is drawn as wide as the deepest row shown needs (`treeLead`: indent, expander,
+gap, then the icon), the same for every row, so the columns stay in line; the header follows when a deeper row shows.
+
+### 6.4 Tests
+
+`ColumnsTests.ASetWithoutTheIconColumnGetsItFirst` and the column set tests with Icon first. The full suite: 404 of 404
+passed. Seen in a debug copy over CDP (a screenshot): a list with Icon, Source control and Name; a tree with its icons
+after the expanders. Not checked by hand by the user.

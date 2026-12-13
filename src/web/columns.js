@@ -7,6 +7,8 @@
 
 // Width in em of the pane font; kind for alignment, formatting and sorting.
 const OwnColumns = [
+  // The item's icon and nothing else (docs/plans/executed/54-PLAN-icon-column.md 3.1): no value, no title in the header, no sort.
+  { id: 'icon', title: 'Icon', kind: 'icon', width: 2 },
   { id: 'name', title: 'Name', kind: 'text', width: 22 },
   { id: 'size', title: 'Size', kind: 'size', width: 7 },
   { id: 'type', title: 'Type', kind: 'text', width: 12 },
@@ -114,6 +116,9 @@ function giveWayWidths(columns, widths, room, except = null) {
 function shownWidths(view) {
   const cols = shownColumns(view.cols);
   const widths = cols.map(c => c.width ?? columnInfo(c.id).width);
+  // The Icon column first in a tree (docs/plans/executed/54-PLAN-icon-column.md 3.3): as wide as the deepest row's indent and
+  // expander with the icon after them, so no row's icon is cut off; the same for every row, so the columns stay in line.
+  if (cols[0]?.id === 'icon' && view.treeLead) widths[0] = Math.max(widths[0], (view.treeLead() + iconSize + 4) / view.fontPx());
   const room = (view.body.clientWidth - 2) / view.fontPx();
   return room > 0 ? giveWayWidths(cols, widths, room, view.resizing) : widths;
 }
@@ -141,6 +146,7 @@ const folderSizeOf = x => x.folder && !x.archive && !x.up && x.id ? folderSizes.
 
 // The value of an item's column to sort by: a number (sizes, dates, numbers, a property's raw value), a text, or null.
 function sortValue(x, id, kind) {
+  if (id === 'icon') return null;
   if (id === 'size' && x.folder && !x.archive) return folderSizeOf(x)?.size ?? null;
   if (id.includes('.')) {
     const v = x.props?.[id];
@@ -248,7 +254,7 @@ const setNamed = name => columnSets.sets.find(s => s.name.toLowerCase() === name
 // A new pane's columns: the Generic set's.
 function genericColumns() {
   const generic = setNamed('Generic');
-  return generic ? copyColumns(generic) : { columns: OwnColumns.slice(0, 4).map(c => ({ id: c.id, width: c.width })), sort: [] };
+  return generic ? copyColumns(generic) : { columns: OwnColumns.slice(0, 5).map(c => ({ id: c.id, width: c.width })), sort: [] };
 }
 
 // A new pane's columns: the set the setting names (newRootColumns, newChildColumns); that set gone, Generic's. A new
@@ -271,14 +277,21 @@ function newPaneShow(root) {
   return show === 'tree' ? { kind: 'tree', content: 'folders' } : { kind: 'list', content: ['folders', 'files'].includes(show) ? show : 'both' };
 }
 
-// A pane's columns read for the old id `git` (plan 50 3.5), once each.
+// A pane's columns read for the old id `git` (plan 50 3.5) and for the Icon column (plan 54 3.2), once each.
 const scmRead = new WeakSet();
+
+// Columns of before the Icon column (plan 54 3.2): it put first, shown, so the pane looks as it did; in place.
+function withIconColumn(cols) {
+  if (Array.isArray(cols?.columns) && !cols.columns.some(c => c.id === 'icon'))
+    cols.columns.unshift({ id: 'icon', width: OwnColumns[0].width });
+  return cols;
+}
 
 // The pane's own (generic) columns, kept on the pane, so they go with the layout into the project; as plan 28 keeps
 // them (one written before is made so once).
 function paneColumns(id) {
   const pane = layout.pane(id);
-  if (pane.columns && !scmRead.has(pane.columns)) { scmRead.add(pane.columns); gitToScm(pane.columns); }
+  if (pane.columns && !scmRead.has(pane.columns)) { scmRead.add(pane.columns); gitToScm(pane.columns); withIconColumn(pane.columns); }
   if (!pane.columns || !Array.isArray(pane.columns.sort) || 'fit' in pane.columns) pane.columns = normalColumns(pane.columns ?? genericColumns());
   return pane.columns;
 }
@@ -363,6 +376,7 @@ function columnText(x, id) {
     return p?.[2] === true && p[1] != null ? shownDate(p[1]) : p?.[0] ?? '';   // a date (ShellProps.Values)
   }
   const c = columnInfo(id);
+  if (id === 'icon') return '';
   if (id === 'scm') return x.scm ?? '';
   if (id === 'gps') return hasGps(x) ? 'GPS' : '';
   if (id === 'gpsLocation') return gpsText(x);
@@ -402,7 +416,7 @@ function columnReply(m) {
 // name's cell is in the text's own colour wherever it is.
 function columnCell(c, k, x, sorted) {
   const cell = document.createElement('span');
-  cell.className = 'cell' + (k === 0 ? ' first' : '') + (c.id === 'name' ? ' has-name' : RightAligned.has(c.kind) ? ' right' : '')
+  cell.className = 'cell' + (k === 0 ? ' first' : '') + (c.id === 'icon' ? ' icon-cell' : '') + (c.id === 'name' ? ' has-name' : RightAligned.has(c.kind) ? ' right' : '')
     + (c.id === 'scm' && x.scm ? ` scm-${x.scm[0]}` : '') + (sorted.has(c.id) ? ' sorted' : '');
   cell.style.width = `${c.width}px`;
   const title = c.id === 'scm' ? scmHint(x) : sizeTitle(c, x);
@@ -542,7 +556,8 @@ function archiveMark() {
 // ---------- Fitting (plan 28 3.6) ----------
 
 // A list's or a tree's shown columns fitted (fittedWidths): what each needs measured on `items`, the first column with
-// what marks an item before its value (`marks(x, measure)`, px). True when a width changed.
+// what marks an item before its value (`marks(x, measure)`, px: a tree's indent and expander; the icon is a column of
+// its own, plan 54). True when a width changed.
 function fitViewColumns(view, items, marks, which) {
   const measure = document.createElement('canvas').getContext('2d');
   const style = getComputedStyle(view.body);
@@ -552,9 +567,13 @@ function fitViewColumns(view, items, marks, which) {
   const fontPx = view.fontPx(), pad = 16 + 2;
   const cols = shownColumns(view.cols);
   const needs = cols.map((col, k) => {
+    // The Icon column: the icon and a little room either side (app.css .icon-cell), and a tree's marks when first.
+    if (col.id === 'icon')
+      return (iconSize + 8 + (k === 0 ? Math.max(0, ...items.map(x => marks(x, measure))) : 0)) / fontPx;
     let widest = measure.measureText(columnInfo(col.id).title).width + 16;
     for (const x of items)
-      widest = Math.max(widest, measure.measureText(col.id === 'name' ? shownName(x) : columnText(x, col.id)).width + (k === 0 ? marks(x, measure) : 0));
+      widest = Math.max(widest, measure.measureText(col.id === 'name' ? shownName(x) : columnText(x, col.id)).width + (k === 0 ? marks(x, measure) : 0)
+        + (col.id === 'name' ? (x.link ? measure.measureText(' link').width : 0) + (x.archive ? ArchiveMarkWidth : 0) : 0));
     return (widest + pad) / fontPx;
   });
   const now = cols.map(c => ({ ...c, width: c.width ?? columnInfo(c.id).width }));
@@ -588,8 +607,9 @@ function drawColumnHeader(view) {
     const cell = document.createElement('div');
     cell.className = 'colcell' + (RightAligned.has(info.kind) ? ' right' : '');
     cell.style.width = `${drawn[k] * fontPx}px`;
-    // The title in a part of its own (it gives way, with ...), the sort's arrow and place after it, never over it.
-    cell.append(Object.assign(document.createElement('span'), { className: 'coltitle', textContent: info.title }));
+    // The title in a part of its own (it gives way, with ...), the sort's arrow and place after it, never over it. The
+    // Icon column has none (its tooltip says what it is; plan 54 3.1).
+    cell.append(Object.assign(document.createElement('span'), { className: 'coltitle', textContent: col.id === 'icon' ? '' : info.title }));
     cell.title = info.title + (info.id.includes('.') ? ` (${info.id})` : '');
     const at = sort.findIndex(s => s.id === col.id);
     if (at >= 0) {
@@ -670,6 +690,7 @@ function moveColumn(view, col, e) {
     removeEventListener('mouseup', up);
     mine.classList.remove('dragging');
     if (!moved) {
+      if (col.id === 'icon') return;   // not sorted by (plan 54 3.1)
       if (e.ctrlKey) return openSortWindow(view, col.id);
       const sort = sortAfterClick(view.cols.sort, col.id, firstDescOf(col));
       return sort ? sortChanged(view, sort) : openSortWindow(view, col.id);
@@ -839,7 +860,7 @@ function moveShownColumns(cols, ids, by) {
 async function openSortWindow(view, from) {
   if (!view.cols.sort.some(s => s.id === from)) sortChanged(view, [...view.cols.sort, { id: from, desc: false }]);
   const set = view.cols.set ? setNamed(view.cols.set) : null;
-  const titles = Object.fromEntries(view.cols.columns.map(c => [c.id, columnInfo(c.id).title]));
+  const titles = Object.fromEntries(view.cols.columns.filter(c => c.id !== 'icon').map(c => [c.id, columnInfo(c.id).title]));
   titles.name = columnInfo('name').title;
   await dialogWindow('Sort', { what: 'sort', sort: view.cols.sort, titles, setSort: set ? normalColumns(set).sort : null },
     m => sortChanged(view, m.sort));

@@ -1359,6 +1359,17 @@ body[data-focus-away] :is(.row, .tile).selected.focused {
   gap: 6px;
 }
 
+/* The Icon column's cell (docs/plans/executed/54-PLAN-icon-column.md): the icon in the middle, a little room either side; first in
+   a tree, after the indent and the expander. */
+.row .cell.icon-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+.row .cell.icon-cell.first { justify-content: flex-start; }
+
 .row .cell.first .value {
   flex: 1;
   overflow: hidden;
