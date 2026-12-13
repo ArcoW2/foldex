@@ -24,7 +24,8 @@ const OwnColumns = [
   { id: 'path', title: 'Folder', kind: 'text', width: 18 },
   { id: 'total', title: 'Total size', kind: 'size', width: 7 },
   { id: 'free', title: 'Free space', kind: 'size', width: 7 },
-  { id: 'scm', title: 'Source control', kind: 'scm', width: 3 },
+  // Its title says what it holds, beside the folder's Source control system (a field of a filter only): its value.
+  { id: 'scm', title: 'Source control value', kind: 'scm', width: 3 },
   { id: 'gps', title: 'GPS', kind: 'gps', width: 4 },
 ];
 // Not a column, a line on a card (thumbs.js ThumbInfoChoices): the GPS location in one.

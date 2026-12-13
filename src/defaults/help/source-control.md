@@ -1,6 +1,8 @@
-# Source control column
+# Source control value column
 
-The Source control column shows, per file or folder, its state in the Git repository or SVN working copy it is in.
+The Source control value column shows, per file or folder, its state in the Git repository or SVN working copy it is
+in. A filter can also test Source control system: Git or SVN, the system of the folder the item is in, whether the
+item has changed or not. A clean working copy has a system but no values.
 Foldex finds which one by looking upward from the folder for a `.git` or a `.svn`; the nearest wins. It asks `git` or
 `svn` for the states, so the command-line tool must be installed and on PATH (for SVN: TortoiseSVN's command-line
 tools, or another client).
@@ -29,7 +31,7 @@ Hover over a cell for its system and words, for example `SVN: Modified, locked`.
 
 ## Colours, filters, sorting
 
-Filters and colourings test the words, not the letters: `Source control is one of Modified, Added` finds both. An item
+Filters and colourings test the words, not the letters: `Source control value is one of Modified, Added` finds both. An item
 with two words (`ML`) passes when either is chosen. Sorting by the column sorts by the words.
 
 The shipped colouring set Standard colours Modified, Added and Renamed; Untracked; and Deleted and Conflict, each in

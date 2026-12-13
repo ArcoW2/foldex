@@ -361,8 +361,12 @@ function openManageFilters(paneId = null) {
 function filterFields() {
   const field = (id, title, kind) => ({ id, title, kind: filterKind(id, kind), slow: slowField(id) });
   // Contents (plan 20 3.2), the full path and a folder's facts (plan 50 3.6): no column, fields of a filter only.
-  return [...OwnColumns.filter(c => c.id !== 'icon' && c.id !== 'tree').map(c => field(c.id, c.title, c.kind)), ...FilterOnlyFields.map(f => field(f.id, f.title, f.kind)),
+  const list = [...OwnColumns.filter(c => c.id !== 'icon' && c.id !== 'tree').map(c => field(c.id, c.title, c.kind)), ...FilterOnlyFields.map(f => field(f.id, f.title, f.kind)),
     ...(propList ?? []).map(p => field(p.name, p.title, p.kind))];
+  // Source control system right under Source control value: the two are told apart by their last word.
+  const system = list.findIndex(f => f.id === 'scmSystem');
+  if (system >= 0) list.splice(list.findIndex(f => f.id === 'scm') + 1, 0, ...list.splice(system, 1));
+  return list;
 }
 
 function filtersForPage(view, paneFirst = false) {

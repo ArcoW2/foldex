@@ -183,7 +183,7 @@ public class ColumnsTests : IDisposable
               return [[...shownNameClashes(cols, titleOf)], shownColumnName(cols[1], titleOf), shownColumnName(cols[4], titleOf)];
             })())
             """).ToString();
-        Assert.Equal("""[[["name",["Source control"]],["scm",["Name"]],["ext",["Type"]],["type",["Extension"]]],"NAME","Size"]""", r);
+        Assert.Equal("""[[["name",["Source control value"]],["scm",["Name"]],["ext",["Type"]],["type",["Extension"]]],"NAME","Size"]""", r);
     }
 
     [Fact]
