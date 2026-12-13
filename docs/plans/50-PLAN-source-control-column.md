@@ -1,4 +1,4 @@
-# Plan 50: A Source control column: one letter per item, Git and SVN, shown only where there is source control
+# Plan 50: A Source control column (Git and SVN, a letter per state), and columns shown only when a filter passes
 
 Status: not started; see Status.
 
@@ -6,23 +6,30 @@ Status: not started; see Status.
 
 Builds on the Git status column (`docs/plans/executed/11-PLAN-columns.md` 3.1, `src/Shell/GitStatus.cs`, the column `git`
 in `src/web/columns.js`), its colours in the shipped colouring set (`docs/plans/executed/46-PLAN-colouring-sets.md` 3.9,
-6.11) and the column sets (`docs/plans/executed/28-PLAN-column-sets-window.md`).
+6.11), the column sets and their Manage sets window (`docs/plans/executed/28-PLAN-column-sets-window.md`, columns kept in a
+set but not shown: 3.7), the filter lines and their editor (`docs/plans/executed/32-PLAN-filter-sets.md` 3.1, 3.2,
+`src/web/filterlines.js`, shared with Manage colouring) and the scrap's column set (the setting `newScrapColumns`).
 
 ## 1. What the plan is about
 
 The Git status column shows a word (Modified, Untracked, ...) and only for Git. Wanted: a Source control column that
-shows one letter per file or folder, for Git and for SVN at least, coloured by its value as any column can be. A pane
-whose column set holds it shows it only when one of the pane's folders is under source control; elsewhere the column
-takes no room.
+shows a letter per state of a file or folder, for Git and for SVN at least, with a hint, coloured by its value as any
+column can be. A pane shows it only where it means something: when what the pane shows is under source control.
+That rule is one case of a general wish: a column of a set shown only when a filter passes for what the pane shows,
+such as the folder holding a file of a given name, or a folder above it holding one.
 
 ## 2. The solution, in brief
 
-The Git status column becomes the Source control column (`scm`): one letter per item, the word and the system (Git or
-SVN) in its tooltip. The host finds the working copy a folder is in by looking upward for `.git` or `.svn`, then asks
-`git status` or `svn status` and turns both into the same letters, with the folder roll-up the Git column already has.
-A pane shows the column, when its set holds it, only while at least one of its folders is in a working copy; until then
-the column is left out of the layout as if hidden. Filters and colourings keep testing the words; the shipped colourings
-and the Git column set move to the new column. The old id `git` is read as `scm` wherever it is saved.
+The Git status column becomes the Source control column (`scm`): a letter per state, at most two (the state, and L
+when SVN has the file locked), the words and the system (Git or SVN) in its hint. The host finds the working copy a
+folder is in by looking upward for `.git` or `.svn`, then asks `git status` or `svn status` and turns both into the same
+letters, with the folder roll-up the Git column already has. Every column of a column set gets a Show when: filter
+lines, written and worked out as a filter's (any field, And, Or, Not, brackets), edited with the same editor as
+Manage colouring's. A column with them is shown while at least one of the pane's items passes, a scrap's and a search
+result's included; no lines: always shown. Two new filter fields make the folder conditions:
+Source control system (the system of the working copy an item lies in) and Folder or above holds (an item named ... in the item's folder or a
+folder above it). The shipped sets move to the new column, shown when an item is in source control. The old id `git`
+is read as `scm` wherever it is saved.
 
 ## Status
 
@@ -35,13 +42,15 @@ and the Git column set move to the new column. The old id `git` is read as `scm`
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
-| Letters | One letter per state, the word and the system in the tooltip | -- | 3.1 |
+| Letters | A letter per state, at most two; the words and the system in the hint | -- | 3.1 |
 | Find the system | `.git` or `.svn` upward from the folder; nearest wins | -- | 3.2 |
-| SVN status | `svn status` into the same letters and folder roll-up | Find the system | 3.3 |
-| Shown only with source control | The column in the layout only while a folder of the pane is in a working copy | Find the system | 3.4 |
+| SVN status | `svn status` into the same letters and folder roll-up; externals and locks | Find the system | 3.3 |
+| Show when | Per column of a set: filter lines; shown while any item of the pane passes; Manage sets' editor | -- | 3.4 |
+| New filter fields | Source control (Git, SVN); Folder or above holds | Find the system | 3.6 |
 | Id `scm` | The column renamed; `git` read as `scm` in sets, sorts, filters, colourings, panes | -- | 3.5 |
-| Shipped sets | The colourings and the column set on the new column; one-letter width | Id `scm` | 3.6 |
-| Tests | Git, SVN, nesting, the show rule, old id read | all above | 3.7 |
+| Two words in a filter | `in` true when any of the item's words is in the list | Letters | 3.6 |
+| Shipped sets | The colourings and the column set on the new column, Show when in source control | Id `scm`; Show when | 3.7 |
+| Tests | Git, SVN, nesting, Show when, the new fields, the scrap, old id read | all above | 3.8 |
 
 ## 3. Details
 
@@ -49,25 +58,31 @@ and the Git column set move to the new column. The old id `git` is read as `scm`
 
 One set of letters for every system, so a colouring or a filter works the same in a Git and an SVN folder:
 
-| Letter | Word | Git (porcelain XY) | SVN (status column 1, and tree conflicts) |
+| Letter | Word | Git (porcelain XY) | SVN (`svn status --xml`) |
 |---|---|---|---|
-| M | Modified | M in X or Y; T (type change) | M; R (replaced); property change (column 2 M) |
-| A | Added | A | A |
-| D | Deleted | D | D; ! (missing) |
+| M | Modified | M in X or Y; T (type change) | `item` modified or replaced; `props` modified |
+| A | Added | A | added |
+| D | Deleted | D | deleted; missing |
 | R | Renamed | R, C | -- (SVN has no rename; a move shows as A and D) |
-| C | Conflict | U in X or Y; AA; DD | C; column 2 C; tree conflict (column 7 C); ~ (obstructed) |
-| U | Untracked | ?? | ? |
-| I | Ignored | !! | I |
+| C | Conflict | U in X or Y; AA; DD | conflicted (`item` or `props`); `tree-conflicted`; obstructed |
+| U | Untracked | ?? | unversioned |
+| I | Ignored | !! | ignored |
+| X | External | -- | external (a folder from another repository, `svn:externals`) |
+| L | Locked | -- | `wc-locked`, or a `lock` element (locked in this working copy) |
 
-A tracked item without changes has no letter, as now. The conflict is `C`, not `!` as in `GitStatus.Code` today: the
-column shows letters only. SVN's `X` (external) and `L` (locked) get no letter: [not yet checked] whether users want
-them; see Open questions.
+The first letter is the state; a tracked item without changes has none. The second, only L, is the lock, after the
+state: `ML` is modified and locked, `L` alone locked and unchanged. Two letters at most, as the Attributes column
+already shows several letters in one cell. The conflict is `C`, not `!` as in `GitStatus.Code` today: the column
+shows letters only. Git has no locks (Git LFS locks are a server's matter, not in `git status`), so a Git item has
+one letter at most.
 
-A folder's letter is the roll-up `GitStatus.FolderStatus` already makes (conflict; else A when every change under it is
-an added file, M otherwise; else U; I only when the folder itself is ignored), the same for SVN. `svn status` names an
-unversioned or ignored folder itself, as `git status` does, so the same code serves both.
+A folder's state letter is the roll-up `GitStatus.FolderStatus` already makes (conflict; else A when every change under
+it is an added file, M otherwise; else U; I only when the folder itself is ignored), the same for SVN; X is the
+external folder's own state and wins over the roll-up of what is under it. A lock is a file's only: a folder never
+shows L for what is under it.
 
-The cell holds the letter, centred. Its tooltip: `Git: Modified`, `SVN: Conflict`. The sort is by the word, as now.
+The hint (the cell's tooltip): the system and the words, `Git: Modified`, `SVN: Modified, locked`, `SVN: External`.
+The sort is by the words, as now.
 
 ### 3.2 Which system a folder is in
 
@@ -75,85 +90,139 @@ The host looks upward from the folder for a `.git` (a folder, or a file: a workt
 The nearest wins, so a Git repository inside an SVN working copy is Git, and the other way round. Nothing found: the
 folder is not under source control, and no process is started. Today `git rev-parse` is started for every folder
 when the column is shown; the upward look replaces it, which also keeps `git` from starting for folders outside a
-repository.
+repository. The answer is kept per folder until the folder watcher reports a change in it, so Show when (3.4) can ask
+it often.
 
-The answer to the page becomes `{ system: "git" | "svn", status: { name: letter } }`, or `status: null` outside a
+The answer to the page becomes `{ system: "git" | "svn", status: { name: letters } }`, or `status: null` outside a
 working copy or when the tool is not installed (`Win32Exception`, as now). A share is checked first, as now
 (`NetworkGuard.Reachable`).
 
 ### 3.3 SVN
 
-`svn status --xml --no-ignore --depth infinity` in the folder (not `-q`: untracked items are wanted). The XML gives
-per entry its path, `item` (column 1 as a word: modified, added, deleted, replaced, conflicted, unversioned, ignored,
-missing, obstructed, external) and `props` and `tree-conflicted`; the XML is parsed rather than the fixed columns, which
-shift between SVN versions. Paths are relative to the folder, so the code that cuts a path to the item of this folder
-is shared with Git. `svn` must be on PATH: the command-line client (TortoiseSVN's optional command-line tools, or
-another client). Without it the folder counts as not under source control (3.4).
+`svn status --xml --no-ignore --depth infinity` in the folder (not `-q`: untracked items are wanted; not `-u`: that
+asks the server, which is slow and may be away, so locks held by others are not known, only those of this working
+copy). The XML gives per entry its path, `wc-status` with `item`, `props`, `tree-conflicted`, `wc-locked` and a `lock`
+element; it is parsed rather than the fixed text columns, which shift between SVN versions. Paths are relative to the
+folder, so the code that cuts a path to the item of this folder is shared with Git. `svn` must be on PATH: the
+command-line client (TortoiseSVN's optional command-line tools, or another client). Without it the folder counts as
+not under source control (3.4).
 
 The cost: `svn status` reads the whole working copy under the folder; on a large one at its top that is slow
 ([not yet calculated]). It runs off the UI thread, as `git status` does, and the column is empty until it answers.
-The folder watcher's refresh asks again, as for Git; SVN 1.7+ keeps its database in `.svn\wc.db` at the top, so
-`status` does not write in the folder watched (unlike git's index, hence `GIT_OPTIONAL_LOCKS=0`) [not yet checked].
+The folder watcher's refresh asks again, as for Git. Whether `svn status` writes in the folder watched (as git's index
+did, hence `GIT_OPTIONAL_LOCKS=0`), which would make it ask itself again: [not yet checked]; SVN 1.7+ keeps its
+database in `.svn\wc.db` at the top of the working copy.
 
-### 3.4 Shown only where there is source control
+### 3.4 Show when
 
-The column, when the pane's column set holds it and does not hide it, is shown while at least one of the pane's
-folders is in a working copy:
+Every column of a column set gets a Show when, beside Shown (plan 28 3.7: the user's own switch, unchanged). Shown
+off: never shown. Shown on: shown when Show when lets it.
 
-- A list: its folder. A search result list or a flat view: the folders its items lie in (`FilterEngine` already reads
-  the status per folder).
-- A tree: the folders read so far (its root and every expanded folder); expanding a folder in a working copy can
-  bring the column in.
+**What it is.** Filter lines, as a filter's (plan 32 3.1, 3.2): any field Foldex has (its own columns, Windows'
+properties, the filter-only fields such as Full path, and the two of 3.6), each line for folders, files or both, with
+And, Or, Not and brackets, worked out as a filter is (`filters.js`). No lines (the default): always shown. They are
+written in place, in the column set, as a colouring's lines are in its set (plan 46), not a kept filter named by it.
 
-Until the answer for the pane's folders comes, the column is left out. It comes in (and goes) with the next layout,
-as a column switched on in the set would: the name column's fitting gives it room. Leaving a repository for a folder
-outside one takes it out again. A pane whose set sorts on the column keeps the sort; without the column the values are
-all empty, so the sort falls through to the next.
+**When the column shows.** While at least one of the pane's items passes the lines. The items:
 
-So that a pane can know without the column shown, the status is asked whenever the set holds the column (shown or
-not by this rule), as it is now when the column is shown or a colouring or filter tests it. The upward look (3.2) keeps
-that cheap for folders outside a working copy.
+- A list: the items it shows (after the pane's own filter); its folder itself is not one of them.
+- A search result list or a flat view: the items found.
+- A scrap: its items (the scrap's columns are the set the setting `newScrapColumns` names, Generic when it names none,
+  so the user chooses the scrap's set and with it what it shows when).
+- A tree: the items read so far (its top items and those of every expanded folder); expanding a folder can bring the
+  column in.
 
-Not changed: "hidden" in the column set stays the user's own switch; this rule only applies to a column that is not
-hidden. Manage sets shows the column as in the set, whatever the pane shows.
+An empty folder has no items, so a column with lines is not shown there.
+
+**Examples.**
+
+| Show the column when | Lines |
+|---|---|
+| The pane shows anything in source control | `Source control has a value` |
+| The folder holds a project file | `Files, Name matches *.csproj;*.dproj` |
+| The folder or one above holds a `.sln` | `Folder or above holds *.sln` |
+| Any item has a value in this column (Date taken) | `Date taken has a value` |
+| Pictures are shown | `Files, Extension matches jpg;jpeg;heic` |
+
+**Slow fields.** A field read per item after the listing (plan 32 3.1: the tortoise) is read for Show when as a
+colouring reads it (plan 46 3.6): fields read per folder (Source control, the status, Folder or above holds) for every
+item, as they come once per folder; Windows' properties for the rows in view only, so a column testing a property can
+come in while scrolling. Contents is not offered (it reads every file). The editor's tortoise warns as it does in
+Manage filters.
+
+**Until the values come** a column with lines is left out. It comes in (and goes) with the next layout, as a column
+switched on in the set would: the name column's fitting gives it room. The host's answers are kept per folder (3.2),
+so moving between folders does not make the column flicker while they are asked again. A pane whose set sorts on a
+column not shown keeps the sort; the values are all empty, so the sort falls through to the next.
+
+**Where it is set.** Manage sets' columns list (plan 28 3.3) gets a Show when... button per column, opening the filter
+line editor (`filterlines.js`, as Manage colouring uses it) for that column's lines; the list shows a mark on a column
+that has lines, with the lines as its tooltip (`filters.js` writes a line as text, as Manage filters' list does). In
+`columnsets.json` a column's `"showWhen": [lines]`, each line as in `filters.json`. A pane's own generic columns (plan 11
+3.2) are a copy of a set's, so they carry it too. Select columns (plan 28 3.7) lists a column whose lines do not pass
+among the shown ones, marked "(not here)", so it is not added a second time.
+
+What can be: the line editor opens in Manage sets, a modal floating window as now (plan 14 3.7); if it does not fit
+there it is a modal floating window of its own, as Manage colouring's [not yet checked how Manage colouring places it].
 
 ### 3.5 The id
 
 The column's id becomes `scm`, its title Source control, its kind `scm`. The id `git` is read as `scm` where it can be
 saved: the column sets (`columnsets.json`), a pane's own columns and sort (projects, pane memory), filter lines
-(`filters.json`), colouring lines and colouring columns (`colouring.json`), macros that name a column [not yet
-checked whether any API takes a column id]. They are written back as `scm` on their next save. The item field `x.git`
-becomes `x.scm` and `x.scmSystem`; the message `op: 'git'` becomes `op: 'scm'`; `GitStatus` becomes `SourceControl` with
-Git and SVN as two readers.
+(`filters.json`), colouring lines and colouring columns (`colouring.json`), and macros where they name a column [not yet
+checked whether any macro API takes a column id]. They are written back as `scm` on their next save. The item field
+`x.git` becomes `x.scm` (its letters) and `x.scmSystem`; the message `op: 'git'` becomes `op: 'scm'`; `GitStatus`
+becomes `SourceControl` with Git and SVN as two readers.
 
-### 3.6 Shipped sets
+### 3.6 Filters: the words and two new fields
+
+Filters, colourings and Show when test the words, as now: the field Source control's values are the words of 3.1
+(Locked and External among them). An item can have two words (`Modified`, `Locked`), so the list kind's `in` holds when
+any of the item's words is in the line's list: `in Locked` finds every locked file, changed or not; `in Modified`
+finds a modified file whether locked or not.
+
+Two filter-only fields (as Full path and Contents are: in filters, colourings and Show when, not columns):
+
+- **Source control system** (a list: Git, SVN): the system of the working copy the item lies in (3.2), for every item
+  in one, changed or not; no value outside one. `Source control system has a value` is "in source control". Read per
+  folder, from the upward look only: no `git` or `svn` started for it.
+- **Folder or above holds** (its condition: wildcards, `;` between them): the item's folder or any folder above it, up
+  to the drive or share, holds a file or folder whose name matches. Read per folder by the host (one look per folder
+  up the path, kept per folder until the watcher reports a change in it). For the item's own folder alone a Name line
+  does it (`Name matches *.csproj` passes for that item, so the pane shows the column).
+
+### 3.7 Shipped sets
 
 - `src/defaults/colouring.json`: the three Git colourings become Source control colourings on `scm`, the same words
   and colours (pane1 to pane3). Names: "Source control modified, added, renamed", "... untracked", "... deleted,
   conflict".
-- `src/defaults/columnsets.json`: the set Git becomes Source control, with `{ "id": "scm", "width": 2 }`; the header
-  title cut to the width as any header is; the tooltip on the header gives the full title. The comment's list of ids
-  gets `scm` in place of `git`.
+- `src/defaults/columnsets.json`: the set Git becomes Source control, with
+  `{ "id": "scm", "width": 3 }` (room for two letters) and Show when `Source control system has a value`; the header
+  title cut to the width as any header is, its tooltip the full title. The comment's list of ids gets `scm` in place of `git`, and the comment
+  describes `showWhen`.
 
-### 3.7 Tests
+### 3.8 Tests
 
 - `SourceControl` on a temporary Git repository (as the Git tests now, `ColumnsTests.cs`): every letter of 3.1, the
   folder roll-up, conflict as `C`.
-- The same on a temporary SVN working copy (`svnadmin create`, `svn checkout file:///...`); skipped when `svn` or
-  `svnadmin` is not on PATH, with the reason in the test output.
+- The same on a temporary SVN working copy (`svnadmin create`, `svn checkout file:///...`), with an external and a
+  locked file (`svn lock`): `ML`, `L`, `X`; skipped when `svn` or `svnadmin` is not on PATH, with the reason in the test
+  output.
 - Nesting: a Git repository inside an SVN working copy and the reverse; the nearest wins.
 - Outside a working copy: no process started (no `git` or `svn`), status null.
-- The rule of 3.4 in the page: a list outside a repository has no column; navigating into one brings it; a tree with one
-  expanded folder in a repository shows it.
+- Show when, in the page (Jint, as `setFor` now): every example of 3.4 with a pane where it passes and one where it does
+  not; a list moving between them; a tree with one expanded folder where it passes; a scrap with items from a folder
+  where it passes and from one where it does not; no lines: always shown; an empty folder.
+- The new fields: Source control system in a Git, an SVN and a plain folder; Folder or above holds for the folder
+  itself, a folder above, none.
+- Filters: `in` with two words on an item.
 - Reading `git` as `scm`: a column set, a filter line and a colouring line with `git` load and work.
-- By hand: a real SVN working copy and a real Git repository, the colours of the shipped set in each theme.
+- By hand: a real SVN working copy and a real Git repository, the hint, the colours of the shipped set in each theme;
+  Manage sets' Show when field.
 
 ## 4. Open questions
 
-1. SVN's external (`X`) and locked (`L`, and `K` for a lock of your own): a letter of their own (and a word for
-   filters), or nothing as planned?
-2. A scrap pane holds items from many folders: does the column show there when any item's folder is under source
-   control (as a search result list), or never?
+None.
 
 ## 5. Not used
 
