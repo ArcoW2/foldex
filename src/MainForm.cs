@@ -1069,6 +1069,23 @@ sealed class MainForm : Form
             case "profiles":
                 Post(new JsonObject { ["event"] = "profileList", ["list"] = AppHost.ProfileList() });
                 break;
+            case "profileData":
+            {
+                // Another profile's column sets or colouring sets, to copy from (its password asked when it has one);
+                // without a profile: the profiles.
+                if (msg["profile"] is null)
+                {
+                    Post(new JsonObject { ["event"] = "answer", ["req"] = msg["req"]?.DeepClone(), ["profiles"] = AppHost.ProfileList() });
+                    break;
+                }
+                var number = msg["profile"]!.GetValue<int>();
+                var dir = DataFolder.ProfileDir(AppHost.TopDir, number);
+                JsonObject? data = !app.ProfileUnlock(this, number, true) ? null
+                    : msg["what"]?.GetValue<string>() == "colouring" ? ColouringFile.Load(dir, Path.Combine(AppHost.DefaultsDir, ColouringFile.Name))
+                    : ColumnSetsFile.Load(dir, Path.Combine(AppHost.DefaultsDir, ColumnSetsFile.SetsName));
+                Post(new JsonObject { ["event"] = "answer", ["req"] = msg["req"]?.DeepClone(), ["data"] = data });
+                break;
+            }
             case "profileUnlock":
                 Post(new JsonObject
                 {

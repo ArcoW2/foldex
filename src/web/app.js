@@ -596,10 +596,23 @@ async function colouringPageAsks(view, m) {
       return tellLayout();
     case 'close': return closePane(view.id);
     case 'ask': {
-      const value = m.what === 'yes' ? await askYes(m.title) : await askText(m.title, m.value ?? '');
+      const value = m.what === 'yes' ? await askYes(m.title)
+        : m.what === 'profileData' ? await profileData(m.profile, 'colouring')
+        : await askText(m.title, m.value ?? '');
       return view.send({ kind: 'answer', key: `answer:${m.req}`, req: m.req, value });
     }
   }
+}
+
+// Copy from another profile (Manage sets, Manage colouring): without `profile` the other profiles ({ number, name,
+// locked }), else that profile's column sets or colouring sets (`what`), its password asked first when it has one;
+// null when not given.
+async function profileData(profile, what) {
+  if (profile == null) {
+    const m = await askHost({ op: 'profileData' });
+    return (m.profiles ?? []).filter(p => !p.current).map(p => ({ number: p.number, name: p.name, locked: !!p.locked }));
+  }
+  return (await askHost({ op: 'profileData', profile, what })).data ?? null;
 }
 
 // What already has a key a set is to get (keys.json, a bookmark, a filter set, another colouring set): a line saying

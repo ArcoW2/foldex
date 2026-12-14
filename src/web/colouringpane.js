@@ -140,6 +140,7 @@ function drawSets() {
       chosen = name;
       saveColouring({ ...colouring, sets: [...colouring.sets, { ...clone(set), name, key: undefined, shipped: undefined }] });
     }, !!set, set?.shipped ? 'A copy of your own, to change' : ''),
+    copyFromProfile(),
     button('Delete...', async () => {
       if (!await askYes(`Delete the colouring set ${set.name}? Panes coloured by it are coloured by none.`)) return;
       chosen = null;
@@ -257,6 +258,23 @@ function drawColourings() {
     }), !!all.length, 'The colourings chosen out of the set'),
     el('span', { className: 'co-copy' }, button('Copy to', () => { dragging = [...picked].sort((a, b) => a - b); copyTo(to.value); },
       !!all.length && targets.length > 0, 'Copies of the colourings chosen (Ctrl and Shift clicks), each with its filter, at the end of the set picked'), to));
+}
+
+// Copy from profile...: a whole colouring set of another profile (not a shipped one: every profile has those) copied
+// in as a set of this one: the profile chosen (its password asked when it has one), then its set, then the name here.
+// Its key stays behind (it may be taken here).
+function copyFromProfile() {
+  return fromProfileButton('colouring', async (p, r) => {
+    const data = await askWindowPage({ what: 'profileData', profile: p.number });
+    const sets = (data?.sets ?? []).filter(s => !s.shipped);
+    openMenu(r.left, r.bottom, sets.length ? sets.map(o => ({ label: o.name, run: async () => {
+      const name = (await askText(`Name of the copy of ${o.name} (profile ${p.name})`, setNamed(o.name) ? `${o.name} (2)` : o.name))?.trim();
+      if (!name || setNamed(name)) return;
+      chosen = name;
+      choose(0);
+      saveColouring({ ...colouring, sets: [...colouring.sets, { ...clone(o), name, key: undefined, shipped: undefined }] });
+    } })) : [{ label: `${p.name} has no colouring sets of its own`, enabled: false }]);
+  });
 }
 
 // The colourings chosen copied to the end of another set, in their order (dragged onto it, or Copy to).

@@ -268,6 +268,16 @@ function drawSets() {
       const name = await askText('Name of the copy', `${set.name} (2)`);
       if (name) { managed = name; saveMine([...others(name), { name, ...copyColumns(set) }]); }
     }, !!set),
+    // A whole set of another profile copied in as a set of this one: the profile chosen (its password asked when it
+    // has one), then its set, then the name here.
+    fromProfileButton('column', async (p, anchor) => {
+      const data = await askWindowPage({ what: 'profileData', profile: p.number });
+      if (!data?.sets?.length) return;
+      openMenu(anchor.left, anchor.bottom, data.sets.map(o => ({ label: o.name, run: async () => {
+        const name = await askText(`Name of the copy of ${o.name} (profile ${p.name})`, setNamed(o.name) ? `${o.name} (2)` : o.name);
+        if (name) { managed = name; saveMine([...others(name), { name, ...copyColumns(o) }]); }
+      } })));
+    }),
     button('Delete...', async () => {
       if (!await askYes(`Delete the column set ${set.name}?`)) return;
       saveMine([...others(set.name), ...(set.shipped ? [{ name: set.name, deleted: true }] : [])]);

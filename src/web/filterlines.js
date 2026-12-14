@@ -15,6 +15,19 @@ const button = (text, run, enabled = true, title = '') => {
   b.addEventListener('click', run);
   return b;
 };
+// Copy from profile... (Manage sets, Manage colouring): the other profiles in a menu (a profile with a password marked:
+// it is asked when chosen); `chosen(profile, the button's rectangle)` goes on with the one chosen. The page has
+// `askWindowPage` (its window's page answers { what: 'profileData' } with the other profiles).
+function fromProfileButton(kind, chosen) {
+  const b = button('Copy from profile...', async () => {
+    const r = b.getBoundingClientRect();
+    const profiles = await askWindowPage({ what: 'profileData' }) ?? [];
+    openMenu(r.left, r.bottom, profiles.length
+      ? profiles.map(p => ({ label: p.name + (p.locked ? ' (password)' : ''), run: () => chosen(p, r) }))
+      : [{ label: 'No other profile', enabled: false }]);
+  }, true, `A ${kind} set of another profile copied in as a set of this one (a profile with a password asks it first)`);
+  return b;
+}
 const select = (options, value, change, title = '') => {
   const s = el('select', { title });
   s.append(...options.map(([v, t]) => new Option(t, v)));
