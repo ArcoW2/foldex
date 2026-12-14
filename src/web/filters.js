@@ -199,9 +199,10 @@ function filterValue(x, id, kind) {
     if (x.scm === undefined) return { wait: true };
     v = x.scm ? scmWordsOf(x.scm) : null;
   } else if (id === 'scmSystem') {
-    const facts = factsOf(x);
-    if (!facts) return { wait: true };
-    v = facts.scm ? ScmSystems[facts.scm] ?? facts.scm : null;
+    // The item's own system (a working copy's top in a folder in none), else its folder's.
+    const facts = factsOf(x), system = x.scmSystem ?? facts?.scm;
+    if (!system && !facts) return { wait: true };
+    v = system ? ScmSystems[system] ?? system : null;
   } else if (id === 'gps' || id === 'gpsLocation') {
     if (!x.props || !('System.GPS.LatitudeDecimal' in x.props)) return { wait: true };
     v = hasGps(x) ? true : null;

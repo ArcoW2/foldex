@@ -434,7 +434,7 @@ const shownColumns = cols => cols.columns.filter(c => !c.hidden && !notHere.get(
 // Whether the source control letters of the items are needed: its column in the set and not hidden (shown, or its Show
 // when waiting for them), or sorted by.
 const wantsScm = cols => cols.columns.some(c => c.id === 'scm' && !c.hidden) || cols.sort.some(s => s.id === 'scm')
-  || cols.columns.some(c => !c.hidden && (c.showWhen ?? []).some(l => l.field === 'scm'));
+  || cols.columns.some(c => !c.hidden && (c.showWhen ?? []).some(l => l.field === 'scm' || l.field === 'scmSystem'));
 
 // ---------- Show when (plan 50 3.4) ----------
 
