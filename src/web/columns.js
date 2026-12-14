@@ -487,8 +487,25 @@ function propListCame(list) {
 // ---------- Values shown ----------
 
 // A size as a column shows it (setting sizeFormat): the number of bytes, or short (1.9 MB). Sorted by the bytes either
-// way (sortValue).
-const shownSize = n => settings?.sizeFormat === 'bytes' ? n.toLocaleString() : formatSize(n);
+// way (sortValue). 'fit': the bytes, and fitting (Ctrl+R) measures those; a cell too narrow for them shows the short
+// one (shortenSizes), as shown only.
+const shownSize = n => settings?.sizeFormat === 'bytes' || settings?.sizeFormat === 'fit' ? n.toLocaleString() : formatSize(n);
+
+// The number of bytes a cell of a column shows, or null (none, or no size column).
+function sizeNumber(c, x) {
+  if (c.id === 'size' && x.folder && !x.archive) {
+    const s = folderSizeOf(x);
+    return s && s !== 'counting' ? s.size : null;
+  }
+  return columnInfo(c.id)?.kind === 'size' && typeof x[c.id] === 'number' ? x[c.id] : null;
+}
+
+// Sizes in bytes too wide for their cells shown short (setting sizeFormat 'fit'): the cells drawn, read at once, then
+// changed.
+function shortenSizes(rows) {
+  const over = [...rows.querySelectorAll('.cell[data-short]')].filter(c => c.scrollWidth > c.clientWidth);
+  for (const c of over) (c.querySelector(':scope > .value') ?? c).textContent = c.dataset.short;
+}
 
 // A size cell's tooltip: the bytes, then in KB, MB, GB and TB as far as the size reaches.
 function sizeLines(n) {
@@ -553,7 +570,15 @@ function columnCell(c, k, x, sorted) {
   cell.style.width = `${c.width}px`;
   const title = c.id === 'scm' ? scmHint(x) : sizeTitle(c, x);
   if (title) cell.title = title;
+  markShort(cell, c, x);
   return cell;
+}
+
+// A size cell given its short text for shortenSizes (setting sizeFormat 'fit').
+function markShort(cell, c, x) {
+  const n = settings?.sizeFormat === 'fit' ? sizeNumber(c, x) : null;
+  if (n != null) cell.dataset.short = formatSize(n);
+  else delete cell.dataset.short;
 }
 
 // A Source control cell's hint (plan 50 3.1): the system and the words, "SVN: Modified, locked".
@@ -584,7 +609,9 @@ function sizeCellsAgain(v) {
     if (!x || !cell) continue;
     cell.textContent = columnText(x, 'size');
     cell.title = sizeTitle(cols[k], x);
+    markShort(cell, cols[k], x);
   }
+  shortenSizes(v.rows);
 }
 
 // ---------- Folder sizes (plan 37) ----------
