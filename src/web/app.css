@@ -1394,7 +1394,7 @@ body[data-focus-away] :is(.row, .tile).selected.focused {
   text-align: right;
 }
 
-/* A column group (docs/plans/55-PLAN-tree-column.md 3.2): one cell, its columns one after the other without the cell's
+/* A column group (docs/plans/executed/55-PLAN-tree-column.md 3.2): one cell, its columns one after the other without the cell's
    padding (the between parts are the room between them), the last one taking the rest and cut with "..."; Tree as wide
    as its row's indent and expander. */
 .row .cell.group-cell {
@@ -1567,7 +1567,7 @@ dialog.pick-column { width: 26em; }
    column's outlined in the warning colour. */
 .cs-showname { flex: 1; min-width: 6em; }
 .cs-showname.cs-dup { outline: 2px solid var(--warning, #c90); outline-offset: -1px; }
-/* Column groups in Manage sets (docs/plans/55-PLAN-tree-column.md 3.5): a group's line a little set off, its columns under
+/* Column groups in Manage sets (docs/plans/executed/55-PLAN-tree-column.md 3.5): a group's line a little set off, its columns under
    it indented with a line at their left; Tree's grip only a mark (it does not move); the group a column is in, and the
    text between, short boxes. */
 .cs-grouprow > .cs-body > .cs-line:first-child .cs-title { font-weight: 600; }

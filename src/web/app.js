@@ -1596,7 +1596,7 @@ class TreeView {
     const fontPx = this.fontPx();
     const drawn = shownWidths(this);   // Give way applied (columns.js)
     if (this.drawnWidths !== undefined && drawn.join() !== this.drawnWidths) this.drawHeader();
-    // Each column shown, or a column group with its columns (docs/plans/55-PLAN-tree-column.md 3.2), at its width.
+    // Each column shown, or a column group with its columns (docs/plans/executed/55-PLAN-tree-column.md 3.2), at its width.
     const cols = viewSlots(this).map((c, k) => ({ ...columnInfo(c.id), ...(isColumnGroup(c) ? { parts: c.parts, label: c.label } : {}), width: drawn[k] * fontPx }));
     const inside = cols.map(c => c.parts ? groupLayout(this, c, c.width, fontPx) : null);
     const flatShown = shownColumns(this.cols).filter(c => !isColumnGroup(c));
@@ -1625,7 +1625,7 @@ class TreeView {
       if (this.qaDrop?.node === n) row.classList.add({ before: 'qa-drop-before', after: 'qa-drop-after', into: 'qa-drop-into' }[this.qaDrop.where]);
       row.style.top = `${i * RowHeight}px`;
       row.dataset.index = i;
-      // What marks the node's place in the tree is the Tree column's (docs/plans/55-PLAN-tree-column.md 3.1): its indent,
+      // What marks the node's place in the tree is the Tree column's (docs/plans/executed/55-PLAN-tree-column.md 3.1): its indent,
       // expander and lines; the columns after it in its group follow it. Its icon is the Icon column's
       // (docs/plans/executed/54-PLAN-icon-column.md); a link's mark after the name.
       let treeCell = null;

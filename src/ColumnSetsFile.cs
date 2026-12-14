@@ -138,7 +138,7 @@ static class ColumnSetsFile
                 // The name as shown (docs/plans/executed/53-PLAN-column-shown-names.md 3.1): kept trimmed, none when empty.
                 if (col["label"]?.GetValueKind() == JsonValueKind.String && col["label"]!.GetValue<string>().Trim() is { Length: > 0 } label)
                     c["label"] = label;
-                // A column group and its columns (docs/plans/55-PLAN-tree-column.md 3.2, 3.4): the group's kind; a column's
+                // A column group and its columns (docs/plans/executed/55-PLAN-tree-column.md 3.2, 3.4): the group's kind; a column's
                 // group and what comes before it in there. Checked against the groups below.
                 if (col["kind"]?.GetValueKind() == JsonValueKind.String && col["kind"]!.GetValue<string>() == "group" && IsGroupId(c["id"]!.GetValue<string>()))
                     c["kind"] = "group";
@@ -196,7 +196,7 @@ static class ColumnSetsFile
     public static bool IsGroupId(string id) => id.Length > 5 && id.StartsWith("group", StringComparison.Ordinal) && int.TryParse(id[5..], out _);
 
     /// <summary>
-    /// The Tree column and the column groups made right (docs/plans/55-PLAN-tree-column.md 3.1, 3.2, 3.6; as columns.js
+    /// The Tree column and the column groups made right (docs/plans/executed/55-PLAN-tree-column.md 3.1, 3.2, 3.6; as columns.js
     /// withTreeGroup): a column in a group that is not there is in none; a group holds no group. Without Tree (a set of
     /// before it): a group first holding Tree, Icon and, when it followed Icon, Name, with Name's width, Fit, minimum,
     /// maximum, Give way and name as shown, so a tree looks as it did. With it: shown, and first, or first in the first

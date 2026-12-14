@@ -7,7 +7,7 @@
 
 // Width in em of the pane font; kind for alignment, formatting and sorting.
 const OwnColumns = [
-  // A tree's structure, a row's indent, lines and expander (docs/plans/55-PLAN-tree-column.md 3.1): no value, no title, no
+  // A tree's structure, a row's indent, lines and expander (docs/plans/executed/55-PLAN-tree-column.md 3.1): no value, no title, no
   // sort; always shown, at the start; only a tree pane draws it.
   { id: 'tree', title: 'Tree', kind: 'tree', width: 3 },
   // The item's icon and nothing else (docs/plans/executed/54-PLAN-icon-column.md 3.1): no value, no title in the header, no sort.
@@ -128,7 +128,7 @@ function shownWidths(view) {
   return room > 0 ? giveWayWidths(cols, widths, room, view.resizing) : widths;
 }
 
-// ---------- Column groups (docs/plans/55-PLAN-tree-column.md 3.2 - 3.4) ----------
+// ---------- Column groups (docs/plans/executed/55-PLAN-tree-column.md 3.2 - 3.4) ----------
 
 // A column group: an entry of a set's columns, { id: 'group1', kind: 'group', width, fit, min, max, giveWay, label,
 // hidden, showWhen }, its columns after it in the same list, each with `in` its id (one level). A column in a group,
@@ -235,6 +235,52 @@ function withTreeGroup(cols) {
   if (name) parts.push(Object.assign(name, { in: id, between: 'space', betweenSpace: 0 }));
   list.splice(0, list.length, group, ...parts, ...list.filter(c => !parts.includes(c)));
   return cols;
+}
+
+// A column or group (`col`, with its columns) moved before `before` (null: to the end) in a set's columns, Tree kept at
+// the start (plan 55 3.1, 6.x). Tree alone at the start stays so: nothing goes before it. Tree in the first group: that
+// group moved elsewhere, or another put first, Tree leaves it and joins what is first then: the first column of that
+// group, or with that column a new group (its width, Fit, minimum, maximum, Give way and name as shown); the column after
+// Tree there gets what came between Tree and the column after it before. A group left empty goes. In place.
+function placeColumn(list, col, before) {
+  const tree = list.find(c => c.id === 'tree');
+  const group = tree?.in ? list.find(c => c.id === tree.in) : null;
+  const block = list.filter(c => c !== tree && (c === col || isColumnGroup(col) && c.in === col.id));
+  const atFront = !!group && (before === group || before === tree);
+  if (!group || (col !== group && !atFront)) {
+    if (tree && before === tree) before = list[list.indexOf(tree) + 1] ?? null;
+    if (block.includes(before)) return list;
+    for (const c of block) list.splice(list.indexOf(c), 1);
+    list.splice(before ? list.indexOf(before) : list.length, 0, ...block);
+    return list;
+  }
+  const BetweenKeys = ['between', 'betweenSpace', 'betweenText', 'betweenColour'];
+  const after = list.find(c => c.in === group.id && c !== tree);
+  const between = Object.fromEntries(BetweenKeys.filter(k => after?.[k] !== undefined).map(k => [k, after[k]]));
+  for (const c of [tree, ...block]) list.splice(list.indexOf(c), 1);
+  delete tree.in;
+  if (col !== group && !list.some(c => c.in === group.id)) list.splice(list.indexOf(group), 1);
+  list.splice(atFront ? 0 : before && list.includes(before) ? list.indexOf(before) : list.length, 0, ...block);
+  if (col === group && !list.some(c => c.in === group.id)) list.splice(list.indexOf(group), 1);
+  // Tree joins what is first now.
+  let first = list[0];
+  if (!first) { list.push(tree); return list; }
+  if (!isColumnGroup(first)) {
+    const made = { id: freeGroupId(list), kind: 'group', width: first.width ?? columnInfo(first.id).width, fit: fitOf(first) };
+    for (const k of ['min', 'max', 'giveWay']) if (first[k] != null) made[k] = first[k];
+    made.label = first.label ?? columnInfo(first.id).title;
+    delete first.label;
+    first.in = made.id;
+    list.unshift(made);
+    first = made;
+  }
+  const second = list.find(c => c.in === first.id);
+  list.splice(1, 0, Object.assign(tree, { in: first.id }));
+  if (second) {
+    for (const k of BetweenKeys) delete second[k];
+    Object.assign(second, Object.keys(between).length ? between : { between: 'space', betweenSpace: BetweenSpaceDefault });
+  }
+  return list;
 }
 
 // Text in natural order (file2 before file10), case not counting.
@@ -890,8 +936,6 @@ function moveColumn(view, col, e, sortId = col.id) {
   let moved = false;
   const cells = [...view.colhead.querySelectorAll('.colcell')], shown = viewSlots(view);
   const mine = cells[shown.findIndex(s => s.id === col.id)];
-  // Tree stays at the start (plan 55 3.1): the column or group holding it does not move, and none goes before it.
-  const fixed = s => s.id === 'tree' || !!s.parts?.some(p => p.id === 'tree');
   const move = m => {
     if (!moved && Math.abs(m.clientX - startX) < 5) return;
     moved = true;
@@ -909,16 +953,13 @@ function moveColumn(view, col, e, sortId = col.id) {
       return sort ? sortChanged(view, sort) : openSortWindow(view, sortId);
     }
     // The place: before the first title whose middle is right of the mouse; any column anywhere, the name too (plan
-    // 28 3.3), a group with its columns; not before Tree's. Hidden columns keep their place among the others.
-    if (fixed(shown.find(s => s.id === col.id) ?? col)) return;
-    let to = cells.findIndex(c => { const r = c.getBoundingClientRect(); return m.clientX < r.left + r.width / 2; });
-    if (to === 0 && fixed(shown[0])) to = shown.length > 1 ? 1 : -1;
+    // 28 3.3), a group with its columns, Tree kept at the start (placeColumn). Hidden columns keep their place among
+    // the others. Tree alone never moves.
+    if (col.id === 'tree') return;
+    const to = cells.findIndex(c => { const r = c.getBoundingClientRect(); return m.clientX < r.left + r.width / 2; });
     const before = to < 0 ? null : view.cols.columns.find(c => c.id === shown[to].id);
     if (before === col) return;
-    const all = view.cols.columns;
-    const block = all.filter(c => c === col || isColumnGroup(col) && c.in === col.id);
-    for (const c of block) all.splice(all.indexOf(c), 1);
-    all.splice(before ? all.indexOf(before) : all.length, 0, ...block);
+    placeColumn(view.cols.columns, col, before);
     view.columnsChanged();
   };
   addEventListener('mousemove', move);

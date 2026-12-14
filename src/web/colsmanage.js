@@ -28,7 +28,7 @@ let refocus = false;     // a Show when changed by keyboard: its combo box focus
 
 const PaneEntry = ':pane';
 const manageEl = document.getElementById('manage');
-// Column groups (docs/plans/55-PLAN-tree-column.md 3.2, 3.5): an entry { id: 'group1', kind: 'group', ... }, its
+// Column groups (docs/plans/executed/55-PLAN-tree-column.md 3.2, 3.5): an entry { id: 'group1', kind: 'group', ... }, its
 // columns after it with `in` its id (as columns.js keeps them).
 const isGroupEntry = c => c?.kind === 'group';
 const GroupSpaceDefault = 0.3;   // em, as columns.js BetweenSpaceDefault

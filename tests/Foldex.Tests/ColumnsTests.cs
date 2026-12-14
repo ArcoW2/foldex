@@ -31,7 +31,7 @@ public class ColumnsTests : IDisposable
         var r = ColumnSetsFile.Load(dir, Shipped);
         Assert.Empty(r["problems"]!.AsArray());
         Assert.Equal(["Generic", "Folder tree", "Dates", "Pictures", "Music", "Films", "Documents", "Source control"], Names(r));
-        // A group first with Tree, Icon and Name (docs/plans/55-PLAN-tree-column.md 3.6).
+        // A group first with Tree, Icon and Name (docs/plans/executed/55-PLAN-tree-column.md 3.6).
         Assert.Equal(["group1", "tree", "icon", "name"], r["sets"]![0]!["columns"]!.AsArray().Take(4).Select(c => c!["id"]!.GetValue<string>()));
         Assert.Equal("group1", r["sets"]![0]!["columns"]![3]!["in"]!.GetValue<string>());
     }
@@ -126,7 +126,7 @@ public class ColumnsTests : IDisposable
             """[false,["name","ext","System.Photo.DateTaken","size","type"]],[true,["name","size","type"]]]""", r);
     }
 
-    // Column groups (docs/plans/55-PLAN-tree-column.md 3.2, 3.6, 3.9): what a pane draws (a group with its shown columns,
+    // Column groups (docs/plans/executed/55-PLAN-tree-column.md 3.2, 3.6, 3.9): what a pane draws (a group with its shown columns,
     // one hidden left out, a group with none left out, Tree left out of a list); the page's migration as the host's; Tree
     // put back at the start.
     [Fact]
@@ -147,6 +147,30 @@ public class ColumnsTests : IDisposable
             """[{"id":"group1","kind":"group","width":30,"fit":"both","label":"File"},{"id":"tree","width":3,"in":"group1"},""" +
             """{"id":"icon","width":2,"in":"group1","between":"space","betweenSpace":0},{"id":"name","width":30,"fit":"both","in":"group1","between":"space","betweenSpace":0},{"id":"size"}],""" +
             """["tree","size"]]""", r.GetRawText());
+    }
+
+    // Moving a column with Tree in the first group (plan 55 6.x): that group moved, Tree joins what is first then (a new
+    // group with a plain column, the between kept); another put first takes Tree; Tree alone stays alone at the start.
+    [Fact]
+    public void MovingTheGroupWithTreeOrPuttingAColumnFirstKeepsTreeAtTheStart()
+    {
+        var r = Run("""
+            (() => {
+              const show = list => list.map(c => c.kind === 'group' ? `[${c.id}${c.label ? ':' + c.label : ''}` : c.id + (c.in ? '' : ']') + (c.between ? `/${c.between}${c.betweenText ?? c.betweenSpace ?? ''}` : '')).join(' ');
+              const set = () => [{ id: 'group1', kind: 'group', label: 'Name' }, { id: 'tree', in: 'group1' }, { id: 'icon', in: 'group1', between: 'text', betweenText: '|' },
+                { id: 'name', in: 'group1', between: 'space', betweenSpace: 0 }, { id: 'size', width: 8 }, { id: 'group2', kind: 'group' }, { id: 'ext', in: 'group2' }, { id: 'type', in: 'group2', between: 'space', betweenSpace: 1 }];
+              const a = set(); placeColumn(a, a[0], null);                       // the group with Tree to the end
+              const b = set(); placeColumn(b, b[5], b[0]);                       // group2 first
+              const c = set(); placeColumn(c, c[4], c[0]);                       // size first
+              const d = [{ id: 'tree' }, { id: 'name' }, { id: 'size' }]; placeColumn(d, d[2], d[0]);   // Tree alone: size after it
+              return [show(a), show(b), show(c), show(d)];
+            })()
+            """);
+        Assert.Equal(string.Join(",",
+            """["[group3:Size tree size/text| [group2 ext type/space1 [group1:Name icon/text| name/space0" """.Trim(),
+            """ "[group2 tree ext/text| type/space1 [group1:Name icon/text| name/space0 size]" """.Trim(),
+            """ "[group3:Size tree size/text| [group1:Name icon/text| name/space0 [group2 ext type/space1" """.Trim(),
+            """ "tree] size] name]"] """.Trim()), r.GetRawText());
     }
 
     // The Icon column (docs/plans/executed/54-PLAN-icon-column.md 3.2): a set without it gets it first, shown; a set with it, hidden

@@ -1,9 +1,10 @@
 # Plan 55: The tree as a column of its own, and column groups that hold columns
 
-Status: partly executed; see Status.
+Status: executed.
 
 - 2026-12-13: draft.
 - 2026-12-13: partly executed: everything but the checks by hand.
+- 2026-12-14: executed.
 
 Builds on the Icon column (`docs/plans/executed/54-PLAN-icon-column.md`: the icon a column of its own; a tree's
 indent, lines and expander kept at the start of the first column, `TreeView.treeLead`), the tree in a list's columns
@@ -50,12 +51,13 @@ group first holding Tree, Icon and Name, so a tree pane looks as now.
 | Colouring | Per column as now; the place `tree` (its lines and expander too); the between part; the sample in Manage colouring | 3.8; 6.5 |
 | List panes | Tree left out; the group draws the rest | 3.9; 6.2 |
 | Tests | Host and page: old sets get the group; slots of a set; the column set tests with it | 3.10; 6.6 |
+| Moving with Tree | The group with Tree moved, or a column put first: Tree joins what is first then | 6.2 |
+| Checks by hand | A text between and each between colour (by the user) | 3.10; 6.6 |
 
 ### Not yet built
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
-| Checks by hand | A text between and each between colour; Fit of a group after expanding a deep folder; a colouring for Tree | -- | 3.10; 6.6 |
 
 ## 3. Details
 
@@ -200,6 +202,13 @@ the rest (`.last-part`, cut with "..."), the between parts as spans. Header: the
 columns' names each in a `.colpart` span; a click on one sorts by it, elsewhere by the group's first column with a
 value. Fit of a group: the widest row of the whole cell. A drag moves the group with its columns.
 
+Moving with Tree at the start (`placeColumn`, asked for after the build): Tree alone at the start stays there; a column
+dropped before it goes right after it. Tree in the first group: that group can be dragged elsewhere too, and a column or
+group can be dropped first; either way Tree leaves its group (an empty one goes) and joins what is first then: as the
+first column of a group, or with a plain column in a new group (that column's width, Fit, minimum, maximum, Give way
+and name as shown). The column after Tree there gets the Between that the column after Tree had in the old group.
+Tree itself is not dragged in a pane's header.
+
 A column's name as shown counts only outside a group: a group's header shows the group's own name as shown (none when
 it holds only Tree and Icon), never its columns' names, and a click on it sorts by its first column with a value.
 
@@ -254,6 +263,7 @@ none shown left out, Tree left out of a list, the page's migration, Tree put bac
 expect the group first. The full suite passes. In a debug copy (scratch data): a tree pane with icons and names
 indented by depth under one header Name, its lines and expanders as before; a list pane with icon and name under Name;
 Manage sets showing the group with Tree, Icon and Name under it and Between for Icon and Name, one grip per column;
-Size dragged (CDP mouse events) among the group's columns went into it, dragged to the end out of it. Not checked by hand:
-see Status.
+Size dragged (CDP mouse events) among the group's columns went into it, dragged to the end out of it. Checked by hand
+by the user: a text between and the between colours. `ColumnsTests.MovingTheGroupWithTreeOrPuttingAColumnFirstKeepsTreeAtTheStart`:
+the group with Tree moved to the end, another group put first, a plain column put first, and Tree alone.
 
