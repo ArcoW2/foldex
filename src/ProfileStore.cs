@@ -33,7 +33,7 @@ sealed class ProfileStore
         public bool WasOpen;             // open when Foldex last ended (3.3)
         public bool Deleted;             // its folder goes once its process has ended (3.6)
         /// <summary>Per virtual desktop, when its last window there was closed by hand: a start on that desktop opens the
-        /// profile closed there last (docs/plans/49-PLAN-background-and-tray.md 3.1).</summary>
+        /// profile closed there last (docs/plans/executed/49-PLAN-background-and-tray.md 3.1).</summary>
         public Dictionary<string, DateTime> ClosedOn = [];
 
         public bool Locked => Hash is not null;

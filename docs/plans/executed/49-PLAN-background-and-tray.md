@@ -1,12 +1,13 @@
 # Plan 49: Foldex in the background: started with Windows, a tray icon, little memory while waiting
 
-Status: partly executed; see Status.
+Status: executed; see Status and As built.
 
 - 2026-12-12: draft.
 - 2026-12-13: partly executed: keep running, start with Windows, the tray icon, Exit, the background memory.
 - 2026-12-13: partly executed: a window kept ready; read ahead going on without a window.
 - 2026-12-14: partly executed: the tray's projects and Settings, macros and a list that follows in Exit's warning,
   Windows' Startup apps state; checked by hand by the user.
+- 2026-12-14: executed.
 
 Builds on closing during a file operation (`docs/plans/02-PLAN-ui-technology.md` 3.9: the last window closes its
 project, the process waits in the background), the folder cache and its budget (`docs/plans/executed/24-PLAN-folder-cache.md`,
@@ -55,12 +56,12 @@ the cache grows again once a window opens.
 | Exit: the list follows | Work that ends while the warning is open taken off its list | 3.4; 6.4 |
 | Startup apps state | Windows' Startup apps switch (`StartupApproved\Run`) said with the setting | 3.2; 6.2 |
 | Checks by hand | The tray icon and its menu with two profiles; the warning; a log-on with Start with Windows (by the user) | 3.8 |
+| Measured | The memory over days of use on the user's own data, two profiles (by the user) | 3.5; 6.5 |
 
 ### Not yet built
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
-| Measured | The memory without a window over a day, with and without a window kept ready; a start on the user's own data | -- | 3.1; 3.5; 6.7 |
 
 ## 3. Details
 
@@ -76,8 +77,7 @@ operations).
 
 What a start then saves and what it does not: the process start, .NET, reading the settings and the projects, and the
 folders cached; without a window kept ready, a window's WebView2 is still made anew (its page and its own processes),
-as it is for a second window now [not yet measured: a start with and without a process running, with and without a
-window kept ready].
+as it is for a second window now (a start with and without a window kept ready measured: 6.7).
 
 Ended by Windows (log-off, shutdown) the process ends as now; its projects were closed already.
 
@@ -152,8 +152,7 @@ Without a window Foldex uses memory for:
 - WebView2: no window, no WebView2 processes [not yet checked that they all end when the last controller is closed],
   except the window kept ready (3.7).
 
-Measured before and after (Task Manager's memory of Foldex and its WebView2 processes, with no window, after a day's
-use; with and without a window kept ready): [not yet measured]. Windows saying memory is short (`lowMemory`, as now)
+Measured: see 6.5. Windows saying memory is short (`lowMemory`, as now)
 still lets the cache go entirely, and the window kept ready with it (3.7).
 
 ### 3.6 Profiles
@@ -170,7 +169,7 @@ A setting, `keepWindowReady` (Settings, App, Start; off; only with `keepRunning`
 window is kept made and hidden, its WebView2 and page loaded, no project in it. A start of Foldex shows it with the
 project closed last on that desktop, then makes the next hidden window behind it (after the shown one is ready, so it
 does not slow the start). Per profile: each running profile its own. It costs the memory of one window and its WebView2
-processes while waiting [not yet measured, 3.5]. It is no window to the user: it is not in the taskbar or Alt+Tab, not
+processes while waiting (measured: 6.5). It is no window to the user: it is not in the taskbar or Alt+Tab, not
 counted as the last window (closing the last shown window still means the process runs without a window, 3.1, and
 3.5's cut applies), and the tray's Exit closes it without asking.
 
@@ -275,7 +274,14 @@ collection, `SetProcessWorkingSetSize(-1, -1)`. Read ahead goes on (`ConfigureCa
 started with Windows it starts at once); it reads only while the cache has room (`FolderCache.Room`), so within the
 background budget. A window opening (`Open`) sets the normal budget again. One sample in a debug copy (Task Manager's working set by
 `Get-Process`, the Foldex process only, a few folders read): 121 MB with a window, 63 MB four seconds after the last
-window closed; the WebView2 processes not counted. Not measured over a day: see Status.
+window closed; the WebView2 processes not counted.
+
+On the user's own data, by the user (2026-12-14, published Foldex, two profiles running): the memory stays at around
+700 to 800 MB in all over days of use, one part around 250 to 300 MB, the other around 450 to 500 MB. The two parts
+are the two profiles' processes, each with its own WebView2: read the same day by `Get-Process` (private bytes of
+Foldex.exe; working set of its WebView2 browser process, its child processes not counted): `--profile 0` (Default,
+no window shown) 290 MB, its WebView2 browser 123 MB (so a window kept ready); `--profile 2` (a window open) 482 MB,
+its WebView2 browser 113 MB.
 
 ### 6.6 Tests
 

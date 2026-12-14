@@ -127,7 +127,7 @@ static class SettingsFile
 
     public static string DefaultsPath => Path.Combine(AppHost.DefaultsDir, Name);
 
-    /// <summary>The settings of every profile, not of one (docs/plans/49-PLAN-background-and-tray.md 3.2): how Foldex
+    /// <summary>The settings of every profile, not of one (docs/plans/executed/49-PLAN-background-and-tray.md 3.2): how Foldex
     /// runs and starts. Kept in the top data folder's settings.json (Default's), whichever profile sets or reads them.</summary>
     public static readonly string[] Shared = ["keepRunning", "startWithWindows", "keepWindowReady"];
 

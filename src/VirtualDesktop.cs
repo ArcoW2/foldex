@@ -36,7 +36,7 @@ static class VirtualDesktop
     }
 
     /// <summary>The desktop shown now, for a process without a window yet (a start of Foldex choosing a profile,
-    /// docs/plans/49-PLAN-background-and-tray.md 3.1): what Explorer keeps in the registry (Windows 11; Windows 10 under
+    /// docs/plans/executed/49-PLAN-background-and-tray.md 3.1): what Explorer keeps in the registry (Windows 11; Windows 10 under
     /// SessionInfo); null when it is not there.</summary>
     public static string? Current()
     {

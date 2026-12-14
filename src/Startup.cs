@@ -3,7 +3,7 @@ using Microsoft.Win32;
 namespace Foldex;
 
 /// <summary>
-/// Start with Windows (docs/plans/49-PLAN-background-and-tray.md 3.2): the user's Run entry `Foldex`, "&lt;Foldex.exe&gt;"
+/// Start with Windows (docs/plans/executed/49-PLAN-background-and-tray.md 3.2): the user's Run entry `Foldex`, "&lt;Foldex.exe&gt;"
 /// --background, written while the setting startWithWindows is on (and again when the exe moved), removed when it is off.
 /// </summary>
 static class Startup

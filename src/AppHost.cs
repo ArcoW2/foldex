@@ -125,7 +125,7 @@ sealed class AppHost : ApplicationContext
     {
         var values = SettingsFile.Load(DataDir)["values"];
         var mb = Math.Clamp(values?["folderCacheMB"]?.GetValue<double>() ?? 256, 16, 4096);
-        // In the background (docs/plans/49-PLAN-background-and-tray.md 3.1, 3.2, 3.5): kept running, started with Windows,
+        // In the background (docs/plans/executed/49-PLAN-background-and-tray.md 3.1, 3.2, 3.5): kept running, started with Windows,
         // and without a window a budget of its own, no larger than the normal one.
         StartWithWindows = values?["startWithWindows"]?.GetValue<bool>() == true;
         KeepRunning = StartWithWindows || values?["keepRunning"]?.GetValue<bool>() == true;
@@ -563,7 +563,7 @@ sealed class AppHost : ApplicationContext
         return w;
     }
 
-    // ---------- A window kept ready (docs/plans/49-PLAN-background-and-tray.md 3.7) ----------
+    // ---------- A window kept ready (docs/plans/executed/49-PLAN-background-and-tray.md 3.7) ----------
 
     /// <summary>The setting keepWindowReady, only with keepRunning on.</summary>
     public bool KeepWindowReady { get; private set; }
@@ -737,7 +737,7 @@ sealed class AppHost : ApplicationContext
         }
     }
 
-    // ---------- In the background (docs/plans/49-PLAN-background-and-tray.md) ----------
+    // ---------- In the background (docs/plans/executed/49-PLAN-background-and-tray.md) ----------
 
     // Without a window (3.5): the cache cut to its background budget, read ahead paused, what .NET keeps given back to
     // Windows. A window opening (Open) sets the normal budget again.

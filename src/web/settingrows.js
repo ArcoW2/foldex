@@ -50,7 +50,7 @@ const SETTING_ROWS = [
     hint: 'How far right of the mouse pointer a hint shows, so the pointer does not cover it; below 0: to the left.' },
   { tab: 'App', group: 'Hints', name: 'hintOffsetY', kind: 'range', range: [-100, 100, 1], unit: 'px', title: 'Hint offset down',
     hint: 'How far below the mouse pointer a hint shows; below 0: above it.' },
-  // In the background (docs/plans/49-PLAN-background-and-tray.md 3.1, 3.2, 3.5).
+  // In the background (docs/plans/executed/49-PLAN-background-and-tray.md 3.1, 3.2, 3.5).
   { tab: 'App', group: 'Start', name: 'keepRunning', kind: 'toggle', title: 'Keep running without a window',
     hint: 'Independent of profiles: one value, whichever profile sets it. Closing the last window closes its project, but Foldex keeps running in the background, so the next start opens at once. Exit Foldex in the tray icon ends it.' },
   { tab: 'App', group: 'Start', name: 'startWithWindows', kind: 'toggle', title: 'Start with Windows',

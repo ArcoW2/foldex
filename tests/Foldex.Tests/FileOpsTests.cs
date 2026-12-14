@@ -29,7 +29,7 @@ public class FileOpsTests
         finally { Directory.Delete(dir, true); }
     }
 
-    // Exit stops a copy running (docs/plans/49-PLAN-background-and-tray.md 3.4): the next item is refused, Windows ends it
+    // Exit stops a copy running (docs/plans/executed/49-PLAN-background-and-tray.md 3.4): the next item is refused, Windows ends it
     // there, aborted as by its own Cancel; what was copied stays.
     [Fact]
     public async Task ACopyRunningIsStoppedByCancelAll()

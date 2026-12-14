@@ -20,7 +20,7 @@ sealed class FileOps
         public uint Done { get; set; }
         public bool Finished { get; set; }
         public bool Aborted { get; set; }
-        /// <summary>Stopped from Foldex (Exit, docs/plans/49-PLAN-background-and-tray.md 3.4): the next item it comes to is
+        /// <summary>Stopped from Foldex (Exit, docs/plans/executed/49-PLAN-background-and-tray.md 3.4): the next item it comes to is
         /// refused, so Windows ends the operation there, as its own Cancel does.</summary>
         public volatile bool CancelAsked;
         public string? Error { get; set; }

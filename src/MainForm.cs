@@ -172,7 +172,7 @@ sealed class MainForm : Form
     }
 
     // The page only once the window is on its desktop and in its project: which layout it gets depends on that. A
-    // window kept ready (docs/plans/49-PLAN-background-and-tray.md 3.7) has its page loaded already: it gets its hello
+    // window kept ready (docs/plans/executed/49-PLAN-background-and-tray.md 3.7) has its page loaded already: it gets its hello
     // now, or when it says it is ready.
     protected override async void OnShown(EventArgs e)
     {
@@ -549,7 +549,7 @@ sealed class MainForm : Form
             case "helperEnd":
                 app.Elevated.End();
                 break;
-            case "appExit":   // Exit (docs/plans/49-PLAN-background-and-tray.md 3.4)
+            case "appExit":   // Exit (docs/plans/executed/49-PLAN-background-and-tray.md 3.4)
                 app.Exit(this);
                 break;
             case "helperState":

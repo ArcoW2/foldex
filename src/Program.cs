@@ -26,7 +26,7 @@ static class Program
         }
         ApplicationConfiguration.Initialize();
         var (profileArg, afterProfile) = ParseProfile(args);
-        // Started with Windows (docs/plans/49-PLAN-background-and-tray.md 3.2): in the background, no window.
+        // Started with Windows (docs/plans/executed/49-PLAN-background-and-tray.md 3.2): in the background, no window.
         var background = afterProfile.Contains(Startup.Switch);
         var (newWindow, rest) = ParseArgs([.. afterProfile.Where(a => a != Startup.Switch)]);
         var shift = newWindow || (Control.ModifierKeys & Keys.Shift) != 0;
@@ -49,7 +49,7 @@ static class Program
         }
         Environment.SetEnvironmentVariable(AppHost.ProfileVariable, profile.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
-        // Which profile a plain start goes to depends on the desktop shown now (docs/plans/49-PLAN-background-and-tray.md
+        // Which profile a plain start goes to depends on the desktop shown now (docs/plans/executed/49-PLAN-background-and-tray.md
         // 3.1): the one whose window there was in front last; with none there, the one whose last window there was
         // closed last (not one that never opens by itself). Another profile: shown or started, and this start is done.
         var chosenHere = false;
@@ -79,7 +79,7 @@ static class Program
         if (!owner)
         {
             if (background) return;   // running already: nothing to start
-            // Kept running (docs/plans/49-PLAN-background-and-tray.md 3.1): no profile has a window, so this start is
+            // Kept running (docs/plans/executed/49-PLAN-background-and-tray.md 3.1): no profile has a window, so this start is
             // as one while none runs: the profiles open at the last end come back, Default only as below.
             if (!chosenHere && profileArg is null && paths.Length == 0 && !shift && !store.Listed.Any(p => ProfileProcesses.HasWindows(p.Number)))
             {

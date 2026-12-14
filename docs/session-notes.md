@@ -4,7 +4,7 @@ Where the work stands, for the next session to pick up. Replaced, not added to, 
 
 ## 2026-12-12
 
-Next: plan 49, Foldex in the background (`docs/plans/49-PLAN-background-and-tray.md`, draft). Not to be built until
+Next: plan 49, Foldex in the background (`docs/plans/executed/49-PLAN-background-and-tray.md`, draft). Not to be built until
 asked. Three open questions wait for the user:
 
 1. The tray icon only while no window is open, or always while keep running is on.

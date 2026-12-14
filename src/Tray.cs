@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 namespace Foldex;
 
 /// <summary>
-/// The tray icon (docs/plans/49-PLAN-background-and-tray.md 3.3): one for every profile of this exe, shown by the process
+/// The tray icon (docs/plans/executed/49-PLAN-background-and-tray.md 3.3): one for every profile of this exe, shown by the process
 /// that holds the tray's mutex; when that one ends, another running profile takes it over (it tries now and then). Its
 /// menu, Windows' own, is made when it opens from the profiles with a window on the virtual desktop shown now: per
 /// profile New window and Exit (a submenu each when more than one is there), and Exit Foldex (every profile).

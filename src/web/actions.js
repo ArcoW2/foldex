@@ -387,7 +387,7 @@ action('item.takeOwnership', { title: 'Take ownership', hint: 'the selected item
   group: 'items', enabled: () => selectedIds().some(id => /^[A-Za-z]:\\|^\\\\/.test(id)), run: () => takeOwnership() });
 action('helper.end', { title: 'End administrator rights', hint: 'the elevated helper ended now: the next task that needs it asks Windows again',
   group: 'app', enabled: () => helperRunning, run: () => post({ op: 'helperEnd' }) });
-// Exit (docs/plans/49-PLAN-background-and-tray.md 3.4): this profile ends, its windows closed; with work running, asked first.
+// Exit (docs/plans/executed/49-PLAN-background-and-tray.md 3.4): this profile ends, its windows closed; with work running, asked first.
 action('app.exit', { title: 'Exit Foldex', hint: 'this profile ends, every window closed, also when it keeps running in the background; file operations running are stopped (asked first)',
   group: 'app', run: () => post({ op: 'appExit' }) });
 // Macros (docs/plans/executed/34-PLAN-macros.md 3.7; macros.js): one run by its id (each macro a variant, so F1 lists them with
