@@ -1103,6 +1103,11 @@ body[data-focus-away] :is(.row, .tile).selected.focused {
   background: color-mix(in srgb, var(--row-mark) 55%,
     color-mix(in srgb, color-mix(in srgb, var(--c-back) var(--c-back-i, 100%), var(--pane-base, var(--bg))) var(--pane-keep, 100%), var(--pane-to, white)));
 }
+/* Its text there: a colouring's text colour stays where a colouring's background lies under it (the cell's own or the
+   full line's); elsewhere the text is as on any hovered or selected item. */
+:is(.row, .tile):is(.selected, :hover) .cell.c-text:not(.c-back, .c-back *) { color: var(--column-text, var(--fg-dim)); }
+:is(.row, .tile):is(.selected, :hover) .cell.sorted.c-text:not(.c-back, .c-back *) { color: var(--sort-column-text, var(--fg-dim)); }
+:is(.row, .tile):is(.selected, :hover) :is(.name, .thumb-name).c-text:not(.c-back, .c-back *) { color: inherit; }
 
 .body:focus .row.focused {
   outline: 1px solid var(--accent);
