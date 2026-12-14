@@ -30,7 +30,7 @@ sealed class FolderSizes : IDisposable
     readonly Action<JsonObject> tell;
     readonly object gate = new();
     readonly Dictionary<string, Rec> recs = new(StringComparer.OrdinalIgnoreCase);
-    readonly Dictionary<string, FileSystemWatcher> watches = new(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string, RootWatch.Sub> watches = new(StringComparer.OrdinalIgnoreCase);
     readonly LinkedList<string> queue = new();
     // The queue's folders, for finding one in it at once (a folder holding tens of thousands of folders asked
     // about: not a search through the queue per folder).
@@ -305,26 +305,10 @@ sealed class FolderSizes : IDisposable
     {
         lock (gate)
             if (watches.Keys.Any(w => Under(folder, w))) return true;
-        FileSystemWatcher w;
-        try
-        {
-            w = new FileSystemWatcher(folder)
-            {
-                IncludeSubdirectories = true,
-                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Size,
-                InternalBufferSize = 64 * 1024,
-            };
-            w.Created += (_, e) => Changed(WatcherChangeTypes.Created, e.FullPath, null);
-            w.Changed += (_, e) => Changed(WatcherChangeTypes.Changed, e.FullPath, null);
-            w.Deleted += (_, e) => Changed(WatcherChangeTypes.Deleted, e.FullPath, null);
-            w.Renamed += (_, e) => Changed(WatcherChangeTypes.Renamed, e.FullPath, e.OldFullPath);
-            w.Error += (_, _) => Lost(folder, w);
-            w.EnableRaisingEvents = true;
-        }
-        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or PlatformNotSupportedException)
-        {
-            return false;
-        }
+        // From the drive's or share's root (RootWatch), so no folder here is held open (it could not be moved then).
+        RootWatch.Sub? w = null;
+        w = RootWatch.Watch(folder, true, Changed, _ => { if (w is not null) Lost(folder, w); });
+        if (w is null) return false;
         lock (gate)
         {
             foreach (var inner in watches.Where(p => Under(p.Key, folder)).ToList())
@@ -338,7 +322,7 @@ sealed class FolderSizes : IDisposable
     }
 
     // Changes lost (the watch's buffer ran over) or the watch broke: the folders counted under it counted again.
-    void Lost(string folder, FileSystemWatcher w)
+    void Lost(string folder, RootWatch.Sub w)
     {
         List<string> again;
         lock (gate)

@@ -177,6 +177,7 @@ sealed class AppHost : ApplicationContext
 
     public AppHost()
     {
+        Shell.RootWatch.Start();   // drives being ejected told on this thread, so the watches let go of them
         FileOps = new Shell.FileOps(op =>
         {
             foreach (var w in windows) w.Tell(new JsonObject { ["event"] = "fileOp", ["op"] = op.ToJson() });

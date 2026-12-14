@@ -42,6 +42,28 @@ public class FolderCacheTests : IDisposable
         Assert.Null(all.Entries.First(e => e!["name"]!.GetValue<string>() == "a.txt")!["subs"]);
     }
 
+    // Cached folders are watched from their drive's root (RootWatch), so none is held open: the folder above them can be
+    // moved (Windows refuses to move a folder while it or one under it is open), and a change after that is still seen.
+    [Fact]
+    public void ACachedFolderDoesNotKeepTheFolderAboveItFromBeingMoved()
+    {
+        using var cache = new FolderCache((_, _) => { });
+        var deeper = Path.Combine(dir, "sub", "deeper");
+        cache.List(Path.Combine(dir, "sub"), null, default, false, false);
+        cache.List(deeper, null, default, false, false);
+        Directory.Move(Path.Combine(dir, "sub"), Path.Combine(dir, "moved"));
+        Directory.Move(Path.Combine(dir, "moved"), Path.Combine(dir, "sub"));
+        cache.List(dir, null, default, false, false);
+        File.WriteAllText(Path.Combine(dir, "c.txt"), "c");
+        List<string> names = [];
+        for (var i = 0; i < 50 && !names.Contains("c.txt"); i++)
+        {
+            Thread.Sleep(50);
+            names = Names(cache.List(dir, null, default, false, false));
+        }
+        Assert.Contains("c.txt", names);
+    }
+
     // A cached folder deleted and made again under its name (git on a checkout): its old watch tells nothing more, so its
     // read is let go when its parent's watch sees it go; read anew, it has what is in it now. A pane showing it is told.
     [Fact]

@@ -34,7 +34,7 @@ sealed class FolderCache : IDisposable
         public bool Complete, Stale, Network;
         public string? Target;                       // a link that may not be listed itself: the folder read instead
         public TaskCompletionSource? Reading;        // the bare read under way (others wait for it)
-        public FileSystemWatcher? Watcher;
+        public RootWatch.Sub? Watcher;               // its watch, from its drive's or share's root (RootWatch)
         public readonly List<(WatcherChangeTypes Kind, string Path, string? OldPath)> Pending = [];
         public DateTime LastUsed = DateTime.UtcNow;
         public int Entries;                          // items with their entry worked out (for the memory count)
@@ -387,39 +387,25 @@ sealed class FolderCache : IDisposable
 
     // ---------- Kept current (3.4) ----------
 
-    FileSystemWatcher? Watch(Folder f)
+    // Watched from its drive's or share's root, so the folder itself is not held open (a folder held open, or one under
+    // it, cannot be moved or deleted to the Recycle Bin). Null: not watched (some shares): read again when next asked.
+    RootWatch.Sub? Watch(Folder f)
     {
-        try
+        RootWatch.Sub? sub = null;
+        sub = RootWatch.Watch(f.Path, false, (kind, path, old) => Changed(f, kind, path, old), overflow =>
         {
-            var w = new FileSystemWatcher(f.Path)
+            // Changes lost, or its folder gone: read again, under a new watch (Bare).
+            Diagnostics.Note("cache.watchError", "location", f.Path, "error", overflow ? "buffer ran over" : "folder gone or watch broke");
+            lock (gate)
             {
-                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size
-                    | NotifyFilters.Attributes | NotifyFilters.CreationTime,
-                InternalBufferSize = 64 * 1024,
-            };
-            w.Created += (_, e) => Changed(f, WatcherChangeTypes.Created, e.FullPath, null);
-            w.Changed += (_, e) => Changed(f, WatcherChangeTypes.Changed, e.FullPath, null);
-            w.Deleted += (_, e) => Changed(f, WatcherChangeTypes.Deleted, e.FullPath, null);
-            w.Renamed += (_, e) => Changed(f, WatcherChangeTypes.Renamed, e.FullPath, e.OldFullPath);
-            // Changes lost, or the watch broke (its folder gone): read again, under a new watch (Bare).
-            w.Error += (_, e) =>
-            {
-                Diagnostics.Note("cache.watchError", "location", f.Path, "error", e.GetException()?.Message);
-                lock (gate)
-                {
-                    f.Stale = true;
-                    if (f.Watcher == w) f.Watcher = null;
-                }
-                ThreadPool.QueueUserWorkItem(_ => w.Dispose());   // not from its own event
-                Tell(f.Path, null);
-            };
-            w.EnableRaisingEvents = true;
-            return w;
-        }
-        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or PlatformNotSupportedException)
-        {
-            return null;   // not watched (some shares): it is read again when next asked
-        }
+                if (sub is null || f.Watcher != sub) return;
+                f.Stale = true;
+                f.Watcher = null;
+            }
+            sub!.Dispose();
+            Tell(f.Path, null);
+        });
+        return sub;
     }
 
     void Changed(Folder f, WatcherChangeTypes kind, string path, string? old)
@@ -732,7 +718,7 @@ sealed class FolderCache : IDisposable
     /// <summary>For the tests: a folder's watch stopped without its read being let go, as a watch that missed changes.</summary>
     internal void Deafen(string location)
     {
-        lock (gate) if (folders.TryGetValue(Key(location), out var f)) f.Watcher!.EnableRaisingEvents = false;
+        lock (gate) if (folders.TryGetValue(Key(location), out var f)) f.Watcher!.Deaf = true;
     }
 
     /// <summary>The cache's state for a snapshot (plan 47 3.3): per folder whether it is complete, stale, being read,
