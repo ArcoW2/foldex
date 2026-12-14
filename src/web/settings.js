@@ -301,6 +301,16 @@ host.addEventListener('message', e => {
     return;
   }
   if (e.data.event === 'listers') return listersShown(e.data.list ?? []);
+  // Start with Windows on, but switched off in Windows' Startup apps (plan 49 3.2): said under its hint.
+  if (e.data.event === 'startupState') {
+    const row = rows.find(r => r.def.name === 'startWithWindows');
+    if (!row) return;
+    let note = row.el.querySelector('.st-now');
+    if (!note) row.el.querySelector('.st-text').append(note = Object.assign(document.createElement('div'), { className: 'st-hint st-now' }));
+    note.textContent = e.data.off ? 'Switched off in Windows\' Startup apps (Settings, Apps, Startup): Foldex does not start with Windows until it is switched on there.' : '';
+    note.hidden = !e.data.off || !look?.settings.values.startWithWindows;
+    return;
+  }
   if (e.data.event === 'columnSetNames') {
     setNames = e.data.names ?? [];
     if (look) show();
@@ -316,6 +326,7 @@ host.addEventListener('message', e => {
   systemDate = look.settings.systemDate ?? '';
   if (!rows.length) build();
   show();
+  post({ op: 'startupState' });
 });
 post({ op: 'ready' });
 post({ op: 'fonts' });

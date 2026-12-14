@@ -36,6 +36,10 @@ sealed class AskForm : Form
         public Point? Near { get; init; }
         /// <summary>A password box under the text (docs/plans/executed/41-PLAN-profiles.md 3.4): its characters hidden.</summary>
         public bool Secret { get; init; }
+        /// <summary>The text as it is now, asked twice a second while the question is open (plan 49 3.4: the work that
+        /// still runs); null: nothing left to ask about, answered with `LiveDone` by itself.</summary>
+        public Func<string?>? Live { get; init; }
+        public string? LiveDone { get; init; }
     }
 
     readonly List<ButtonBase> picks = [];
@@ -86,9 +90,28 @@ sealed class AskForm : Form
                 Text = q.Heading, UseMnemonic = false, AutoSize = true, MaximumSize = new Size(width, 0), ForeColor = accent,
                 Font = new Font(Font.FontFamily, Font.Size * 1.25f), Margin = new Padding(0, 0, 0, Font.Height / 2),
             });
-        // The text, then one empty line.
+        // The text, then one empty line; a live one follows what it says now.
         if (q.Text.Length > 0)
-            layout.Controls.Add(new Label { Text = q.Text, UseMnemonic = false, AutoSize = true, MaximumSize = new Size(width, 0), Margin = new Padding(0, 0, 0, Font.Height) });
+        {
+            var text = new Label { Text = q.Text, UseMnemonic = false, AutoSize = true, MaximumSize = new Size(width, 0), Margin = new Padding(0, 0, 0, Font.Height) };
+            layout.Controls.Add(text);
+            if (q.Live is { } live)
+            {
+                var poll = new System.Windows.Forms.Timer { Interval = 500 };
+                poll.Tick += (_, _) =>
+                {
+                    if (live() is not { } now)
+                    {
+                        poll.Stop();
+                        answer = q.LiveDone;
+                        Close();
+                    }
+                    else if (now != text.Text) text.Text = now;
+                };
+                Shown += (_, _) => poll.Start();
+                FormClosed += (_, _) => poll.Dispose();
+            }
+        }
         if (q.Secret)
         {
             secret = new TextBox

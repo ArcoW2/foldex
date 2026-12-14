@@ -5,6 +5,8 @@ Status: partly executed; see Status.
 - 2026-12-12: draft.
 - 2026-12-13: partly executed: keep running, start with Windows, the tray icon, Exit, the background memory.
 - 2026-12-13: partly executed: a window kept ready; read ahead going on without a window.
+- 2026-12-14: partly executed: the tray's projects and Settings, macros and a list that follows in Exit's warning,
+  Windows' Startup apps state; checked by hand by the user.
 
 Builds on closing during a file operation (`docs/plans/02-PLAN-ui-technology.md` 3.9: the last window closes its
 project, the process waits in the background), the folder cache and its budget (`docs/plans/executed/24-PLAN-folder-cache.md`,
@@ -47,18 +49,18 @@ the cache grows again once a window opens.
 | Background memory | The cache cut to `backgroundCacheMB`, read ahead going on within it, a full collection, the working set given back | 3.5; 6.5 |
 | Window kept ready | `keepWindowReady`; a hidden window, its page loaded and waiting for its hello, shown at a start; the next one made behind it | 3.7; 6.7 |
 | Tests | A copy running stopped by Exit's cancel; in a debug copy: kept running, a start opening a window in it, Exit, `--background` | 3.8; 6.6 |
+| Window kept ready: desktops | The window kept ready comes on the virtual desktop you are on (by the user) | 3.7; 6.7 |
+| Tray: more items | The projects closed last and Settings... per profile | 3.3; 6.3 |
+| Exit: macros | Running macros in the warning | 3.4; 6.4 |
+| Exit: the list follows | Work that ends while the warning is open taken off its list | 3.4; 6.4 |
+| Startup apps state | Windows' Startup apps switch (`StartupApproved\Run`) said with the setting | 3.2; 6.2 |
+| Checks by hand | The tray icon and its menu with two profiles; the warning; a log-on with Start with Windows (by the user) | 3.8 |
 
 ### Not yet built
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
-| Window kept ready: desktops | Checked by hand that the window kept ready comes on the virtual desktop you are on | -- | 3.7; 6.7 |
-| Tray: more items | The projects closed last and Settings... per profile | -- | 3.3 |
-| Exit: macros | Running macros in the warning (they run in the windows' pages; they end with them now) | -- | 3.4; 6.4 |
-| Exit: the list follows | Work that ends while the warning is open taken off its list | -- | 3.4 |
-| Startup apps state | Windows' Startup apps switch (`StartupApproved\Run`) shown with the setting | -- | 3.2 |
 | Measured | The memory without a window over a day, with and without a window kept ready; a start on the user's own data | -- | 3.1; 3.5; 6.7 |
-| Checks by hand | The tray icon and its menu with two profiles; the warning with a copy running; a log-on with Start with Windows | -- | 3.8 |
 
 ## 3. Details
 
@@ -236,26 +238,35 @@ shares the data folder and would take the published Foldex's place). The Start s
 them there, and a change is told to the other profiles running (pipe `op` `settings`: they read the settings again).
 `--background`
 (Program): no window; a process running already makes it end; a profile with a password does not start; Default starts
-the profiles open at the end the same way.
+the profiles open at the end the same way. Windows' Startup apps: `Startup.SwitchedOffByWindows` reads
+`StartupApproved\Run`'s value `Foldex` (first byte odd: switched off); the Settings page asks it (`op` `startupState`)
+and, with the setting on, says under its hint that Foldex does not start with Windows until switched on there. Not
+checked with the switch off (no entry on the machine tried).
 
 ### 6.3 The tray icon
 
 `Tray.cs`: the process that holds the mutex `<Default's pipe name>-tray` shows a `NotifyIcon` (the exe's icon); the others
 try every 3 seconds, so one takes over when it ends. The menu is made when it opens: per running profile with a window on
 the desktop shown now (its own windows checked by `VirtualDesktop.OnCurrentDesktop`, another's asked over its pipe, `op`
-`here`) New window and Exit (directly in the menu when only one is there), then Exit Foldex. The tip still names every
-profile running. Another profile is reached over its pipe (`op`:
-`newWindow`, `exit`, `work`; `Program.Ask` reads an answer after "ok"). A left click: a window of the tray's profile.
+`here`) New window, the projects closed last (up to 5, not open, newest first; `AppHost.RecentProjects`), each opened
+as Manage projects opens one, Settings... (the Settings pane in the profile's window used last, a new window when it has
+none: `AppHost.OpenSettings`, the page's action `settings.open`) and Exit (directly in the menu when only one is there),
+then Exit Foldex. The tip still names every profile running. Another profile is reached over its pipe (`op`:
+`newWindow`, `recent`, `openProject`, `openSettings`, `exit`, `work`; `Program.Ask` reads an answer after "ok"). A left
+click: a window of the tray's profile.
 
 ### 6.4 Exit
 
 `AppHost.Exit`: the warning (`ConfirmExit`, AskForm) lists the file operations running (what, how many items, the first
 one, how far), per profile when several; Don't close is the default. Stop and close: the windows closed as by hand, every
 operation asked to stop (`FileOps.CancelAll`: the progress sink refuses the next item, E_ABORT, so Windows ends the
-operation there; marked aborted, not failed), up to 10 seconds for them to end, then the process ends. Differs from 3.4:
-macros are not listed (they run in the windows' pages and end with them); an operation of the elevated helper (its own
-process) is not reached; the list does not follow work that ends while it is open. The action `app.exit` (Exit Foldex,
-group app: the command palette, keys, the ribbon by Customize); Foldex has no File menu.
+operation there; marked aborted, not failed), up to 10 seconds for them to end, then the process ends. A macro running
+is listed too ("Macro <name>"): its page tells the host when one starts and ends (`op` `macroRunning`, kept per window);
+it ends with its window. The list follows: the warning asks the work again twice a second (`AskForm.Question.Live`),
+what ended goes off, and with nothing left it closes by itself and Exit goes on; the tray's Exit Foldex asks the other
+profiles again in the background meanwhile. Differs from 3.4: an operation of the elevated helper (its own process) is
+not reached. The action `app.exit` (Exit Foldex, group app: the command palette, keys, the ribbon by Customize); Foldex
+has no File menu. Built and tested by the build and the test suite only; not run by hand.
 
 ### 6.5 Memory in the background
 

@@ -40,6 +40,9 @@ static class PaneHosts
                 reply(new JsonObject { ["event"] = "fonts", ["fonts"] = new JsonArray(list.Select(f => (JsonNode?)f).ToArray()) });
                 break;
             }
+            case "startupState":   // Start with Windows: whether Windows' Startup apps has Foldex switched off (plan 49 3.2)
+                reply(new JsonObject { ["event"] = "startupState", ["off"] = Startup.SwitchedOffByWindows() });
+                break;
             case "columnSetNames":   // the column set rows (newRootColumns, newChildColumns): the sets in their order
                 reply(new JsonObject
                 {

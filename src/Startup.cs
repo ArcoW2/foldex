@@ -17,6 +17,21 @@ static class Startup
     /// <summary>The command line the entry holds.</summary>
     public static string Command(string exe) => $"\"{exe}\" {Switch}";
 
+    const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+
+    /// <summary>Whether Windows' Startup apps (Settings, Apps, Startup; Task Manager) has the entry switched off (plan 49
+    /// 3.2): its value there starts with an odd byte (2 or 6 on, 3 or 7 off). Then Foldex does not start with Windows
+    /// although the setting is on.</summary>
+    public static bool SwitchedOffByWindows()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(ApprovedKey);
+            return key?.GetValue(ValueName) is byte[] { Length: > 0 } state && (state[0] & 1) == 1;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException) { return false; }
+    }
+
     public static void Sync(bool on)
     {
 #if DEBUG

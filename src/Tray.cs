@@ -84,13 +84,17 @@ sealed class Tray : IDisposable
         var running = Here();
         foreach (var p in running)
         {
-            var items = new ToolStripItem[]
-            {
-                new ToolStripMenuItem("New window", null, (_, _) => NewWindow(p.Number)),
-                new ToolStripMenuItem("Exit", null, (_, _) => ExitProfile(p.Number)),
-            };
-            if (running.Count == 1) menu.Items.AddRange(items);
-            else menu.Items.Add(new ToolStripMenuItem(p.Name, null, items));
+            // New window, the projects closed last (each opened in a window), Settings..., Exit.
+            var recent = Recent(p.Number);
+            var items = new List<ToolStripItem> { new ToolStripMenuItem("New window", null, (_, _) => NewWindow(p.Number)) };
+            if (recent.Count > 0) items.Add(new ToolStripSeparator());
+            foreach (var (id, display) in recent)
+                items.Add(new ToolStripMenuItem(display.Replace("&", "&&"), null, (_, _) => OpenProject(p.Number, id)));
+            items.Add(new ToolStripSeparator());
+            items.Add(new ToolStripMenuItem("Settings...", null, (_, _) => Settings(p.Number)));
+            items.Add(new ToolStripMenuItem("Exit", null, (_, _) => ExitProfile(p.Number)));
+            if (running.Count == 1) menu.Items.AddRange([.. items]);
+            else menu.Items.Add(new ToolStripMenuItem(p.Name, null, [.. items]));
         }
         if (running.Count > 0) menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem("Exit Foldex", null, (_, _) => ExitAll()));
@@ -101,6 +105,31 @@ sealed class Tray : IDisposable
     {
         if (profile == AppHost.Profile) app.Launch([], app.Windows.Count > 0);
         else ProfileProcesses.Send(profile, new JsonObject { ["op"] = "newWindow" });
+    }
+
+    // A profile's projects closed last: this one's own, another's asked over its pipe (at most 2 seconds).
+    List<(int Id, string Display)> Recent(int profile)
+    {
+        JsonArray? list;
+        if (profile == AppHost.Profile) list = app.RecentProjects();
+        else
+        {
+            var ask = Task.Run(() => Program.Ask(ProfileProcesses.Name(profile), new JsonObject { ["op"] = "recent" }));
+            list = ask.Wait(2000) ? ask.Result?["projects"] as JsonArray : null;
+        }
+        return [.. (list ?? []).OfType<JsonObject>().Select(o => (o["id"]!.GetValue<int>(), o["display"]?.GetValue<string>() ?? ""))];
+    }
+
+    void OpenProject(int profile, int id)
+    {
+        if (profile == AppHost.Profile) app.ProjectCommand(null, "open", new JsonObject { ["project"] = id });
+        else ProfileProcesses.Send(profile, new JsonObject { ["op"] = "openProject", ["project"] = id });
+    }
+
+    void Settings(int profile)
+    {
+        if (profile == AppHost.Profile) app.OpenSettings();
+        else ProfileProcesses.Send(profile, new JsonObject { ["op"] = "openSettings" });
     }
 
     // A profile's Exit: it asks itself when work runs.
@@ -114,14 +143,30 @@ sealed class Tray : IDisposable
     void ExitAll()
     {
         var others = Running().Where(p => p.Number != AppHost.Profile).ToList();
-        var work = new List<(string, List<string>)> { (AppHost.ProfileName, app.RunningWork()) };
-        foreach (var p in others)
+        List<string> WorkOf(ProfileStore.Profile p) =>
+            Program.Ask(ProfileProcesses.Name(p.Number), new JsonObject { ["op"] = "work" })?["work"] is JsonArray a ? [.. a.Select(n => n!.GetValue<string>())] : [];
+        var theirs = others.ToDictionary(p => p.Number, WorkOf);
+        // While the warning is open the others are asked again in the background, so what ends goes off the list.
+        using var stop = new CancellationTokenSource();
+        _ = Task.Run(async () =>
         {
-            var answer = Program.Ask(ProfileProcesses.Name(p.Number), new JsonObject { ["op"] = "work" });
-            var list = answer?["work"] is JsonArray a ? a.Select(n => n!.GetValue<string>()).ToList() : [];
-            work.Add((p.Name, list));
+            while (!stop.IsCancellationRequested)
+            {
+                foreach (var p in others)
+                {
+                    var now = WorkOf(p);
+                    lock (theirs) theirs[p.Number] = now;
+                }
+                try { await Task.Delay(500, stop.Token); } catch (OperationCanceledException) { }
+            }
+        });
+        List<(string, List<string>)> Work()
+        {
+            lock (theirs) return [(AppHost.ProfileName, app.RunningWork()), .. others.Select(p => (p.Name, theirs[p.Number]))];
         }
-        if (!app.ConfirmExit(null, work)) return;
+        var go = app.ConfirmExit(null, Work(), Work);
+        stop.Cancel();
+        if (!go) return;
         foreach (var p in others) ProfileProcesses.Send(p.Number, new JsonObject { ["op"] = "exit", ["ask"] = false });
         app.Exit(ask: false);
     }

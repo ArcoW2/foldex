@@ -60,6 +60,7 @@ async function runMacroText(name, text, elevation = 'step') {
   if (macroRunning) return status(`Macro ${macroRunning.name} is still running (Esc stops it).`, true);
   const program = macroProgram(text, macroContext());
   macroRunning = { name, stop: false, elevation, elevated: false };
+  post({ op: 'macroRunning', name });   // for Exit's warning (plan 49 3.4)
   status(`Macro ${name} runs... (Esc stops it)`);
   let r;
   try {
@@ -70,6 +71,7 @@ async function runMacroText(name, text, elevation = 'step') {
     // The rights go with the macro (3.5); the helper stays for its minutes (plan 31).
     if (macroRunning.elevation === 'never' || macroRunning.elevated) post({ op: 'macroRights', rights: '' });
     macroRunning = null;
+    post({ op: 'macroRunning', name: null });
   }
   if (!r.ok) status(`Macro ${name}, line ${r.error?.line ?? '?'}: ${r.error?.message ?? 'it stopped'}`, true);
   else if (r.reason === 'stopped') status(`Macro ${name} stopped.`, true);

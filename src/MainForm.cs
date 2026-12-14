@@ -1069,6 +1069,9 @@ sealed class MainForm : Form
             case "profiles":
                 Post(new JsonObject { ["event"] = "profileList", ["list"] = AppHost.ProfileList() });
                 break;
+            case "macroRunning":   // a macro started (its name) or ended (null) in this window's page: for Exit's warning (plan 49 3.4)
+                RunningMacro = msg["name"]?.GetValue<string>();
+                break;
             case "profileData":
             {
                 // Another profile's column sets or colouring sets, to copy from (its password asked when it has one);
@@ -1849,6 +1852,9 @@ sealed class MainForm : Form
     static extern IntPtr GetForegroundWindow();
 
     /// <summary>Tells the page; kept until it is ready.</summary>
+    /// <summary>The macro running in this window's page, by name, or null (Exit lists it: plan 49 3.4).</summary>
+    public string? RunningMacro { get; private set; }
+
     public void Tell(JsonObject msg)
     {
         var json = msg.ToJsonString();

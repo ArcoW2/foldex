@@ -762,20 +762,30 @@ sealed class AppHost : ApplicationContext
         var first = o.Ids.FirstOrDefault();
         var done = o.Total > 0 ? $", {100L * o.Done / o.Total}% done" : "";
         return $"{what} {o.Items} item{(o.Items == 1 ? "" : "s")}{(first is null ? "" : $" ({Path.GetFileName(first.TrimEnd('\\'))}{(o.Items > 1 ? ", ..." : "")})")}{done}";
-    })];
+    }),
+    // The macros running in the windows' pages (they end with their window).
+    .. windows.Where(w => !w.IsDisposed && w.RunningMacro is not null).Select(w => $"Macro {w.RunningMacro}")];
 
     /// <summary>Asks before Exit when work runs (3.4): the work listed, per profile; true for Stop and close. Don't close
     /// is the default: Enter, Escape and closing the question answer it.</summary>
-    public bool ConfirmExit(IWin32Window? owner, IReadOnlyList<(string Profile, List<string> Work)> work)
+    /// `again`: the work as it is now, asked while the question is open, so what ends meanwhile goes off the list; when
+    /// nothing is left the question goes and Exit goes on.
+    public bool ConfirmExit(IWin32Window? owner, IReadOnlyList<(string Profile, List<string> Work)> work,
+        Func<IReadOnlyList<(string Profile, List<string> Work)>>? again = null)
     {
-        var busy = work.Where(w => w.Work.Count > 0).ToList();
-        if (busy.Count == 0) return true;
-        var lines = busy.SelectMany(w => (busy.Count > 1 ? [$"{w.Profile}:"] : Array.Empty<string>()).Concat(w.Work.Select(l => (busy.Count > 1 ? "    " : "") + "- " + l)));
+        static string? TextOf(IReadOnlyList<(string Profile, List<string> Work)> work)
+        {
+            var busy = work.Where(w => w.Work.Count > 0).ToList();
+            if (busy.Count == 0) return null;
+            var lines = busy.SelectMany(w => (busy.Count > 1 ? [$"{w.Profile}:"] : Array.Empty<string>()).Concat(w.Work.Select(l => (busy.Count > 1 ? "    " : "") + "- " + l)));
+            return "These will be stopped when you go on:\n\n" + string.Join("\n", lines);
+        }
+        if (TextOf(work) is not { } text) return true;
         return AskForm.Answer(this, owner, new AskForm.Question
         {
-            Sign = AskForm.Sign.Warning, Heading = "Work is running",
-            Text = "These will be stopped when you go on:\n\n" + string.Join("\n", lines),
+            Sign = AskForm.Sign.Warning, Heading = "Work is running", Text = text,
             Buttons = [(null, "Don't close", null), ("stop", "Stop and close", null)],
+            Live = () => TextOf(again?.Invoke() ?? work), LiveDone = "stop",
         }) == "stop";
     }
 
@@ -783,7 +793,7 @@ sealed class AppHost : ApplicationContext
     /// its file operations stopped, then the process. `ask`: the warning first when work runs (false: asked already).</summary>
     public async void Exit(IWin32Window? owner = null, bool ask = true)
     {
-        if (ask && !ConfirmExit(owner, [(ProfileName, RunningWork())])) return;
+        if (ask && !ConfirmExit(owner, [(ProfileName, RunningWork())], () => [(ProfileName, RunningWork())])) return;
         exiting = true;
         DropReady();
         Diagnostics.Note("app.exit", "windows", windows.Count, "running", FileOps.All.Count(o => !o.Finished));
@@ -996,6 +1006,26 @@ sealed class AppHost : ApplicationContext
     /// <summary>The window worked in last: where the Manage window's questions and Esc go.</summary>
     public MainForm? LastActive => recent.FirstOrDefault(w => !w.IsDisposed);
 
+    /// <summary>The tray's projects of this profile (plan 49 3.3): the ones closed last, not open, newest first: { id,
+    /// display }.</summary>
+    public JsonArray RecentProjects(int count = 5)
+    {
+        var open = windows.Select(w => w.Key).ToHashSet();
+        return new JsonArray([.. projects.Projects.Where(p => p.Used != DateTime.MinValue && !p.Windows.Any(w => open.Contains(w.Key)))
+            .OrderByDescending(p => p.Used).Take(count)
+            .Select(p => (JsonNode)new JsonObject { ["id"] = p.Id, ["display"] = ProjectStore.Display(p) })]);
+    }
+
+    /// <summary>The tray's Settings... (plan 49 3.3): the Settings pane in this profile's window used last, a new one
+    /// when it has none.</summary>
+    public void OpenSettings()
+    {
+        if (LastActive is null) Launch([], false);
+        if (LastActive is not { } w) return;
+        BringToFront(w);
+        w.Tell(new JsonObject { ["event"] = "runAction", ["name"] = "settings.open" });
+    }
+
     /// <summary>Closes the projects' windows, as closing them by hand does. Nothing is unsaved in Foldex.</summary>
     public void CloseProjects(List<int> ids)
     {
@@ -1183,6 +1213,9 @@ sealed class AppHost : ApplicationContext
                     // The tray of another profile's process (plan 49 3.3, 3.4).
                     case "exit": Exit(ask: msg["ask"]?.GetValue<bool>() != false); break;
                     case "newWindow": Launch([], shift: windows.Count > 0); break;
+                    case "recent": await writer.WriteLineAsync(new JsonObject { ["projects"] = RecentProjects() }.ToJsonString()); break;
+                    case "openProject": ProjectCommand(null, "open", msg); break;
+                    case "openSettings": OpenSettings(); break;
                     case "work":
                         await writer.WriteLineAsync(new JsonObject { ["name"] = ProfileName,
                             ["work"] = new JsonArray([.. RunningWork().Select(l => (JsonNode?)l)]) }.ToJsonString());
