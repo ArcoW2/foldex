@@ -468,7 +468,33 @@ public class PanesTests
             l.pane(C).away = { place: { area: 'center' }, at: 1 };
             const second = l.toggle(B);
             """, "[first, second, l.followers(T).map(f => f.id), l.followers(T, undefined, true).length]");
-        Assert.Equal("""[{"hide":["p3"]},{"show":"p3"},["p2"],2]""", r.GetRawText());
+        Assert.Equal("""[{"hide":["p3"]},{"show":["p3"]},["p2"],2]""", r.GetRawText());
+    }
+
+    [Fact]
+    public void CtrlOCountsChildrenAsTabsOfOneGroupAsOnePlace()
+    {
+        // B and C tabs of one group: from either, a new child of T beside it; with D beside the group, from B the
+        // group's other tab stays and D is hidden, from D both tabs are hidden.
+        var r = Run(Dual + """
+            const spotOf = id => id === B || id === C ? 'g' : id;
+            const tabs = [l.toggle(B, spotOf), l.toggle(C, spotOf)];
+            const D = l.add({ source: T });
+            """, "[tabs, l.toggle(B, spotOf), l.toggle(D, spotOf)]");
+        Assert.Equal("""[[{"newChild":"p1","beside":"p2"},{"newChild":"p1","beside":"p3"}],{"hide":["p4"]},{"hide":["p2","p3"]}]""", r.GetRawText());
+    }
+
+    [Fact]
+    public void CtrlOWorksOnTheChildrenOfThePanesParentNotOnItsOwn()
+    {
+        // T, its child B, B's child E: from B a sibling of B (a child of T); from E a sibling of E (a child of B).
+        var r = Run("""
+            const l = new Layout();
+            const T = l.add({ kind: 'tree' });
+            const B = l.add({ source: T });
+            const E = l.add({ source: B });
+            """, "[l.toggle(T), l.toggle(B), l.toggle(E)]");
+        Assert.Equal("""[{"newChild":"p1","beside":"p2"},{"newChild":"p1","beside":"p2"},{"newChild":"p2","beside":"p3"}]""", r.GetRawText());
     }
 
     [Fact]

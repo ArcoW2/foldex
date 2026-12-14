@@ -190,29 +190,23 @@ class Layout {
     return [...this.panes.values()].filter(p => p.away && !this.pane(p.source)?.away).sort((a, b) => b.away.at - a.away.at);
   }
 
-  // What Ctrl+O does from a pane, as Xplorer2's: { hide: [ids] }, { show: id } or { newChild: parent, beside: id }.
-  // Its children count, not a preview. A pane with children: of two or more shown it keeps the one focused last and
-  // hides the others; else it shows its child hidden last; else it gets one more child (beside the one it has). A
-  // child without children: its parent's other shown children hidden; else the parent's child hidden last shown; else
-  // a sibling beside it. A pane without either: a child.
-  toggle(id) {
-    const kids = p => this.followers(p, undefined, true).filter(f => f.kind !== 'preview');
-    const hidden = p => kids(p).filter(f => f.away).sort((a, b) => b.away.at - a.away.at);
+  // What Ctrl+O does from a pane, as Xplorer2's: { hide: [ids] }, { show: [ids] } or { newChild: parent, beside: id }.
+  // It works on the children of the pane's parent (of the pane itself when it is a root); the pane's own children do
+  // not count, nor does a preview. Children shown as tabs of one group are one place (`spotOf`: a pane's place, the
+  // same for the tabs of one group). Two or more places: the one of the pane kept (from a root: of its child focused
+  // last), the children in the others hidden; else the children hidden last (at once) shown again; else a new child
+  // beside the pane (from a root: beside its child shown, else itself).
+  toggle(id, spotOf = p => p) {
     const pane = this.pane(id);
-    const shown = kids(id).filter(f => !f.away);
-    if (shown.length || hidden(id).length) {
-      if (shown.length > 1) {
-        const keep = shown.find(f => f.id === pane.lastChild) ?? shown.find(f => f.colour === this.keyOf(id)) ?? shown[0];
-        return { hide: shown.filter(f => f !== keep).map(f => f.id) };
-      }
-      if (hidden(id).length) return { show: hidden(id)[0].id };
-      return { newChild: id, beside: shown[0].id };
-    }
-    if (pane.source === null) return { newChild: id, beside: id };
-    const siblings = kids(pane.source).filter(f => !f.away && f.id !== id);
-    if (siblings.length) return { hide: siblings.map(f => f.id) };
-    if (hidden(pane.source).length) return { show: hidden(pane.source)[0].id };
-    return { newChild: pane.source, beside: id };
+    const parent = pane.source ?? id;
+    const kids = this.followers(parent, undefined, true).filter(f => f.kind !== 'preview');
+    const shown = kids.filter(f => !f.away);
+    const mine = pane.source !== null ? pane
+      : shown.find(f => f.id === pane.lastChild) ?? shown.find(f => f.colour === this.keyOf(id)) ?? shown[0];
+    if (shown.some(f => spotOf(f.id) !== spotOf(mine.id))) return { hide: shown.filter(f => spotOf(f.id) !== spotOf(mine.id)).map(f => f.id) };
+    const hidden = kids.filter(f => f.away).sort((a, b) => b.away.at - a.away.at);
+    if (hidden.length) return { show: hidden.filter(f => f.away.at === hidden[0].away.at).map(f => f.id) };
+    return { newChild: parent, beside: mine?.id ?? id };
   }
 
   // The colour a pane is drawn in: that of the end of the path it serves, down the branch each pane shows (not into a

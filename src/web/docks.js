@@ -131,7 +131,7 @@ class Docks {
     if (!at) return null;
     const { group, area, parent, index } = at;
     const tab = group.panes[group.panes.indexOf(id) - 1] ?? group.panes.find(p => p !== id);
-    if (tab) return { pane: tab, side: 'tab', area };
+    if (tab) return { pane: tab, side: 'tab', at: group.panes.indexOf(id), area };
     if (!parent) return { area };
     const first = node => node.type === 'group' ? node.panes[0] : first(node.children[0]);
     const sides = [[index - 1, 'after'], [index + 1, 'before']].filter(([k]) => parent.children[k]);

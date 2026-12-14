@@ -4678,15 +4678,16 @@ function closePaneTree(id) {
 // (Docks.placeOf), its view goes; it is in Hidden panes (View > Panes, the pane menu, the status bar) until shown.
 function togglePane() {
   if (!layout.pane(activePane) || views.get(activePane) instanceof PreviewView) return;
-  const r = layout.toggle(activePane);
+  const r = layout.toggle(activePane, id => docks.find(id)?.group ?? id);
   if (r.hide) {
     for (const id of r.hide) hidePane(id);
     renderDock();
     drawHeads();
     ribbonRefresh();
     views.get(activePane)?.body.focus();
-  } else if (r.show) unhidePane(r.show);
-  else {
+  } else if (r.show) {
+    for (const id of r.show.reverse()) unhidePane(id);
+  } else {
     const view = newChildPane(r.newChild, 'right', { pane: r.beside, side: 'right' });
     view.body.focus();
   }
