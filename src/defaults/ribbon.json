@@ -87,8 +87,6 @@
     { "name": "Customize", "groups": [
       { "name": "Bookmarks", "corners": { "left": "bookmarks.manage", "right": "bookmarks.menu" }, "items": [
         { "action": "bookmarks.add", "label": "Add current folder" } ] },
-      { "name": "Columns", "items": [
-        { "action": "columns.manage", "label": "Column sets" } ] },
       { "name": "Bars", "items": [
         { "action": "bars.change", "label": "Change bars" },
         { "action": "bars.reset", "label": "Reset bars", "stack": true },
@@ -99,6 +97,8 @@
         { "action": "ribbon.change", "label": "Change the ribbon" },
         { "action": "ribbon.customize", "label": "Customize...", "stack": true },
         { "action": "ribbon.reset", "label": "Reset the ribbon", "stack": true } ] },
+      { "name": "Columns", "items": [
+        { "action": "columns.manage", "size": "large", "label": "Sets" } ] },
       { "name": "Colouring", "corners": { "left": "colouring.manage", "right": "colouring.list" }, "items": [
         { "action": "colouring.list", "size": "large", "label": "Colouring" } ] },
       { "name": "Layout", "items": [
