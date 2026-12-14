@@ -6,8 +6,8 @@
 // (Columns...), the list starts with that pane's own columns (`pane`), changed there (`paneColumns`).
 //
 // Two parts side by side, a line between them to drag (stacked, the sets first, where they do not fit): at the left the
-// sets as a list (a grip per row, arrows, New, Rename, Duplicate, Delete, Reset); at the right the set chosen: its
-// columns, each on two lines (title, shown, width, sort; Fit, minimum, maximum), arrows, Remove, Add a column, and the
+// sets as a list (a grip per row, arrows, New, Duplicate, Delete, Reset); at the right the set chosen: its
+// name (typed to rename it), its columns, each on two lines (title, shown, width, sort; Fit, minimum, maximum), arrows, Remove, Add a column, and the
 // folders that use it. A column's Show when (docs/plans/executed/50-PLAN-source-control-column.md 3.4): Always, or Filter, which draws a
 // group box under the column (choicegroup.js) with the filter's lines and the line editor (filterlines.js), as Manage
 // colouring has them; the box of the column chosen edits, the others show their lines.
@@ -254,16 +254,6 @@ function drawSets() {
       managed = name;
       saveMine([...others(name), { name, columns: [{ id: 'icon', width: columnInfo('icon').width }, { id: 'name', width: columnInfo('name').width }], sort: [] }]);
     }),
-    button('Rename...', async () => {
-      const name = await askText('New name of the set', set.name);
-      if (!name || name === set.name) return;
-      const mine = others(set.name).filter(m => m.name.toLowerCase() !== name.toLowerCase());
-      mine.push({ name, ...copyColumns(set) });
-      if (set.shipped) mine.push({ name: set.name, deleted: true });
-      managed = name;
-      saveMine(mine);
-      saveFolders(columnSets.folders.map(f => f.set === set.name ? { ...f, set: name } : f));
-    }, !!set),
     button('Duplicate...', async () => {
       const name = await askText('Name of the copy', `${set.name} (2)`);
       if (name) { managed = name; saveMine([...others(name), { name, ...copyColumns(set) }]); }
@@ -295,6 +285,32 @@ function moveSet(from, to) {
   toWindow({ kind: 'order', order: names });
 }
 
+// The set's name, at the top of the right part (as Manage colouring has it): a name typed renames it (a shipped one:
+// yours under the new name, the shipped one gone), the folders using it keep it by its new name; empty, or one another
+// set has: as it was.
+function nameField(set) {
+  const box = el('input', { className: 'fl-name', value: set.name, spellcheck: false, title: 'The name of this column set' });
+  let done = false;
+  const commit = () => {
+    if (done) return;
+    done = true;
+    const name = box.value.trim();
+    if (!name || name === set.name || setNamed(name) && setNamed(name) !== set) { box.value = set.name; done = false; return; }
+    const mine = columnSets.mine.filter(m => m.name.toLowerCase() !== set.name.toLowerCase() && m.name.toLowerCase() !== name.toLowerCase());
+    mine.push({ name, ...copyColumns(set) });
+    if (set.shipped) mine.push({ name: set.name, deleted: true });
+    managed = name;
+    saveMine(mine);
+    saveFolders(columnSets.folders.map(f => f.set === set.name ? { ...f, set: name } : f));
+  };
+  box.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); commit(); }
+    else if (e.key === 'Escape') { e.preventDefault(); box.value = set.name; box.blur(); }
+  });
+  box.addEventListener('blur', commit);
+  return box;
+}
+
 // ---------- The set chosen (3.3) ----------
 
 function drawChosen() {
@@ -308,8 +324,9 @@ function drawChosen() {
     manageEl.querySelector('.setfolders').replaceChildren();
     return;
   }
-  label.textContent = pane ? `Columns of this pane (${paneCols.title})`
-    : `Set: ${set.name}${set.shipped && set.mine ? ' (changed)' : set.shipped ? '' : ' (yours)'}`;
+  if (pane) label.textContent = `Columns of this pane (${paneCols.title})`;
+  else label.replaceChildren(el('span', { className: 'cs-caption', textContent: 'Name' }), nameField(set),
+    el('span', { className: 'cs-caption', textContent: set.shipped && set.mine ? '(changed)' : set.shipped ? '' : '(yours)' }));
   chosenColumn = Math.min(chosenColumn, set.columns.length - 1);
   const sort = Array.isArray(set.sort) ? set.sort : [];
   // Names that count: the groups' and the columns' not in a group (plan 55: a column's name in a group counts nowhere).
