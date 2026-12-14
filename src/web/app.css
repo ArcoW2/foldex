@@ -1022,8 +1022,8 @@ html[data-pane-page]:not([data-floating]) .pane.active::after { display: none; }
    colouring for the full line puts its background on the row, tile or thumbnail; each cell, name and icon gets the
    look of the colourings for its place: its text colour mixed with the cell's own (the column intensities), bold,
    italic, and a background of its own where it is not the line's. Every background is mixed with the pane's own (so it
-   follows the pane's state colours) and lies before hover and the selection, which come after and keep theirs; a
-   place's own background gives way on a selected or hovered item, so the selection always shows. */
+   follows the pane's state colours); on a hovered or selected item hover or the selection is mixed over it (--row-mark,
+   below), so both show. */
 /* The stripes and the sort columns' tint lie over a colouring's background as over the row's own (--c-stripe on an odd
    row with stripes, --c-sort on a sorted cell; transparent elsewhere), so a coloured odd row still differs from the
    even one and a coloured sorted cell keeps its tint. */
@@ -1058,7 +1058,7 @@ html[data-pane-page]:not([data-floating]) .pane.active::after { display: none; }
    by --X-up into its colour by --X-keep into the pane's background; the text inverted where it would not stand out
    (--text-X). */
 .row:hover, .tile:hover {
-  background: color-mix(in srgb, var(--accent) var(--hover-up, 0%), color-mix(in srgb, var(--hover) var(--hover-keep, 100%), var(--pane-bg, var(--bg))));
+  --row-mark: color-mix(in srgb, var(--accent) var(--hover-up, 0%), color-mix(in srgb, var(--hover) var(--hover-keep, 100%), var(--pane-bg, var(--bg))));
   color: var(--text-hover, inherit);
 }
 
@@ -1069,12 +1069,12 @@ html[data-pane-page]:not([data-floating]) .pane.active::after { display: none; }
 }
 
 .row.selected, .tile.selected {
-  background: color-mix(in srgb, var(--accent) var(--selected-up, 0%), color-mix(in srgb, var(--select) var(--selected-keep, 40%), var(--pane-bg, var(--bg))));
+  --row-mark: color-mix(in srgb, var(--accent) var(--selected-up, 0%), color-mix(in srgb, var(--select) var(--selected-keep, 40%), var(--pane-bg, var(--bg))));
   color: var(--text-selected, inherit);
 }
 
 .row.selected.focused, .tile.selected.focused {
-  background: color-mix(in srgb, var(--accent) var(--focused-up, 30%), color-mix(in srgb, var(--select) var(--focused-keep, 100%), var(--pane-bg, var(--bg))));
+  --row-mark: color-mix(in srgb, var(--accent) var(--focused-up, 30%), color-mix(in srgb, var(--select) var(--focused-keep, 100%), var(--pane-bg, var(--bg))));
   color: var(--text-focused, inherit);
 }
 
@@ -1082,13 +1082,26 @@ html[data-pane-page]:not([data-floating]) .pane.active::after { display: none; }
    not known then): a little less strong, the focused one still apart, the text its own colour. */
 .pane:not(.active) :is(.row, .tile).selected,
 body[data-focus-away] :is(.row, .tile).selected {
-  background: color-mix(in srgb, color-mix(in srgb, var(--accent) var(--selected-up, 0%), color-mix(in srgb, var(--select) var(--selected-keep, 40%), var(--pane-bg, var(--bg)))) 70%, var(--pane-bg, var(--bg)));
+  --row-mark: color-mix(in srgb, color-mix(in srgb, var(--accent) var(--selected-up, 0%), color-mix(in srgb, var(--select) var(--selected-keep, 40%), var(--pane-bg, var(--bg)))) 70%, var(--pane-bg, var(--bg)));
   color: inherit;
 }
 
 .pane:not(.active) :is(.row, .tile).selected.focused,
 body[data-focus-away] :is(.row, .tile).selected.focused {
-  background: color-mix(in srgb, color-mix(in srgb, var(--accent) var(--focused-up, 30%), color-mix(in srgb, var(--select) var(--focused-keep, 100%), var(--pane-bg, var(--bg)))) 70%, var(--pane-bg, var(--bg)));
+  --row-mark: color-mix(in srgb, color-mix(in srgb, var(--accent) var(--focused-up, 30%), color-mix(in srgb, var(--select) var(--focused-keep, 100%), var(--pane-bg, var(--bg)))) 70%, var(--pane-bg, var(--bg)));
+}
+
+/* Hover, the selection and the focused item as an overlay (--row-mark, set above): on the row, and mixed with a
+   colouring's background where there is one (the full line's, a cell's own), so a status shown by a background still
+   shows through. The share of the mark: a choice, not measured. */
+:is(.row, .tile):is(.selected, :hover) { background: var(--row-mark); }
+:is(.row, .tile).c-back:is(.selected, :hover) {
+  background: color-mix(in srgb, var(--row-mark) 55%,
+    color-mix(in srgb, color-mix(in srgb, var(--c-back) var(--c-back-i, 100%), var(--pane-base, var(--bg))) var(--pane-keep, 100%), var(--pane-to, white)));
+}
+:is(.row, .tile):is(.selected, :hover) .c-back {
+  background: color-mix(in srgb, var(--row-mark) 55%,
+    color-mix(in srgb, color-mix(in srgb, var(--c-back) var(--c-back-i, 100%), var(--pane-base, var(--bg))) var(--pane-keep, 100%), var(--pane-to, white)));
 }
 
 .body:focus .row.focused {
