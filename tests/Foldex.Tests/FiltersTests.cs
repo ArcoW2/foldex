@@ -205,10 +205,12 @@ public class FiltersTests
                 t([L({ field: 'scm', cond: { op: 'in', values: ['Modified'] } })]),
                 filterLineText(L({ field: 'aboveHolds', cond: { op: 'wild', text: '*.sln' } }), id => id),
                 gitToScm({ columns: [{ id: 'git' }], sort: [{ id: 'git' }], lines: [{ field: 'git' }], colourings: [{ columns: ['git', 'name'] }] }),
+                // Outside any working copy, its folder's facts not asked: its letters came (none, no system), so it has none.
+                filterTestOf({ lines: [L({ field: 'scmSystem', cond: { op: 'none' } })] }, kindOf, now)({ name: 'd', folder: true, scm: null, scmSystem: null }),
               ];
             })()
             """);
-        Assert.Equal("""[[true,false,"wait"],[true,false,"wait"],[true,"wait","wait"],[true,"wait","wait"],[true,"wait","wait"],"aboveHolds *.sln",{"columns":[{"id":"scm"}],"sort":[{"id":"scm"}],"lines":[{"field":"scm"}],"colourings":[{"columns":["scm","name"]}]}]""",
+        Assert.Equal("""[[true,false,"wait"],[true,false,"wait"],[true,"wait","wait"],[true,"wait","wait"],[true,"wait","wait"],"aboveHolds *.sln",{"columns":[{"id":"scm"}],"sort":[{"id":"scm"}],"lines":[{"field":"scm"}],"colourings":[{"columns":["scm","name"]}]},true]""",
             r.GetRawText());
     }
 

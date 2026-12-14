@@ -2206,7 +2206,7 @@ class ListView {
   // view (as they come).
   askColumnValues(forFilter = false) {
     askFolderFacts(this.all, () => this.render());   // a scrap's items, a Holds key new (plan 50 3.6)
-    const wanted = forFilter || wantsScm(this.cols) || colouringFields(this.id).includes('scm');
+    const wanted = forFilter || wantsScm(this.cols) || colouringFields(this.id).some(f => f === 'scm' || f === 'scmSystem');
     if (wanted && !this.location) this.askScmPerFolder();
     if (wanted && this.location && !this.scmAsked && /^[A-Za-z]:\\|^\\\\/.test(this.location)) {
       this.scmAsked = true;
