@@ -42,7 +42,7 @@ the cache grows again once a window opens.
 |---|---|---|
 | Keep running | `keepRunning`; the last window closed: its project closed, the process in the background | 3.1; 6.1 |
 | Start with Windows | `startWithWindows`; the Run entry; `--background`: no window; the profiles open at the end without a password | 3.2; 3.6; 6.2 |
-| Tray icon | One icon for every profile; New window and Exit per profile (a submenu each when several run); Exit Foldex; a click opens a window | 3.3; 6.3 |
+| Tray icon | One icon for every profile; New window and Exit per profile with a window on the desktop shown now (a submenu each when several); Exit Foldex; a click opens a window | 3.3; 6.3 |
 | Exit | Exit Foldex, a profile's Exit, the action `app.exit`: the file operations listed, Don't close the default, Stop and close cancels them | 3.4; 6.4 |
 | Background memory | The cache cut to `backgroundCacheMB`, read ahead going on within it, a full collection, the working set given back | 3.5; 6.5 |
 | Window kept ready | `keepWindowReady`; a hidden window, its page loaded and waiting for its hello, shown at a start; the next one made behind it | 3.7; 6.7 |
@@ -102,16 +102,18 @@ Foldex's icon in the notification area, always while any profile of Foldex runs,
 every profile: one process per profile (plan 41), so the icon is shown by one of them, the tray owner: the first to
 take a named mutex of its own (`Foldex.Tray`, beside the profile mutexes). When the tray owner ends, another running
 profile takes the mutex and shows the icon. The menu is Windows' own (a `NotifyIcon` with a context menu; no page, so
-no docked or floating: it is no window), made when it opens from the running profiles (`ProfileProcesses`):
+no docked or floating: it is no window), made when it opens from the running profiles with a window on the virtual
+desktop shown now (`ProfileProcesses`, asked as a plain start asks, 3.1); a profile with no window there, or none at
+all, is not in it (Exit Foldex still ends it):
 
-- A submenu per running profile, by its name:
+- A submenu per such profile, by its name:
   - New window: a window in that profile as a start of Foldex opens it (3.1), routed to its process as `Route` does.
   - The projects closed last in it (a few, by name): opened in a new window.
   - Settings...: a window with the Settings pane.
   - Exit: that profile ends (3.4).
 - Exit Foldex: every profile ends (3.4).
 
-With one profile running, its submenu's items are the menu itself (no submenu of one). A click on the icon: New window
+With one profile there, its submenu's items are the menu itself (no submenu of one). A click on the icon: New window
 in the tray owner's profile when it has no window, else its last active window to the front. The icon's tip:
 "Foldex", and the running profiles' names when there are several.
 
@@ -239,8 +241,10 @@ the profiles open at the end the same way.
 ### 6.3 The tray icon
 
 `Tray.cs`: the process that holds the mutex `<Default's pipe name>-tray` shows a `NotifyIcon` (the exe's icon); the others
-try every 3 seconds, so one takes over when it ends. The menu is made when it opens: per running profile New window and
-Exit (directly in the menu when only one runs), then Exit Foldex. Another profile is reached over its pipe (`op`:
+try every 3 seconds, so one takes over when it ends. The menu is made when it opens: per running profile with a window on
+the desktop shown now (its own windows checked by `VirtualDesktop.OnCurrentDesktop`, another's asked over its pipe, `op`
+`here`) New window and Exit (directly in the menu when only one is there), then Exit Foldex. The tip still names every
+profile running. Another profile is reached over its pipe (`op`:
 `newWindow`, `exit`, `work`; `Program.Ask` reads an answer after "ok"). A left click: a window of the tray's profile.
 
 ### 6.4 Exit

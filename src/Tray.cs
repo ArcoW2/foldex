@@ -5,8 +5,8 @@ namespace Foldex;
 /// <summary>
 /// The tray icon (docs/plans/49-PLAN-background-and-tray.md 3.3): one for every profile of this exe, shown by the process
 /// that holds the tray's mutex; when that one ends, another running profile takes it over (it tries now and then). Its
-/// menu, Windows' own, is made when it opens from the profiles running: per profile New window and Exit (a submenu each
-/// when more than one runs), and Exit Foldex.
+/// menu, Windows' own, is made when it opens from the profiles with a window on the virtual desktop shown now: per
+/// profile New window and Exit (a submenu each when more than one is there), and Exit Foldex (every profile).
 /// </summary>
 sealed class Tray : IDisposable
 {
@@ -65,6 +65,12 @@ sealed class Tray : IDisposable
     static List<ProfileStore.Profile> Running() =>
         [.. ProfileStore.Load(AppHost.ProfilesPath).Listed.Where(p => p.Number == AppHost.Profile || ProfileProcesses.Running(p.Number))];
 
+    /// <summary>The profiles running with a window on the virtual desktop shown now (plan 49 3.3): the menu's.</summary>
+    List<ProfileStore.Profile> Here() =>
+        [.. Running().Where(p => p.Number == AppHost.Profile
+            ? app.Windows.Any(w => w.IsHandleCreated && w.Visible && VirtualDesktop.OnCurrentDesktop(w.Handle))
+            : ProfileProcesses.UsedHere(p.Number) is not null)];
+
     void Retitle()
     {
         var names = Running().Select(p => p.Name).ToList();
@@ -75,7 +81,7 @@ sealed class Tray : IDisposable
     void Fill(ContextMenuStrip menu)
     {
         menu.Items.Clear();
-        var running = Running();
+        var running = Here();
         foreach (var p in running)
         {
             var items = new ToolStripItem[]
@@ -86,7 +92,7 @@ sealed class Tray : IDisposable
             if (running.Count == 1) menu.Items.AddRange(items);
             else menu.Items.Add(new ToolStripMenuItem(p.Name, null, items));
         }
-        menu.Items.Add(new ToolStripSeparator());
+        if (running.Count > 0) menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem("Exit Foldex", null, (_, _) => ExitAll()));
         Retitle();
     }
