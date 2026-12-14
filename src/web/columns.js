@@ -612,6 +612,7 @@ function sizeCellsAgain(v) {
     markShort(cell, cols[k], x);
   }
   shortenSizes(v.rows);
+  markCalculating(v);
 }
 
 // ---------- Folder sizes (plan 37) ----------
@@ -767,6 +768,28 @@ const hasAutoFit = cols => shownSlots(cols).some(c => ['enlarge', 'shrink', 'bot
 // A list's header: the shown columns' titles at their widths, each sorted one with its arrow, and its place in the
 // sort when more than one column sorts (plan 28 3.4); a click sorts, Ctrl+click opens the Sort window, dragging a title
 // moves its column, dragging the edge after it resizes it; its menu by a right-click.
+// The titles of the columns whose values are still coming dimmed, their tooltip saying so: Size while a folder of the
+// pane is counted, Source control (and its system) while an item's letters are not in, a property (GPS too) while a
+// row drawn waits for its value. `view.drawnItems`: the items of the rows drawn (render).
+function markCalculating(view) {
+  const inner = view.colhead?.querySelector('.colhead-inner');
+  if (!inner) return;
+  const all = (view instanceof TreeView ? view.flat : view.entries) ?? [], drawn = view.drawnItems ?? [];
+  const real = x => !x.up && !x.qa && !x.bm && isDiskPath(x.id);
+  const busy = id => {
+    if (id === 'size') return all.some(x => folderSizeOf(x) === 'counting');
+    if (id === 'scm' || id === 'scmSystem') return wantsScm(view.cols) && all.some(x => x.scm === undefined && real(x));
+    const prop = id === 'gps' || id === 'gpsLocation' ? 'System.GPS.LatitudeDecimal' : id.includes('.') ? id : null;
+    return !!prop && drawn.some(x => x.propsAsked?.has(prop) && !(x.props && prop in x.props));
+  };
+  for (const cell of inner.children) {
+    const on = (cell.dataset.ids ?? '').split(' ').some(busy);
+    if (cell.classList.contains('calculating') === on) continue;
+    cell.classList.toggle('calculating', on);
+    cell.title = on ? `${cell.dataset.base}\nStill being calculated` : cell.dataset.base;
+  }
+}
+
 function drawColumnHeader(view) {
   const head = view.colhead;
   const inner = document.createElement('div');
@@ -793,6 +816,8 @@ function drawColumnHeader(view) {
       if (!col.label && col.parts.every(p => p.id === 'tree' || p.id === 'icon')) title.textContent = '';
       cell.title = `${shown}: column group of ${col.parts.map(p => columnInfo(p.id).title).join(', ')}`;
     }
+    cell.dataset.ids = isColumnGroup(col) ? col.parts.map(p => p.id).join(' ') : col.id;   // for markCalculating
+    cell.dataset.base = cell.title;
     const sortId = isColumnGroup(col) ? col.parts.find(p => sort.some(s => s.id === p.id))?.id : col.id;
     const at = sort.findIndex(s => s.id === sortId);
     if (at >= 0) {
@@ -837,6 +862,7 @@ function drawColumnHeader(view) {
   }
   if (view.resizing) light(view.resizing, true);
   head.replaceChildren(inner);
+  markCalculating(view);
   inner.style.transform = `translateX(${-view.body.scrollLeft}px)`;
 }
 

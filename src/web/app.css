@@ -1271,6 +1271,11 @@ body[data-focus-away] :is(.row, .tile).selected.focused {
   text-align: right;
 }
 
+/* A column whose values are still coming (columns.js markCalculating): its title dimmed. */
+.colcell.calculating .coltitle {
+  opacity: 0.45;
+}
+
 .colcell.asc::after, .colcell.desc::after {
   flex: none;
   margin: 0 2px 0 4px;

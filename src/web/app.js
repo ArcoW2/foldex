@@ -1675,6 +1675,8 @@ class TreeView {
     this.rows.replaceChildren(...nodes);
     keepSelectionReadable(this.rows);
     shortenSizes(this.rows);
+    this.drawnItems = this.flat.slice(first, last);
+    markCalculating(this);
     askIcons(missing, []);
     if (noProps.length) this.askProps(noProps, propNames);
     // Folder sizes (plan 37): the folders drawn asked about once; with the setting on, counted.
@@ -2830,6 +2832,8 @@ class ListView {
     this.rows.replaceChildren(...nodes);
     keepSelectionReadable(this.rows);
     shortenSizes(this.rows);
+    this.drawnItems = this.entries.slice(first, last);
+    markCalculating(this);
     askIcons(missing, own);
     if (noProps.length) this.askProps(noProps, propNames);
   }
