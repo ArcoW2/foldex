@@ -40,6 +40,7 @@ static class Program
         var top = DataFolder.Resolve(Environment.GetEnvironmentVariable("FOLDEX_DATA"), Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
         var profilesPath = DataFolder.ProfilesPath(top);
         var store = ProfileStore.Load(profilesPath);
+        Diagnostics.Startup("profiles");
         var profile = ProfileStore.Default;
         if (profileArg is not null)
         {
@@ -62,8 +63,10 @@ static class Program
             DateTime? latest = null;
             foreach (var p in store.Listed)
                 if (ProfileProcesses.UsedHere(p.Number) is { } at && (latest is null || at > latest)) (target, latest) = (p.Number, at);
+            Diagnostics.Startup("usedHere", "target", target);
             if (target is null && VirtualDesktop.Current() is { } desktop)
                 target = store.Listed.Where(p => !p.NeverOpen && p.ClosedOn.ContainsKey(desktop)).MaxBy(p => p.ClosedOn[desktop])?.Number;
+            Diagnostics.Startup("chosen", "target", target);
             if (target is int t)
             {
                 chosenHere = true;
@@ -79,6 +82,7 @@ static class Program
         var name = ProfileProcesses.Name(profile);
 
         using var mutex = new Mutex(true, @"Local\" + name, out var owner);
+        Diagnostics.Startup("mutex", "owner", owner);
         if (!owner)
         {
             if (background) return;   // running already: nothing to start
@@ -115,6 +119,7 @@ static class Program
         if (owner && !chosenHere && profileArg is null && !store.Listed.Any(p => p.Number != profile && ProfileProcesses.HasWindows(p.Number)))
         {
             // Started with Windows: the others in the background too, those with a password not (plan 49 3.6).
+            Diagnostics.Startup("othersRunning");
             foreach (var p in store.StartProfiles().Where(p => !background || !p.Locked)) ProfileProcesses.Start(p.Number, background);
             if (!background && !store.DefaultAtStart() && paths.Length == 0)
             {

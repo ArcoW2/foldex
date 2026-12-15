@@ -63,6 +63,8 @@ static class Diagnostics
     // A Foldex starting another one during its own start (the profiles that come back) passes its start time on, so
     // the other's steps also count from the first exe the user started.
     const string ChainVariable = "FOLDEX_START_CHAIN";
+    // And its steps so far (it may end before it reads the setting, and its own would be lost): "kind|ticks|ms;...".
+    const string StepsVariable = "FOLDEX_START_STEPS";
 
     /// <summary>A step of the start ("start." + step), with "ms" since this process started and, when a Foldex starting
     /// up started it, "chainMs" since that one started. Noted until the first window has its hello (StartupDone).
@@ -116,6 +118,20 @@ static class Diagnostics
         if (processStart is not null) return;
         processStart = Process.GetCurrentProcess().StartTime;
         if (long.TryParse(Environment.GetEnvironmentVariable(ChainVariable), out var ticks)) chainStart = new DateTime(ticks);
+        // The steps of the Foldex that started this one, ahead of this one's own ("process": "starter").
+        foreach (var step in (Environment.GetEnvironmentVariable(StepsVariable) ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
+            if (step.Split('|') is [var kind, var at, var ms] && long.TryParse(at, out var t) && int.TryParse(ms, out var m))
+                lock (gate) early?.Add(new Event(new DateTime(t), kind, ["ms", m, "process", "starter"]));
+        Environment.SetEnvironmentVariable(StepsVariable, null);
+    }
+
+    /// <summary>A Foldex about to be started during the start: it gets the steps held so far.</summary>
+    [Conditional("DEBUG")]
+    public static void PassSteps(ProcessStartInfo info)
+    {
+        lock (gate)
+            if (starting && early is { Count: > 0 } held)
+                info.Environment[StepsVariable] = string.Join(";", held.Select(e => $"{e.Kind}|{e.At.Ticks}|{e.Data[1]}"));
     }
 
     /// <summary>Processes started from now on (until StopPassingStart) get the start time of the chain: the one passed

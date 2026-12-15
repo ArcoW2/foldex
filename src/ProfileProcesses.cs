@@ -33,6 +33,8 @@ static class ProfileProcesses
         info.ArgumentList.Add("--profile");
         info.ArgumentList.Add(profile.ToString(System.Globalization.CultureInfo.InvariantCulture));
         if (background) info.ArgumentList.Add(Startup.Switch);
+        Diagnostics.Startup("startProfile", "profile", profile);
+        Diagnostics.PassSteps(info);
         using var _ = Process.Start(info);
     }
 
