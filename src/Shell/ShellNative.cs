@@ -316,7 +316,10 @@ static class Native
     {
         var name = DisplayName(item, Sigdn.DesktopAbsoluteParsing);
         SHGetIDListFromObject(item, out var pidl);
-        if (SHParseDisplayName(name, IntPtr.Zero, out var parsed, 0, out _) >= 0)
+        // A parsing name that is a URL (a media server's item, "dlna-playsingle://uuid:...") gets a token at once:
+        // parsing it again asked the server each time (640-730 ms an item, measured in Imostra) and never led back to
+        // the item.
+        if (!name.Contains("://", StringComparison.Ordinal) && SHParseDisplayName(name, IntPtr.Zero, out var parsed, 0, out _) >= 0)
         {
             var same = ILIsEqual(pidl, parsed);
             CoTaskMemFree(parsed);

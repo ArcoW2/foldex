@@ -923,7 +923,8 @@ function apply(updates) {
     if (!v) continue;
     if ('location' in u) {
       if (u.recalled) v.back = { selection: [...layout.state(u.pane).selection] };   // after Back: its selection too
-      v.load(u.location);
+      // With the place's name as this page knows it (the tree's focus): a list in a page of its own cannot see it.
+      v.load(u.location, false, false, u.location ? nameOf(u.location) : null);
       recordStep();
     }
     if ('show' in u) v.show(u.show);
@@ -2293,7 +2294,7 @@ class ListView {
     });
   }
 
-  load(location, elevated = false, fresh = false) {
+  load(location, elevated = false, fresh = false, name = null) {
     // Thumbnails still being made for the folder left: no longer (docs/plans/executed/22-PLAN-thumbnails.md 3.1).
     if (this.thumbsAsked) {
       post({ op: 'thumbs', channel: this.id, ids: [] });
@@ -2309,7 +2310,9 @@ class ListView {
     this.body.scrollTop = 0;
     this.scmAsked = false;
     this.chooseColumns();
-    headTitle(this.el, location ?? '', location);
+    // A place not on disk is named as the tree or another pane has it (`name`, given by the window's page) while it is
+    // read, not by its parsing name ("::{20D04FE0-...}\uuid:...\32\32$12099").
+    headTitle(this.el, location ? name ?? nameOf(location) : '', location);
     if (activePane === this.id) showLocation(location ?? '');
     this.render();
     tellWatched();
