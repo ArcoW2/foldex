@@ -41,7 +41,11 @@ static class Diagnostics
     public static void Note(string kind, params object?[] data)
     {
         if (!On) return;
-        var e = new Event(DateTime.Now, kind, data);
+        Add(new Event(DateTime.Now, kind, data));
+    }
+
+    static void Add(Event e)
+    {
         lock (gate)
         {
             ring[next] = e;
@@ -49,6 +53,83 @@ static class Diagnostics
             log?.WriteLine(Json(e).ToJsonString());
         }
     }
+
+    // ---------- The start (time until the first window shows its page) ----------
+
+    // Steps noted before the setting investigateProblems is read are held here until it is (Configured); null after.
+    static List<Event>? early = [];
+    static bool starting = true;
+    static DateTime? processStart, chainStart;
+    // A Foldex starting another one during its own start (the profiles that come back) passes its start time on, so
+    // the other's steps also count from the first exe the user started.
+    const string ChainVariable = "FOLDEX_START_CHAIN";
+
+    /// <summary>A step of the start ("start." + step), with "ms" since this process started and, when a Foldex starting
+    /// up started it, "chainMs" since that one started. Noted until the first window has its hello (StartupDone).
+    /// Compiled away in a release build.</summary>
+    [Conditional("DEBUG")]
+    public static void Startup(string step, params object?[] data)
+    {
+        var at = DateTime.Now;
+        ReadStart();
+        var ms = (int)(at - processStart!.Value).TotalMilliseconds;
+        object?[] times = chainStart is { } c ? ["ms", ms, "chainMs", (int)(at - c).TotalMilliseconds] : ["ms", ms];
+        var e = new Event(at, "start." + step, [.. times, .. data]);
+        lock (gate)
+        {
+            if (!starting) return;
+            if (early is not null)
+            {
+                early.Add(e);
+                return;
+            }
+        }
+        if (On) Add(e);
+    }
+
+    /// <summary>The setting investigateProblems read (On set): the steps held so far go into the ring when it is on.</summary>
+    [Conditional("DEBUG")]
+    public static void Configured()
+    {
+        List<Event>? held;
+        lock (gate) (held, early) = (early, null);
+        if (On && held is not null)
+            foreach (var e in held) Add(e);
+    }
+
+    /// <summary>For a test: as at the start of the process, the setting not read yet.</summary>
+    internal static void RestartForTest()
+    {
+        lock (gate) (early, starting) = ([], true);
+    }
+
+    /// <summary>The first window has its hello: no more start steps.</summary>
+    [Conditional("DEBUG")]
+    public static void StartupDone()
+    {
+        lock (gate) starting = false;
+    }
+
+    // This process's start, and the chain's as passed to it; read once, before PassStart sets the variable.
+    static void ReadStart()
+    {
+        if (processStart is not null) return;
+        processStart = Process.GetCurrentProcess().StartTime;
+        if (long.TryParse(Environment.GetEnvironmentVariable(ChainVariable), out var ticks)) chainStart = new DateTime(ticks);
+    }
+
+    /// <summary>Processes started from now on (until StopPassingStart) get the start time of the chain: the one passed
+    /// to this process, or its own.</summary>
+    [Conditional("DEBUG")]
+    public static void PassStart()
+    {
+        ReadStart();
+        Environment.SetEnvironmentVariable(ChainVariable, (chainStart ?? processStart!.Value).Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>The start is decided: processes started later are not part of it.</summary>
+    [Conditional("DEBUG")]
+    public static void StopPassingStart() => Environment.SetEnvironmentVariable(ChainVariable, null);
 
     /// <summary>A self check of the host failed (3.4): noted, and every window told (AppHost), which writes a snapshot.</summary>
     public static Action<string>? CheckFailed;

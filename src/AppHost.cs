@@ -140,6 +140,7 @@ sealed class AppHost : ApplicationContext
         Cache.CacheNetwork = values?["cacheNetwork"]?.GetValue<bool>() != false;
         Shell.Archives.On = values?["archivesAsFolders"]?.GetValue<bool>() == true;
         Diagnostics.On = Diagnostics.Available && values?["investigateProblems"]?.GetValue<bool>() != false;   // plan 47 3.9
+        Diagnostics.Configured();
         Cache.Trim(false);
         helperMinutes = (int)Math.Clamp(values?["helperMinutes"]?.GetValue<double>() ?? 5, 0, 120);
     }
@@ -272,6 +273,7 @@ sealed class AppHost : ApplicationContext
         {
             ExclusiveUserDataFolderAccess = true,
         };
+        if (environment is null) Diagnostics.Startup("browser.environment");
         return environment ??= CoreWebView2Environment.CreateAsync(null, DataFolder.StateDir(DataDir), options);
     }
 
@@ -528,6 +530,7 @@ sealed class AppHost : ApplicationContext
         var entry = key != 0 ? projects.WindowOf(key) : null;
         entry ??= projects.AddWindow(project ?? projects.NewProject(""));
         var w = TakeReady(entry.Key, paths) ?? new MainForm(this, entry.Key, paths);
+        Diagnostics.Startup("window.made", "window", w.Key);
         (w.ToDesktop, w.ReopenHere) = (toDesktop, reopenHere);
         Place(w, entry);
         Watch();

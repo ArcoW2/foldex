@@ -65,5 +65,36 @@ public class DiagnosticsTests : IDisposable
         Assert.False(File.Exists(Path.Combine(folder, "window.png")));
     }
 
+    [Fact]
+    public void StartStepsAreHeldUntilTheSettingIsReadAndEndAtTheFirstHello()
+    {
+        Diagnostics.RestartForTest();
+        var mark = Guid.NewGuid().ToString("N");
+        Diagnostics.Startup("test.early", "mark", mark);
+        Assert.DoesNotContain(Diagnostics.Ring(), e => e?["mark"]?.GetValue<string>() == mark);   // held: the setting not read
+        Diagnostics.Configured();
+        var early = Assert.Single(Diagnostics.Ring(), e => e?["mark"]?.GetValue<string>() == mark)!;
+        Assert.Equal("start.test.early", early["kind"]!.GetValue<string>());
+        Assert.True(early["ms"]!.GetValue<int>() >= 0);   // since this process started
+
+        Diagnostics.Startup("test.late", "mark", mark);
+        Assert.Contains(Diagnostics.Ring(), e => e?["kind"]?.GetValue<string>() == "start.test.late" && e["mark"]?.GetValue<string>() == mark);
+        Diagnostics.StartupDone();
+        Diagnostics.Startup("test.after", "mark", mark);
+        Assert.DoesNotContain(Diagnostics.Ring(), e => e?["kind"]?.GetValue<string>() == "start.test.after");
+    }
+
+    [Fact]
+    public void StartStepsHeldAreDroppedWhenTheSettingIsOff()
+    {
+        Diagnostics.RestartForTest();
+        var mark = Guid.NewGuid().ToString("N");
+        Diagnostics.Startup("test.off", "mark", mark);
+        Diagnostics.On = false;
+        Diagnostics.Configured();
+        Diagnostics.On = true;
+        Assert.DoesNotContain(Diagnostics.Ring(), e => e?["mark"]?.GetValue<string>() == mark);
+    }
+
     static string JsonValueKind(JsonNode? node) => node?.GetValueKind().ToString() ?? "null";
 }

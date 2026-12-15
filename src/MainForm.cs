@@ -127,7 +127,10 @@ sealed class MainForm : Form
         {
             try
             {
-                await web.EnsureCoreWebView2Async(await app.WebEnvironment());
+                var environment = await app.WebEnvironment();
+                Diagnostics.Startup("browser.environmentReady", "window", Key);
+                await web.EnsureCoreWebView2Async(environment);
+                Diagnostics.Startup("browser.ready", "window", Key);
                 return true;
             }
             catch (COMException ex) when (ex.HResult == ResourceInUse && attempt < 10)
@@ -177,7 +180,9 @@ sealed class MainForm : Form
     protected override async void OnShown(EventArgs e)
     {
         base.OnShown(e);
+        Diagnostics.Startup("window.shown", "window", Key);
         await app.WindowShown(this);
+        Diagnostics.Startup("window.settled", "window", Key);
         settled = true;
         if (prepared)
         {
@@ -271,6 +276,8 @@ sealed class MainForm : Form
             };
         };
         core.ProcessFailed += OnProcessFailed;
+        core.NavigationCompleted += (_, n) => Diagnostics.Startup("page.loaded", "window", Key, "ok", n.IsSuccess);
+        Diagnostics.Startup("page.navigate", "window", Key);
         core.Navigate($"https://{WebFiles.Host}/index.html");
         return true;
     }
@@ -315,6 +322,8 @@ sealed class MainForm : Form
         queue.Clear();
         freshLayout = false;
         Greeted.TrySetResult();
+        Diagnostics.Startup("page.hello", "window", Key);
+        Diagnostics.StartupDone();
     }
 
     async void OnMessage(string json, string[] files, Action<string>? reply = null)
@@ -424,6 +433,7 @@ sealed class MainForm : Form
                 Post(new JsonObject { ["event"] = "answer", ["req"] = msg["req"]?.DeepClone(), ["choice"] = AskForm.Choose(app, this, msg) });
                 break;
             case "ready":
+                Diagnostics.Startup("page.ready", "window", Key);
                 if (!settled) { helloWaiting = true; break; }   // a window kept ready: its hello when it is shown
                 SendHello();
                 break;

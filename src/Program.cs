@@ -24,6 +24,9 @@ static class Program
             ListerHelper.Run(args[1], foldex);
             return;
         }
+        Diagnostics.Startup("main");
+        // The profiles started below count their start from this one's (Diagnostics.Startup "chainMs").
+        Diagnostics.PassStart();
         ApplicationConfiguration.Initialize();
         var (profileArg, afterProfile) = ParseProfile(args);
         // Started with Windows (docs/plans/executed/49-PLAN-background-and-tray.md 3.2): in the background, no window.
@@ -124,11 +127,15 @@ static class Program
             if (s.Get(profile) is { } me) (me.WasOpen, me.Opened) = (true, DateTime.Now);
         });
 
+        Diagnostics.StopPassingStart();
+        Diagnostics.Startup("decided");
         var app = new AppHost();
+        Diagnostics.Startup("appHost");
         Shell.Archives.CleanUp(atStart: true);   // extractions left by a Foldex that ended without cleaning up (plan 45 3.7)
         if (!background) app.Launch(paths, shift);
         if (owner) app.Listen(name);
         Tray.Start(app);   // the tray icon, when no other profile's process shows it (plan 49 3.3)
+        Diagnostics.Startup("run");
         Application.Run(app);
         Shell.Archives.CleanUp(atStart: false);
         if (owner) mutex.ReleaseMutex();
