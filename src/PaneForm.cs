@@ -130,7 +130,20 @@ sealed class PaneForm : Form
     {
         base.OnLoad(e);
         ApplyTheme();
-        await web.EnsureCoreWebView2Async(await app.WebEnvironment());
+        // Closed while its browser view starts (E_ABORT, or the control disposed): nothing more, no exception dialog
+        // (as MainForm.StartBrowser).
+        try
+        {
+            await web.EnsureCoreWebView2Async(await app.WebEnvironment());
+        }
+        catch (COMException ex) when (ex.HResult == unchecked((int)0x80004004))
+        {
+            return;
+        }
+        catch (ObjectDisposedException) when (IsDisposed)
+        {
+            return;
+        }
         var core = web.CoreWebView2;
         core.Settings.IsStatusBarEnabled = false;
 #if !DEBUG

@@ -119,7 +119,10 @@ sealed class MainForm : Form
     // The browser's data folder can still be held by a closing Foldex for a moment; WebView2 then answers "the
     // requested resource is in use" (0x800700AA). Then wait and try again; still in use after a few seconds: say so
     // and close this window (as LexPen).
+    // The window closed while its browser view starts (E_ABORT, or the control disposed): no browser view and no
+    // exception dialog (as LexPen).
     const int ResourceInUse = unchecked((int)0x800700AA);
+    const int Aborted = unchecked((int)0x80004004);
 
     async Task<bool> StartBrowser()
     {
@@ -132,6 +135,14 @@ sealed class MainForm : Form
                 await web.EnsureCoreWebView2Async(environment);
                 Diagnostics.Startup("browser.ready", "window", Key);
                 return true;
+            }
+            catch (COMException ex) when (ex.HResult == Aborted)
+            {
+                return false;
+            }
+            catch (ObjectDisposedException) when (IsDisposed)
+            {
+                return false;
             }
             catch (COMException ex) when (ex.HResult == ResourceInUse && attempt < 10)
             {
@@ -189,7 +200,7 @@ sealed class MainForm : Form
             if (helloWaiting) SendHello();
             return;
         }
-        if (!await StartPage()) Close();
+        if (!await StartPage() && !IsDisposed) Close();
     }
 
     // settled: shown, on its desktop and in its project (OnShown); before that a page that is ready waits for its hello
@@ -203,7 +214,7 @@ sealed class MainForm : Form
         prepared = true;
         _ = Handle;
         _ = web.Handle;
-        if (!await StartPage()) Close();
+        if (!await StartPage() && !IsDisposed) Close();
     }
 
     /// <summary>The window kept ready becomes the window of `key` with these paths; AppHost places and shows it.</summary>
@@ -301,7 +312,7 @@ sealed class MainForm : Form
             Controls.Remove(web);
             web.Dispose();
             AddBrowser();
-            if (!await StartPage()) Close();
+            if (!await StartPage() && !IsDisposed) Close();
         });
     }
 
