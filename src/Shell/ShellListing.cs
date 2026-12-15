@@ -51,7 +51,18 @@ static class ShellListing
                 return new Result(batcher.Rest, null, false, clock.ElapsedMilliseconds, "disk", icons.ElapsedMilliseconds,
                     cancel.IsCancellationRequested, target);
             }
-            ListShell(location, batcher, cancel, foldersOnly, tree);
+            // A media server refuses a folder seen for the first time (E_INVALIDARG, "Value does not fall within the expected
+            // range") and lists it a moment later: tried again after ShellRetryMs, while nothing of it is out yet.
+            for (var attempt = 1; ; attempt++)
+                try
+                {
+                    ListShell(location, batcher, cancel, foldersOnly, tree);
+                    break;
+                }
+                catch (ArgumentException) when (attempt < ShellTries && !batcher.Started && !cancel.IsCancellationRequested)
+                {
+                    Thread.Sleep(ShellRetryMs);
+                }
             return new Result(batcher.Rest, null, false, clock.ElapsedMilliseconds, "shell", 0, cancel.IsCancellationRequested);
         }
         catch (UnauthorizedAccessException ex) { return new Result(batcher.Rest, ex.Message, true, clock.ElapsedMilliseconds, "disk"); }
@@ -61,6 +72,9 @@ static class ShellListing
         }
     }
 
+    // A shell listing refused (E_INVALIDARG) tried again: this often, this long apart [chosen, not measured].
+    const int ShellTries = 3, ShellRetryMs = 100;
+
     // Collects entries and hands them over in batches, by time, so a fast folder goes in one piece and a slow one
     // shows as it comes.
     internal sealed class Batcher(Action<JsonArray>? batch)
@@ -69,9 +83,11 @@ static class ShellListing
         readonly Stopwatch since = Stopwatch.StartNew();
 
         public JsonArray Rest { get; private set; } = [];
+        public bool Started { get; private set; }   // an entry added (a listing tried again would repeat it)
 
         public void Add(JsonObject entry)
         {
+            Started = true;
             Rest.Add(entry);
             if (batch is null || since.ElapsedMilliseconds < EveryMs) return;
             batch(Rest);
@@ -278,6 +294,10 @@ static class ShellListing
         }
     }
 
+    // Network, a place in it or a machine (PlaceCache), or a media server (This PC\uuid:..., Network's SSDP devices).
+    static bool Remote(string location) => PlaceCache.Handles(location) || location.Contains(@"\uuid:", StringComparison.OrdinalIgnoreCase)
+        || location.Contains("//uuid:", StringComparison.OrdinalIgnoreCase);
+
     static void ListShell(string location, Batcher batcher, CancellationToken cancel, bool foldersOnly, bool tree)
     {
         var parent = Native.Item(location);
@@ -323,7 +343,11 @@ static class ShellListing
                 ["icon"] = ShellIcons.Of(item),
                 ["hidden"] = (attrs & Native.SfgaoHidden) != 0,
                 ["link"] = (attrs & Native.SfgaoLink) != 0,
-                ["subs"] = folder && (foldersOnly || tree) ? (attrs & Native.SfgaoHasSubfolder) != 0 : null,
+                // A folder on the network or of a media server whose provider does not say it has subfolders may still
+                // have them (a media server answers so before it was browsed): "maybe" (the tree's expander faint).
+                ["subs"] = folder && (foldersOnly || tree)
+                    ? (attrs & Native.SfgaoHasSubfolder) != 0 ? (JsonNode)true : fsInfo is null && Remote(location) ? "maybe" : false
+                    : null,
                 // Whether a shell folder has files is not known without listing it: it may, so it gets an expander.
                 ["files"] = folder && tree && !foldersOnly ? true : null,
             };
