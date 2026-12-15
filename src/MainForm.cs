@@ -334,6 +334,7 @@ sealed class MainForm : Form
         freshLayout = false;
         Greeted.TrySetResult();
         Diagnostics.Startup("page.hello", "window", Key);
+        TellLinkSource();
         Diagnostics.StartupDone();
     }
 
@@ -1733,8 +1734,8 @@ sealed class MainForm : Form
             ["renames"] = RenamesFile.Load(AppHost.DataDir),
             ["bookmarks"] = app.BookmarksJson(),
             ["run"] = AppHost.RunId,
-            // Plan 31: the clipboard's link source and whether the elevated helper runs, from the start.
-            ["linkSource"] = ShellClipboard.LinkSource() is { } source ? new JsonObject { ["kind"] = source.Kind, ["path"] = source.Path } : null,
+            // Plan 31: whether the elevated helper runs, from the start. The clipboard's link source comes after the hello
+            // (TellLinkSource): reading the clipboard waits on the program that put something there.
             ["helper"] = app.Elevated.Running,
         };
     }
@@ -1823,9 +1824,15 @@ sealed class MainForm : Form
     [DllImport("user32.dll", SetLastError = true)]
     static extern bool AddClipboardFormatListener(IntPtr hwnd);
 
-    void TellLinkSource()
+    // The clipboard's link source (plan 31) to the page: after its hello and whenever the clipboard changes. Read on a
+    // thread of its own: the clipboard waits on the program that put something there, and the window does not. Only the
+    // answer to the last read is told.
+    int linkSourceReads;
+    async void TellLinkSource()
     {
-        var source = ShellClipboard.LinkSource();
+        var read = ++linkSourceReads;
+        var source = await StaWorker.Once("linkSource", ShellClipboard.LinkSource);
+        if (read != linkSourceReads || IsDisposed) return;
         Tell(new JsonObject { ["event"] = "linkSource", ["kind"] = source?.Kind, ["path"] = source?.Path });
     }
 

@@ -5541,7 +5541,6 @@ const events = {
     colouringCame(m.colouring);
     bookmarksCame(m.bookmarks);
     if (typeof macrosCame === 'function') macrosCame(m.macros);   // the window's page (macros.js)
-    clipboardLink = m.linkSource ?? null;   // plan 31
     showHelper(m.helper);
     start(m.paths, m.layout);
   },
