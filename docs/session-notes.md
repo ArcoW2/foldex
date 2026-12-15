@@ -2,37 +2,41 @@
 
 Where the work stands, for the next session to pick up. Replaced, not added to, at each save.
 
-## 2026-12-12
+## 2026-12-15
 
-Next: plan 49, Foldex in the background (`docs/plans/executed/49-PLAN-background-and-tray.md`, draft). Not to be built until
-asked. Three open questions wait for the user:
+Next: plan 57, one process for all profiles (`docs/plans/57-PLAN-one-process-for-all-profiles.md`, draft). Not to be
+built until asked. Each profile keeps its own WebView2 environment; the folder cache, folder sizes, RootWatch and read
+ahead become one for all profiles. Open question 1 waits for the user: `folderCacheMB`, `backgroundCacheMB` and
+`cacheNetwork` moved to the shared settings, or taken from Default. Not yet checked in it: two WebView2 environments
+with their own user data folders in one process; what a start of a new exe does with old per-profile processes.
 
-1. The tray icon only while no window is open, or always while keep running is on.
-2. Profiles: only the default profile starts with Windows, or every profile open when Windows ended; one tray icon per
-   profile or one with a submenu.
-3. A hidden window kept ready for an instant start (its memory and WebView2 processes while waiting).
+Done this session:
 
-Plan 02 (`docs/plans/02-PLAN-ui-technology.md`, partly executed): closing the last window during a file operation is
-built (3.9, 6.6; `AppHost.ExitWhenOperationsDone`): the project closes, the process waits until the operations are
-done, then ends. Not yet checked by hand: close the last window during a large copy; the progress dialog and the copy
-go on (its owner window is gone: the risk noted in 6.6), the process ends after, a start meanwhile opens the project
-closed last. Still open in plan 02: the older checks by hand (drag, Explorer's menu, Outlook, UAC), Outlook virtual
-files (waits for the Outlook check), freeing the `pidl:n` tokens (no design yet).
+- Ctrl+O on the parent's children (tabs of one group count as one place); sizes in bytes, short only when too narrow
+  (setting); source control column when a subfolder has it; ribbon Columns group "Sets" left of Colouring; a column
+  header dimmed while its values come in; the COMException 0x8007139F on close (`MainForm.Reply`).
+- Plan 55 executed: the group holding Tree movable, Tree joins whatever is first.
+- Plan 49 executed (`docs/plans/executed/49-PLAN-background-and-tray.md`): tray per desktop, recent projects and
+  Settings... per profile, macros and a live list in Exit's warning, Startup apps state; the user's memory figures
+  in 6.5 (the two parts are the two profiles' processes).
+- Folder locks: `Shell/RootWatch.cs`, one watcher per drive or share root; a drive being ejected let go for 10 s.
+- Hover, selection and focus mixed over a colouring's background; the colouring's text colour kept only where its
+  background lies under it.
+- Copy from profile... in Manage sets and Manage colouring (whole sets; password asked).
+- Manage column sets: the set's name a box at the top of the right part, Rename... gone.
+- Settings: the cache sizes typed in the box after their slider (`typed: true` in `settingrows.js`).
 
-Done this session (on `main` up to `802c232`, pushed):
+Imostra (not this repo): plan 16 got Take oldest beside Take from file (committed there). The user's request for an
+option to write the date taken into the original files instead of a sidecar (when RAW changes says sidecar; default
+off) was interrupted and not added; ask whether it is still wanted.
 
-- Plan 46, colouring sets: executed (`docs/plans/executed/46-PLAN-colouring-sets.md`): columns per colouring, the
-  attribute grid, link kinds and hard links, Git statuses in the default set, named theme colours, shipped sets beside
-  the user's own, folder-set columns saved.
-- Plan 48, pane memory: executed (`docs/plans/executed/48-PLAN-pane-memory.md`), with the drag fixes: Add to scrap,
-  no window or badge flicker, the drag image set before the drag, Escape during a drag only stops it.
-- Git status of folders: ignored only when wholly ignored; mixed: empty; any modified or added under it: Modified;
-  only added: Added; refreshed on changes in the folder.
+Not checked by hand: the tray items, Exit's live list, the Startup apps note, ejecting a USB drive, Copy from profile,
+the name box in Manage column sets, the typed cache sizes.
 
-Local only, not pushed (branch `plan01-foundation`): `c39cd80` and `482e209` (plan 02), `61d31b0` (plan 49 draft),
-and this note.
+Pushed to `plan01-foundation` and `main` up to `f356590`. Local only: `eca1083` (plan 49 closed), `50dd5ef` (plan 57
+draft), `f82a2df` (typed cache sizes), and this note.
 
-Tests: the full suite passed after the plan 02 build (398 of 398). Flaky, seen once each:
-`ThumbnailTests.AThumbnailIsMadeOnceKeptAndMadeAgainWhenTheFileChanges`, a `FilterResultsTests` test.
+Tests: 411 of 411 passed at the last run. Flaky, seen before: a timing test, `ThumbnailTests`, a `FilterResultsTests`
+test.
 
-Untracked and not ours: `Examples/`.
+Still unbuilt, not asked this session: plan 51 (choice group boxes). Untracked and not ours: `Examples/`.
