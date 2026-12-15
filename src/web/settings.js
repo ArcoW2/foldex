@@ -57,6 +57,31 @@ function control(def) {
       timer = setTimeout(apply, SliderDelay);
     });
     input.addEventListener('change', () => { if (timer) apply(); });
+    // `typed`: the value after the slider is a box that can be typed in too (the cache sizes); a whole number,
+    // held to the range, not to its step; Enter or leaving the box sets it, Escape puts it back.
+    if (def.typed) {
+      const typed = Object.assign(document.createElement('input'), { type: 'number', min, max, step: 1, className: 'st-range-typed' });
+      const unit = Object.assign(document.createElement('span'), { textContent: def.unit.trim() });
+      let shown = 0;
+      const take = () => {
+        const v = Math.round(Number(typed.value));
+        if (typed.value === '' || !Number.isFinite(v)) { typed.value = shown; return; }
+        const kept = Math.min(max, Math.max(min, v));
+        typed.value = kept;
+        if (kept === shown) return;
+        shown = kept;
+        input.value = kept;
+        set(def.name, kept);
+      };
+      typed.addEventListener('change', take);
+      typed.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); take(); }
+        else if (e.key === 'Escape') { e.preventDefault(); typed.value = shown; typed.blur(); }
+      });
+      input.addEventListener('input', () => { typed.value = input.value; });
+      box.append(input, typed, unit);
+      return { el: box, show: v => { input.value = v; typed.value = shown = Number(v); } };
+    }
     box.append(input, value);
     return { el: box, show: v => { input.value = v; value.textContent = input.value + def.unit; } };
   }
