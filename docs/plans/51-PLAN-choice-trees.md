@@ -110,8 +110,7 @@ No new window: the tree is part of the window it is in. The windows keep what th
   unchecked now). The check itself stays greyed while no text is typed, as now (another reason, 3.1); then its KB
   goes with it.
 - **Additional rules**: the combo box None or a kept filter set, the set's lines in short under it, read-only. They
-  are not fields: they show what the set holds. They stay as they are [not yet checked by the user whether this
-  summary should hang in a tree too].
+  are not fields: they show what the set holds. They stay as they are (open question 1).
 - Fuzzy, the text options: as now (3.1).
 
 ### 3.4 Multi-rename: Mode
@@ -175,7 +174,9 @@ goes stays theirs when it is not a list of rows).
 
 ## 4. Open questions
 
-None.
+1. **Additional rules' summary.** The search window shows a chosen filter set's lines in short under its combo box,
+   read-only. They are no fields, so the rule does not cover them. Hang them in a tree under Additional rules as
+   children (one line per filter line, the splitter kept), or leave them as they are?
 
 ## 5. Not used
 
