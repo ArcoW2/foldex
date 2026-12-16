@@ -298,7 +298,8 @@ sealed class FoldexApp : ApplicationContext
     // The profile a plain start goes to on the desktop shown now (plan 49 3.1); null: none.
     int? Chosen(ProfileStore store)
     {
-        if (open.Values.Select(p => (p.Profile, Used: p.UsedHere())).Where(u => u.Used is not null).MaxBy(u => u.Used) is { } here) return here.Profile;
+        // MaxBy of no element throws for a value type: the profile objects, not tuples.
+        if (open.Values.Where(p => p.UsedHere() is not null).MaxBy(p => p.UsedHere()) is { } here) return here.Profile;
         return VirtualDesktop.Current() is { } desktop
             ? store.Listed.Where(p => !p.NeverOpen && p.ClosedOn.ContainsKey(desktop)).MaxBy(p => p.ClosedOn[desktop])?.Number
             : null;
