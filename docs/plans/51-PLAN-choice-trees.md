@@ -21,9 +21,9 @@ belong to which field, and a group box does not say it clearly either.
 
 ## 2. The solution, in brief
 
-One rule and one shared piece. Fields that apply only for a value of another field are its children: on lines of
-their own they come under it, indented, joined to it by tree lines as the folder tree draws them; on the field's own
-line they come after it, without a tree. While they do not apply they are not shown, the tree's lines neither, rather
+One rule and one shared piece. Fields that apply only for a value of another field are its children, and so are
+labels that show something of its value: on lines of their own they come under it, indented, joined to it by tree
+lines as the folder tree draws them; on the field's own line they come after it, without a tree. While they do not apply they are not shown, the tree's lines neither, rather
 than greyed. A field that applies whatever another field's value is independent of it: a row of its own, never in a
 tree. A field that another field greys out (Fuzzy while Regular expression is on) is no child of it and stays as it
 is. Plan 50's Show when and plan 59's Before and Between, now group boxes, become such trees, and every window listed
@@ -46,6 +46,7 @@ group), scrolls near its edges, and has one grip per row as high as the row; one
 |---|---|---|---|
 | Choice tree | `choicegroup.js` draws the field and its children as a tree, in place of the group box; the splitter for a list kept | -- | 3.1; 6.1 |
 | Show when, Before, Between | Manage sets' boxes become trees | Choice tree | 3.2 |
+| Search: Additional rules | The set's lines in short as the combo box's children in the tree; the splitter | Choice tree | 3.3 |
 | Search: Into | Clear the scrap first after Into, shown only for a scrap | -- | 3.3 |
 | Search: Only the start of a file | Its KB after it, shown only while checked | -- | 3.3 |
 | Multi-rename: Mode | The mode's rows as its children | Choice tree | 3.4 |
@@ -67,6 +68,8 @@ group), scrolls near its edges, and has one grip per row as high as the row; one
   drawn as the folder tree draws them (`--line`: the settings treeLines and treeLinesIntensity, the theme's colour).
 - Children on the field's own line (a box after a check, a button after a radio button): after it on that line, no
   tree.
+- A label or text that shows something of another field's value (what it holds, a hint, an example) is a child of
+  it too, by the same rules: on lines of its own under it in the tree, on its line after it without a tree.
 - A field that applies whatever another field's value is independent of it, even with the same topic: a row of its
   own, never a child. Merge's Line break and Header both apply to the text; Line break is no child of Header.
 - A field that another field greys out (disables) rather than brings is no child of it, and stays greyed as it is:
@@ -109,8 +112,9 @@ No new window: the tree is part of the window it is in. The windows keep what th
 - **Only the start of a file**: its KB box after it on its line, shown only while it is checked (greyed while
   unchecked now). The check itself stays greyed while no text is typed, as now (another reason, 3.1); then its KB
   goes with it.
-- **Additional rules**: the combo box None or a kept filter set, the set's lines in short under it, read-only. They
-  are not fields: they show what the set holds. They stay as they are (open question 1).
+- **Additional rules**: the combo box None or a kept filter set. A set: the set's lines in short, read-only, as its
+  children in the tree (labels that show what the set holds, 3.1); a list, so the splitter, its height kept per window
+  (not per set). None: the row alone.
 - Fuzzy, the text options: as now (3.1).
 
 ### 3.4 Multi-rename: Mode
@@ -174,9 +178,7 @@ goes stays theirs when it is not a list of rows).
 
 ## 4. Open questions
 
-1. **Additional rules' summary.** The search window shows a chosen filter set's lines in short under its combo box,
-   read-only. They are no fields, so the rule does not cover them. Hang them in a tree under Additional rules as
-   children (one line per filter line, the splitter kept), or leave them as they are?
+None.
 
 ## 5. Not used
 
