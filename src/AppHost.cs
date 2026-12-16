@@ -519,6 +519,8 @@ sealed class AppHost : ApplicationContext
 
     /// <summary>The folders the windows show, watched (plan 03 3.8); made with the first window, on the UI thread.</summary>
     public Shell.FolderWatch? Folders { get; private set; }
+    /// <summary>The git index of the working copies shown, watched (docs/plans/executed/58-PLAN-source-control-after-git.md).</summary>
+    public Shell.ScmWatch? Scm { get; private set; }
 
     /// <summary>
     /// A window. <paramref name="key"/>: the window of a project to open again (its session, place and, with toDesktop,
@@ -538,6 +540,7 @@ sealed class AppHost : ApplicationContext
         {
             foreach (var window in shown.OfType<MainForm>()) window.Tell(new JsonObject { ["event"] = "folderChanged", ["folder"] = folder });
         });
+        Scm ??= new Shell.ScmWatch(ScmChanged);
         var fromBackground = windows.Count == 0;
         windows.Add(w);
         recent.Add(w);
@@ -701,6 +704,7 @@ sealed class AppHost : ApplicationContext
         var desktop = projects.WindowOf(w.Key)?.Desktop ?? VirtualDesktop.DesktopOf(w.Handle);
         used.Remove(w);
         Folders?.Forget(w);
+        Scm?.Forget(w);
         Cache.Forget(w);
         windows.Remove(w);
         recent.Remove(w);
@@ -737,6 +741,25 @@ sealed class AppHost : ApplicationContext
                 DropReady();   // the window kept ready goes with the process
                 ExitWhenOperationsDone();
             }
+        }
+    }
+
+    // A working copy's git index rewritten (plan 58 3.3): each folder shown in it whose letters were asked before is asked
+    // again, off this thread; the windows showing it are told the new letters when they differ (as MainForm's op scm).
+    async void ScmChanged(IReadOnlyList<(string Folder, List<object> Windows)> folders)
+    {
+        foreach (var (folder, shown) in folders)
+        {
+            if (!Shell.SourceControl.Known(folder, out var before)) continue;
+            var found = await Task.Run(() => Directory.Exists(folder) ? Shell.SourceControl.OfAndKeep(folder) : null);
+            if (JsonNode.DeepEquals(before, found)) continue;
+            foreach (var window in shown.OfType<MainForm>())
+                if (!window.IsDisposed)
+                    window.Tell(new JsonObject
+                    {
+                        ["event"] = "scmFresh", ["folder"] = folder, ["system"] = found?["system"]?.DeepClone(),
+                        ["systems"] = found?["systems"]?.DeepClone(), ["status"] = found?["status"]?.DeepClone(),
+                    });
         }
     }
 

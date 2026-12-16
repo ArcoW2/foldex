@@ -1139,6 +1139,7 @@ sealed class MainForm : Form
                 // The cache watches the folders on disk and on shares and tells of their changes itself (plan 24 3.4);
                 // the others (shell places that are no path) are watched here as before.
                 app.Folders?.Set(this, shown.Where(f => !app.Cache.Caches(f)));
+                app.Scm?.Set(this, shown);   // their working copies' git index (plan 58 3.2)
                 app.Cache.Shown(this, shown);   // never let go of while shown (plan 24 3.5)
                 break;
             // Investigating problems (docs/plans/47-PLAN-tree-trust-investigation.md): a debug build only.

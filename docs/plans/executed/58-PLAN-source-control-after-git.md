@@ -1,8 +1,9 @@
 # Plan 58: Source control letters read again when git changes them
 
-Status: not started; see Status.
+Status: executed; see Status.
 
 - 2026-12-16: draft.
+- 2026-12-16: executed.
 
 Builds on the Source control column (`docs/plans/executed/50-PLAN-source-control-column.md` 3.1 to 3.3, MainForm's op
 `scm` and its event `scmFresh`) and on how a window tells the host the folders it shows (`web/app.js` tellWatched, op
@@ -34,14 +35,14 @@ when they differ (`scmFresh`, as the op `scm` does). Local drives only; SVN not.
 
 | Part | What | Reference |
 |---|---|---|
+| Git folder | `.git` as a folder or a file (`gitdir:`) to the folder holding the index | 3.1; 6 |
+| Index watch | per git folder one watcher, for the windows' shown folders, off the UI thread to set up | 3.2; 6 |
+| Letters again | the shown folders of that working copy asked again, `scmFresh` to the windows showing them, pane pages too | 3.3; 6 |
 
 ### Not yet built
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
-| Git folder | `.git` as a folder or a file (`gitdir:`) to the folder holding the index | -- | 3.1 |
-| Index watch | per git folder one watcher, for the windows' shown folders, off the UI thread to set up | Git folder | 3.2 |
-| Letters again | the shown folders of that working copy asked again, `scmFresh` to the windows showing them, pane pages too | Index watch | 3.3 |
 
 ## 3. Details
 
@@ -102,3 +103,25 @@ in a pane page of its own takes the letters there.
 ## 4. Open questions
 
 None.
+
+## 5. Not used
+
+## 6. As built
+
+- Git folder: `SourceControl.GitFolder(top)`, and `SourceControl.GitFoldersFor(folder)` for a shown folder (its working
+  copy's git folder; outside one, those of its subfolders with a `.git`; an SVN working copy gives none).
+- Index watch: `Shell/ScmWatch.cs`, made next to FolderWatch in `AppHost.Open` (it needs the UI thread's
+  synchronization context, there once a window is made). `MainForm`'s op `watch` passes every folder shown to it, the
+  cached ones too (FolderWatch gets only the others); a window closed is forgotten (`AppHost.Closed`). The git folders
+  of newly shown folders are found on a worker thread; folders on a share are left out (`NetworkGuard.IsNetwork`).
+- Letters again: `AppHost.ScmChanged` asks each folder named again with `OfAndKeep` on a worker thread, only when
+  `SourceControl.Known` has it, and tells `scmFresh` to each window showing it when the answer differs. `scmFresh` is
+  in `PageEvents` (`web/pagedviews.js`), so pane pages get it too; the page's `scmFreshCame` was there already.
+- Tests: `ScmWatchTests`: the git folder of a `.git` folder, a `.git` file with a full and a relative `gitdir:`, one
+  without that line, and none; with repositories made by git: `git add` in a repository names the folder shown in it
+  and the folder outside it that holds it as a subfolder, not the worktree's folder; `git add` in the worktree names
+  the worktree's folder (its index in the repository's `.git\worktrees`); a window forgotten is no longer told. The
+  tests run ScmWatch on an STA thread of their own with Windows Forms' synchronization context. Full suite: 415 of 415
+  passed on the second run; the first had one failure in `FolderSizesTests.WhatARecordTakes` (a memory figure, seen
+  failing by chance before this change too).
+- Not checked by hand yet: a commit in another program clearing the M in the list and the tree.

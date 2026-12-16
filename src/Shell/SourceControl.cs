@@ -34,6 +34,36 @@ static class SourceControl
         return null;
     }
 
+    /// <summary>The git folder of the working copy whose top is `top` (docs/plans/executed/58-PLAN-source-control-after-git.md 3.1):
+    /// `.git` when that is a folder; when it is a file (a worktree, a submodule), the folder its line "gitdir: " names,
+    /// relative to the top when not a full path. Null without one.</summary>
+    public static string? GitFolder(string top)
+    {
+        var git = Path.Combine(top, ".git");
+        try
+        {
+            if (Directory.Exists(git)) return git;
+            if (!File.Exists(git)) return null;
+            var line = File.ReadLines(git).FirstOrDefault(l => l.StartsWith("gitdir:", StringComparison.Ordinal));
+            if (line is null) return null;
+            var path = line["gitdir:".Length..].Trim();
+            return path.Length == 0 ? null : Path.GetFullPath(Path.Combine(top, path));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return null; }
+    }
+
+    /// <summary>The git folders a shown folder's letters depend on (plan 58 3.2): its working copy's, or, outside one,
+    /// those of its subfolders that are the top of one. Looks at the disk: not on the UI thread.</summary>
+    public static IEnumerable<string> GitFoldersFor(string folder)
+    {
+        if (Find(folder) is var (system, top)) return system == "git" && GitFolder(top) is { } own ? [own] : [];
+        try
+        {
+            return Directory.EnumerateDirectories(folder).Select(GitFolder).OfType<string>().ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return []; }
+    }
+
     /// <summary>{ system, status: { name: letters } } for the items of `folder` that have a state; null outside a
     /// working copy or without the system's command-line tool. Outside a working copy, the folders in it that are the
     /// top of one (a `.git` or `.svn` of their own) get the state of what is under them, as a folder in a working copy
