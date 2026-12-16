@@ -1040,6 +1040,8 @@ html[data-pane-page]:not([data-floating]) .pane.active::after { display: none; }
 }
 .row .cell.c-back { align-self: stretch; }
 .row img.c-back, .tile img.c-back { border-radius: 3px; }
+/* A colouring's background with softened corners: --c-round 0 to 1 of half the row's height (1: a pill). */
+:is(.row, .tile, .thumb).c-back.c-round, :is(.row, .tile, .thumb) .c-back.c-round { border-radius: calc(var(--c-round) * var(--row-height, 22px) / 2); }
 .row .cell.c-text {
   color: color-mix(in srgb, var(--c-text) var(--c-text-i, 100%), var(--column-text, var(--fg-dim)));
 }

@@ -96,6 +96,10 @@ static partial class ColouringFile
         if (o["columns"] is JsonArray columns)
             kept["columns"] = new JsonArray([.. columns.Select(Text).OfType<string>().Where(id => id.Length > 0).Distinct().Select(id => (JsonNode)id)]);
         foreach (var field in new[] { "text", "back" }) if (Colour(o[field]) is { } colour) kept[field] = colour;
+        // The background's corners, 0 (square) to 100 (fully round, a pill); left out when square.
+        if (kept["back"] is JsonObject back && o["back"]?["round"]?.GetValueKind() == JsonValueKind.Number
+            && Math.Clamp((int)Math.Round(o["back"]!["round"]!.GetValue<double>()), 0, 100) is > 0 and var round)
+            back["round"] = round;
         foreach (var field in new[] { "bold", "italic" })
             if (o[field]?.GetValueKind() is JsonValueKind.True or JsonValueKind.False) kept[field] = o[field]!.GetValue<bool>();
         return kept;

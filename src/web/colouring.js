@@ -1,6 +1,6 @@
 'use strict';
 // Colouring sets (docs/plans/executed/46-PLAN-colouring-sets.md): three levels, the set (kept by name, used per pane), its
-// colourings in order (each a look: text colour, background, bold, italic) and each colouring's filter (lines as a
+// colourings in order (each a look: text colour, background with its corners, bold, italic) and each colouring's filter (lines as a
 // filter set has them, tested by filters.js), each for the full line or a selection of columns and the icon. The
 // first colouring of the pane's set whose filter an item passes, for a place, that sets a property sets it there. The matching without a page (the tests run it under Jint); the drawing's part
 // (colouringOn) puts the look on a row as classes and CSS variables, so app.css mixes the colours with the row's own.
@@ -80,6 +80,11 @@ function colouringOn(el, look, parts = { text: true, back: true }) {
     el.classList.add('c-back');
     el.style.setProperty('--c-back', colouringCss(look.back));
     el.style.setProperty('--c-back-i', `${look.back.intensity ?? 100}%`);
+    // Its corners softened: 0 to 100 %, of half the row's height (app.css .c-round).
+    if (look.back.round > 0) {
+      el.classList.add('c-round');
+      el.style.setProperty('--c-round', String(look.back.round / 100));
+    }
   }
   if (parts.text && look.bold !== undefined) el.classList.add(look.bold ? 'c-bold' : 'c-unbold');
   if (parts.text && look.italic !== undefined) el.classList.add(look.italic ? 'c-italic' : 'c-upright');

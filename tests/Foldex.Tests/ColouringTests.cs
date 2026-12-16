@@ -55,6 +55,27 @@ public class ColouringTests : IDisposable
         Assert.Null(clean["default"]);
     }
 
+    // A background's corners (0 square to 100 fully round): kept as a whole number within 0 to 100, left out when
+    // square or not a number; only on a background that is kept.
+    [Fact]
+    public void ABackgroundsCornersAreKept()
+    {
+        var clean = ColouringFile.Clean(JsonNode.Parse("""
+            { "sets": [ { "name": "A", "colourings": [
+                { "name": "a", "back": { "colour": "#112233", "round": 40.4 } },
+                { "name": "b", "back": { "named": "accent", "round": 250 } },
+                { "name": "c", "back": { "colour": "#112233", "round": 0 } },
+                { "name": "d", "back": { "colour": "#112233", "round": "much" } },
+                { "name": "e", "back": { "colour": "nope", "round": 50 } } ] } ] }
+            """));
+        var c = clean["sets"]![0]!["colourings"]!.AsArray();
+        Assert.Equal("""{"colour":"#112233","intensity":100,"round":40}""", c[0]!["back"]!.ToJsonString());
+        Assert.Equal("""{"named":"accent","intensity":100,"round":100}""", c[1]!["back"]!.ToJsonString());
+        Assert.Null(c[2]!["back"]!["round"]);
+        Assert.Null(c[3]!["back"]!["round"]);
+        Assert.Null(c[4]!["back"]);
+    }
+
     // The shipped sets stand beside yours (3.9): marked shipped and first; yours after them, written without them; a set
     // of yours with a shipped set's name is yours; the default may be a shipped set's; without a file of yours, the
     // shipped default.

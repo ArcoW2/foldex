@@ -347,7 +347,7 @@ function drawLook() {
     el('div', { className: 'fl-row' }, el('span', { className: 'cs-caption', textContent: 'Name' }), nameBox),
     ...columnsEditor(c),
     el('div', { className: 'fl-row' }, el('span', { className: 'cs-caption', textContent: 'Text' }), picker(c.text, v => change(x => { if (v) x.text = v; else delete x.text; }))),
-    el('div', { className: 'fl-row' }, el('span', { className: 'cs-caption', textContent: 'Background' }), picker(c.back, v => change(x => { if (v) x.back = v; else delete x.back; }))),
+    el('div', { className: 'fl-row' }, el('span', { className: 'cs-caption', textContent: 'Background' }), picker(c.back, v => change(x => { if (v) x.back = v; else delete x.back; }), true)),
     el('div', { className: 'fl-row' }, el('span', { className: 'cs-caption', textContent: 'Bold' }),
       state(c.bold, (x, v) => { if (v === undefined) delete x.bold; else x.bold = v; }),
       el('span', { className: 'cs-caption', textContent: 'Italic' }),
@@ -359,8 +359,8 @@ function drawLook() {
 
 // A colour: none (unset), a named colour of the theme (it follows the theme: Theme, its own colours; Contrast, colours
 // that read on its background), or a colour of its own; with its intensity, 0 to 100 %: lower mixes it with what the
-// row has without it.
-function picker(value, set) {
+// row has without it. A background (`corners`) also how round its corners are: 0 % square to 100 % fully round.
+function picker(value, set, corners = false) {
   const wrap = el('span', { className: 'co-picker' });
   const named = value?.named ?? (value?.slot != null ? ColouringNames[1][1][value.slot]?.[0] : null);
   const kind = !value ? '' : named ?? 'own';
@@ -370,8 +370,8 @@ function picker(value, set) {
     el('option', { value: 'own', textContent: 'its own...' }));
   which.value = kind;
   which.addEventListener('change', () => {
-    const v = which.value, intensity = value?.intensity ?? 100;
-    set(v === '' ? null : v === 'own' ? { colour: value?.colour ?? '#808080', intensity } : { named: v, intensity });
+    const v = which.value, intensity = value?.intensity ?? 100, round = value?.round ? { round: value.round } : {};
+    set(v === '' ? null : v === 'own' ? { colour: value?.colour ?? '#808080', intensity, ...round } : { named: v, intensity, ...round });
   });
   wrap.append(which);
   if (value) {
@@ -388,6 +388,18 @@ function picker(value, set) {
     range.addEventListener('input', () => { shown.textContent = `${range.value} %`; });
     range.addEventListener('change', () => set({ ...value, intensity: Number(range.value) }));
     wrap.append(range, shown);
+    if (corners) {
+      const round = el('input', { type: 'range', min: 0, max: 100, step: 10, value: value.round ?? 0,
+        title: 'Corners: 0 % square, 100 % fully round (of half the row\'s height)' });
+      const roundShown = el('span', { className: 'co-intensity', textContent: `${value.round ?? 0} %` });
+      round.addEventListener('input', () => { roundShown.textContent = `${round.value} %`; });
+      round.addEventListener('change', () => {
+        const next = { ...value };
+        if (Number(round.value) > 0) next.round = Number(round.value); else delete next.round;
+        set(next);
+      });
+      wrap.append(el('span', { className: 'cs-caption', textContent: 'Corners' }), round, roundShown);
+    }
   }
   return wrap;
 }
