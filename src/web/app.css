@@ -1444,6 +1444,10 @@ body[data-focus-away] :is(.row, .tile).selected.focused {
   padding: 0;
   white-space: pre;
 }
+/* A between part or lead coloured as the column next to it (plan 59): one shape with it, so softened corners only on the
+   outside (columns.js groupCell). */
+.row .cell.c-back.c-round.join-next { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.row .cell.c-back.c-round.join-prev { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 /* The Tree column (plan 55 3.1): its expander, and the tree lines it holds, in its text colour when a colouring gives it
    one. */
 .row .cell.tree-cell {

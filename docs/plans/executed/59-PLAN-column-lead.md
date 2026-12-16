@@ -90,7 +90,8 @@ None.
   group).
 - Drawn: `columns.js` `BetweenKeys`, `betweenOf`, `betweenPx`, `rowsMeasure`, `withLeadAsGroup`; `groupLayout` takes the
   group's lead (and a lone column's left padding) off the width and gives each column's between part, the first's too;
-  `groupCell` draws the group's lead, then each column's part before it. Both renders (tree and list, `app.js`) carry
+  `groupCell` draws the group's lead, then each column's part before it. A lead or between part coloured as the column
+  next to it is one shape with that column: no softened corners where they meet (`join-next`, `join-prev`). Both renders (tree and list, `app.js`) carry
   the keys into their slots and make a column with a lead a group of it. `app.css` `.lead-cell`.
 - Fit and header: `fitViewColumns` counts the leads; `drawColumnHeader` sets `--lead` from the column's or group's lead
   and the group's first column's; `.colcell` pads by it.

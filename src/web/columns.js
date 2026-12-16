@@ -212,11 +212,27 @@ function groupCell(group, k, x, sorted, layout, fill, colours) {
     if (by) colourPlace(between, colours, by);
     return between;
   };
+  // A between part coloured as the column next to it is one shape with it: no corners where they meet (join-next on
+  // the left one, join-prev on the right one), so a softened background goes round both.
+  let before = null, joinNext = false;
   // The group's lead: "as this column" is as its first column.
-  if (group.between) cell.append(betweenPart(group, layout.lead, null, group.parts[0].id));
+  if (group.between) {
+    before = betweenPart(group, layout.lead, null, group.parts[0].id);
+    joinNext = group.betweenColour === 'right';
+    cell.append(before);
+  }
   group.parts.forEach((p, j) => {
-    if (p.between) cell.append(betweenPart(p, layout.betweens[j], j > 0 ? group.parts[j - 1].id : null, p.id));
+    if (p.between) {
+      const between = betweenPart(p, layout.betweens[j], j > 0 ? group.parts[j - 1].id : null, p.id);
+      if (p.betweenColour === 'left' && j > 0) { before.classList.add('join-next'); between.classList.add('join-prev'); }
+      cell.append(between);
+      before = between;
+      joinNext = p.betweenColour === 'right';
+    }
     const part = columnCell({ ...p, kind: columnInfo(p.id).kind }, 1, x, sorted);
+    if (joinNext) { before.classList.add('join-next'); part.classList.add('join-prev'); }
+    joinNext = false;
+    before = part;
     part.classList.add('part');
     if (j === group.parts.length - 1) part.classList.add('last-part');
     part.style.width = layout.widths[j] == null ? '' : `${layout.widths[j]}px`;
