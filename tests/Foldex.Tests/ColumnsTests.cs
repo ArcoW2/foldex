@@ -173,6 +173,27 @@ public class ColumnsTests : IDisposable
             """ "tree] size] name]"] """.Trim()), r.GetRawText());
     }
 
+    // What comes before a column (docs/plans/executed/59-PLAN-column-lead.md): the host keeps it for a column in no group
+    // (its lead), a group and a column whose group is not there (in none now, its lead kept), not for Tree; the page draws
+    // a column with a lead as a group of that one column, its lead the group's.
+    [Fact]
+    public void AColumnsLeadIsKeptAndDrawnAsAGroupOfIt()
+    {
+        var sets = ColumnSetsFile.Sets(JsonNode.Parse("""
+            { "sets": [ { "name": "A", "columns": [ { "id": "group1", "kind": "group", "between": "text", "betweenText": "|" },
+              { "id": "tree", "in": "group1", "between": "space", "betweenSpace": 1 }, { "id": "icon", "in": "group1" },
+              { "id": "size", "between": "space", "betweenSpace": 9, "betweenColour": "right" },
+              { "id": "ext", "in": "group7", "between": "text", "betweenText": "." } ] } ] }
+            """), new JsonArray(), "yours");
+        Assert.Equal("""[{"id":"group1","kind":"group","between":"text","betweenText":"|"},{"id":"tree","in":"group1"},{"id":"icon","in":"group1"},""" +
+            """{"id":"size","between":"space","betweenSpace":5,"betweenColour":"right"},{"id":"ext","between":"text","betweenText":"."}]""", sets[0]["columns"]!.ToJsonString());
+        var r = Run("""
+            [withLeadAsGroup({ id: 'size', width: 80, between: 'space', betweenSpace: 1, betweenColour: 'right' }),
+             withLeadAsGroup({ id: 'size', width: 80 }).parts ?? null]
+            """);
+        Assert.Equal("""[{"between":"space","betweenSpace":1,"betweenColour":"right","width":80,"lone":true,"parts":[{"id":"size","width":80}]},null]""", r.GetRawText());
+    }
+
     // The Icon column (docs/plans/executed/54-PLAN-icon-column.md 3.2): a set without it gets it first, shown; a set with it, hidden
     // or moved, keeps it as it is; the page does the same for a pane's own columns.
     [Fact]

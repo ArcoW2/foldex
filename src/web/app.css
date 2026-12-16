@@ -1259,6 +1259,8 @@ body[data-focus-away] :is(.row, .tile).selected.focused {
   position: relative;
   box-sizing: border-box;
   padding: 2px 8px;
+  /* Its column's lead (docs/plans/executed/59-PLAN-column-lead.md): the title after it, as the values. */
+  padding-left: calc(8px + var(--lead, 0px));
   color: var(--fg-dim);
   white-space: nowrap;
   overflow: hidden;
@@ -1432,6 +1434,10 @@ body[data-focus-away] :is(.row, .tile).selected.focused {
   flex: 1 1 0;
   min-width: 0;
   padding-right: 8px;
+}
+/* A column of its own with a lead (plan 59), drawn as a group of that column: its cell's left padding kept. */
+.row .cell.lead-cell {
+  padding-left: 8px;
 }
 .row .cell.between {
   flex: none;

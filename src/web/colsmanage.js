@@ -40,7 +40,8 @@ const groupName = (columns, g) => g.label || `Column group ${columns.filter(isGr
 // at the start (first, or first in the first column when that is its group), shown.
 function normalGroups(columns) {
   const groups = new Set(columns.filter(isGroupEntry).map(g => g.id));
-  for (const c of columns) if (c.in && (!groups.has(c.in) || isGroupEntry(c))) { delete c.in; delete c.between; delete c.betweenSpace; delete c.betweenText; delete c.betweenColour; }
+  // What comes before it stays: out of a group it is its lead (docs/plans/executed/59-PLAN-column-lead.md).
+  for (const c of columns) if (c.in && (!groups.has(c.in) || isGroupEntry(c))) delete c.in;
   const out = [];
   for (const c of columns) {
     if (c.in) continue;
@@ -497,7 +498,7 @@ function columnRow(set, sort, col, k, list, clashes = new Map()) {
       if (into) {
         c.in = into;
         if (!c.between) { c.between = 'space'; c.betweenSpace = GroupSpaceDefault; }
-      } else for (const key of ['in', 'between', 'betweenSpace', 'betweenText', 'betweenColour']) delete c[key];
+      } else delete c.in;   // what came before it in the group its lead now (plan 59)
     }), (to, x) => {
       // The group it would go into there: right after a group's line or one of its columns. Among its columns, that
       // group; at its end (after its last column, or an empty group's line) the mouse decides: right of the grips, in
@@ -574,7 +575,7 @@ function columnRow(set, sort, col, k, list, clashes = new Map()) {
         const after = Math.max(s.columns.findIndex(x => x.id === v), ...s.columns.map((x, i) => x.in === v ? i : -1));
         s.columns.splice(after + 1, 0, c);
       } else {
-        for (const key of ['in', 'between', 'betweenSpace', 'betweenText', 'betweenColour']) delete c[key];
+        delete c.in;   // what came before it in the group its lead now (plan 59)
         const after = Math.max(s.columns.findIndex(x => x.id === from), ...s.columns.map((x, i) => x.in === from ? i : -1));
         s.columns.splice(after + 1, 0, c);
       }
@@ -618,14 +619,19 @@ function columnRow(set, sort, col, k, list, clashes = new Map()) {
     number(col.max, (c, v) => { if (v) c.max = v; else delete c.max; }, `Maximum width, empty: none (${EmTip})`, true, 'max'), giveWay,
     ...(group || tree ? [] : [firstWrap, sortCell]));   // a group and Tree have no value to sort by
   body.append(first, second);
-  // What comes before a column in a group, not the first (plan 55 3.4): Space (a width) or Text, and its colour; in a
-  // box headed by the choice, as plan 51's.
-  if (member && !firstInGroup) {
-    const kind = select([['space', 'Space'], ['text', 'Text']], col.between === 'text' ? 'text' : 'space', v => changeChosen(s => {
-      const c = s.columns[k];
-      c.between = v;
-      if (v === 'text') { c.betweenText ??= ' - '; delete c.betweenSpace; } else { c.betweenSpace ??= GroupSpaceDefault; delete c.betweenText; }
-    }), 'What comes between this column and the one before it in the group: a space of a width, or a text');
+  // What comes before a column (plan 55 3.4; plan 59): in a group after another column, Between: Space (a width) or Text,
+  // and its colour; with nothing to its left (in no group, first in its group, a group), Before: None, Space or Text,
+  // its lead, plain or as this column. In a box headed by the choice, as plan 51's. Tree has none.
+  const lead = !member || firstInGroup || group;
+  if (!tree) {
+    const kind = select([...(lead ? [['none', 'None']] : []), ['space', 'Space'], ['text', 'Text']],
+      col.between === 'text' ? 'text' : col.between || !lead ? 'space' : 'none', v => changeChosen(s => {
+        const c = s.columns[k];
+        if (v === 'none') { for (const key of ['between', 'betweenSpace', 'betweenText', 'betweenColour']) delete c[key]; return; }
+        c.between = v;
+        if (v === 'text') { c.betweenText ??= ' - '; delete c.betweenSpace; } else { c.betweenSpace ??= GroupSpaceDefault; delete c.betweenText; }
+      }), lead ? 'What comes before this column\'s value, at the start of its cell (the value never covers it): none, a space of a width, or a text'
+        : 'What comes between this column and the one before it in the group: a space of a width, or a text');
     const value = col.between === 'text'
       ? Object.assign(document.createElement('input'), { type: 'text', className: 'cs-betweentext', value: col.betweenText ?? '', spellcheck: false,
           title: 'The text between, as typed: spaces count (" - ", ": ")' })
@@ -636,13 +642,17 @@ function columnRow(set, sort, col, k, list, clashes = new Map()) {
       if (col.between === 'text') c.betweenText = value.value;
       else c.betweenSpace = Math.max(0, Math.min(5, Number(value.value) || 0));
     }));
-    const colour = select([['plain', 'Plain'], ['left', 'As left part'], ['right', 'As right part']], col.betweenColour ?? 'plain', v => changeChosen(s => {
+    const colours = lead ? [['plain', 'Plain'], ['right', group ? 'As its first column' : 'As this column']]
+      : [['plain', 'Plain'], ['left', 'As left part'], ['right', 'As right part']];
+    const colour = select(colours, colours.some(([v]) => v === col.betweenColour) ? col.betweenColour : 'plain', v => changeChosen(s => {
       if (v === 'plain') delete s.columns[k].betweenColour; else s.columns[k].betweenColour = v;
-    }), 'How the part between is coloured: plain (as the row), as the column before it, or as this column');
+    }), lead ? 'How the part before is coloured: plain (as the row), or as this column' : 'How the part between is coloured: plain (as the row), as the column before it, or as this column');
     const fields = Object.assign(document.createElement('div'), { className: 'cs-line' });
     fields.append(value, ...(col.between === 'text' ? [] : [Object.assign(document.createElement('span'), { className: 'cs-unit', textContent: 'em', title: EmTip })]),
       Object.assign(document.createElement('span'), { className: 'cs-caption', textContent: 'colour' }), colour);
-    body.append(choiceGroup('Between', kind, [fields]));
+    // None: on the second line, as Show when's Always; else a box with its fields.
+    if (lead && !col.between) second.append(choiceGroup('Before', kind, null));
+    else body.append(choiceGroup(lead ? 'Before' : 'Between', kind, [fields]));
   }
   if (tree) return row;   // no Show when: a tree always shows it
   // Show when: Always on the second line; Filter, a box under the column headed by the same choice.

@@ -143,8 +143,11 @@ static class ColumnSetsFile
                 if (col["kind"]?.GetValueKind() == JsonValueKind.String && col["kind"]!.GetValue<string>() == "group" && IsGroupId(c["id"]!.GetValue<string>()))
                     c["kind"] = "group";
                 else if (col["in"]?.GetValueKind() == JsonValueKind.String && IsGroupId(col["in"]!.GetValue<string>()))
-                {
                     c["in"] = col["in"]!.GetValue<string>();
+                // What comes before it: in a group after another column the part between, else its lead
+                // (docs/plans/executed/59-PLAN-column-lead.md); a group's too; Tree has none.
+                if (c["id"]!.GetValue<string>() != "tree")
+                {
                     if (col["between"]?.GetValueKind() == JsonValueKind.String && col["between"]!.GetValue<string>() == "text")
                     {
                         c["between"] = "text";
@@ -208,7 +211,7 @@ static class ColumnSetsFile
         var groups = list.Where(c => c["kind"]?.GetValue<string>() == "group").Select(c => c["id"]!.GetValue<string>()).ToHashSet();
         foreach (var c in list)
             if (c["in"]?.GetValue<string>() is { } g && (!groups.Contains(g) || c["kind"] is not null))
-                foreach (var k in new[] { "in", "between", "betweenSpace", "betweenText", "betweenColour" }) c.Remove(k);
+                c.Remove("in");   // what came before it stays: its lead now (plan 59)
         string Id(JsonObject c) => c["id"]!.GetValue<string>();
         // A group without a name of its own holding Name (made before groups took Name's name): named Name.
         foreach (var g in list.Where(c => c["kind"] is not null && c["label"] is null))

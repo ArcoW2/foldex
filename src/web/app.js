@@ -1613,7 +1613,8 @@ class TreeView {
     const drawn = shownWidths(this);   // Give way applied (columns.js)
     if (this.drawnWidths !== undefined && drawn.join() !== this.drawnWidths) this.drawHeader();
     // Each column shown, or a column group with its columns (docs/plans/executed/55-PLAN-tree-column.md 3.2), at its width.
-    const cols = viewSlots(this).map((c, k) => ({ ...columnInfo(c.id), ...(isColumnGroup(c) ? { parts: c.parts, label: c.label } : {}), width: drawn[k] * fontPx }));
+    // A column with a lead drawn as a group of its own (plan 59).
+    const cols = viewSlots(this).map((c, k) => withLeadAsGroup({ ...columnInfo(c.id), ...betweenOf(c), ...(isColumnGroup(c) ? { parts: c.parts, label: c.label } : {}), width: drawn[k] * fontPx }));
     const inside = cols.map(c => c.parts ? groupLayout(this, c, c.width, fontPx) : null);
     const flatShown = shownColumns(this.cols).filter(c => !isColumnGroup(c));
     const sorted = new Set(this.cols.sort.map(s => s.id));
@@ -2806,7 +2807,8 @@ class ListView {
     const fontPx = this.fontPx();
     const drawn = shownWidths(this);   // Give way applied (columns.js)
     // Each column shown, or a column group with its columns (plan 55 3.2; Tree left out in a list), at its width.
-    const cols = viewSlots(this).map((c, k) => ({ ...columnInfo(c.id), ...(isColumnGroup(c) ? { parts: c.parts, label: c.label } : {}), width: drawn[k] * fontPx }));
+    // A column with a lead drawn as a group of its own (plan 59).
+    const cols = viewSlots(this).map((c, k) => withLeadAsGroup({ ...columnInfo(c.id), ...betweenOf(c), ...(isColumnGroup(c) ? { parts: c.parts, label: c.label } : {}), width: drawn[k] * fontPx }));
     const inside = cols.map(c => c.parts ? groupLayout(this, c, c.width, fontPx) : null);
     const flatShown = shownColumns(this.cols).filter(c => !isColumnGroup(c) && c.id !== 'tree');
     const sorted = new Set(this.cols.sort.map(s => s.id));

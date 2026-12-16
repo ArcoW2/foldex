@@ -137,6 +137,25 @@ function shownWidths(view) {
 const isColumnGroup = c => c?.kind === 'group';
 const isGroupId = id => typeof id === 'string' && id.startsWith('group') && id.length > 5 && Number.isInteger(Number(id.slice(5)));
 const BetweenSpaceDefault = 0.3;   // em: a choice, not measured
+// What comes before a column, in a group or not (docs/plans/executed/59-PLAN-column-lead.md): in a group after another
+// column the part between them; with nothing to its left (a column in no group, a group's first column, a group) its
+// lead, at the start of its cell, which the value never covers.
+const BetweenKeys = ['between', 'betweenSpace', 'betweenText', 'betweenColour'];
+const betweenOf = c => Object.fromEntries(BetweenKeys.filter(k => c?.[k] !== undefined).map(k => [k, c[k]]));
+// Its width, px (`measure`: a canvas context in the rows' font); 0 without one.
+const betweenPx = (c, measure, fontPx) => !c?.between ? 0 : c.between === 'text' ? measure.measureText(c.betweenText ?? '').width
+  : (c.betweenSpace ?? BetweenSpaceDefault) * fontPx;
+// A canvas context in the font of a view's rows, for measuring.
+function rowsMeasure(view) {
+  const measure = document.createElement('canvas').getContext('2d');
+  const style = getComputedStyle(view.body);
+  measure.font = `${style.fontSize} ${style.fontFamily}`;
+  return measure;
+}
+// A column drawn by a view (render's slot), a column with a lead drawn as a group of that one column: its lead the
+// group's, so groupCell draws it and the value its own part after it.
+const withLeadAsGroup = c => c.parts || !c.between ? c
+  : { ...betweenOf(c), width: c.width, lone: true, parts: [Object.fromEntries(Object.entries(c).filter(([k]) => !BetweenKeys.includes(k)))] };
 const freeGroupId = list => { let n = 1; while (list.some(c => c.id === `group${n}`)) n++; return `group${n}`; };
 
 // What a pane draws, in order: its shown columns not in a group, and its shown groups, each { ...group, parts: its
@@ -161,12 +180,12 @@ const treePartPx = depth => 8 + depth * 14 + 12 + 6;
 // applied when they do not fit beside the deepest Tree part, the between parts and the last column's minimum; Tree as
 // wide as each row needs, the last one the rest. { widths: px (null: Tree, the last), betweens: px }.
 function groupLayout(view, group, px, fontPx) {
-  const measure = document.createElement('canvas').getContext('2d');
-  const style = getComputedStyle(view.body);
-  measure.font = `${style.fontSize} ${style.fontFamily}`;
+  const measure = rowsMeasure(view);
   const parts = group.parts, last = parts.length - 1;
-  const betweens = parts.map((p, j) => j === 0 ? 0 : p.between === 'text' ? measure.measureText(p.betweenText ?? '').width
-    : (p.betweenSpace ?? BetweenSpaceDefault) * fontPx);
+  // Before each column its between part (the first column's lead too, plan 59), and the group's own lead before all.
+  const betweens = parts.map(p => betweenPx(p, measure, fontPx));
+  const lead = betweenPx(group, measure, fontPx);
+  px -= lead + (group.lone ? 8 : 0);   // a column of its own keeps its cell's left padding (app.css .lead-cell)
   const treePx = parts.some(p => p.id === 'tree') && view.flat ? treePartPx(Math.max(0, ...view.flat.map(n => n.depth ?? 0))) : 0;
   const middle = parts.map((p, j) => j).filter(j => j < last && parts[j].id !== 'tree');
   const lastFloor = parts[last].id === 'name' ? Math.max(parts[last].min ?? 0, NameMinEm) : Math.max(parts[last].min ?? 0, DragMinEm);
@@ -174,25 +193,29 @@ function groupLayout(view, group, px, fontPx) {
   const given = giveWayWidths(middle.map(j => parts[j]), middle.map(j => parts[j].width ?? columnInfo(parts[j].id).width), Math.max(0, room));
   const widths = parts.map(() => null);
   middle.forEach((j, i) => { widths[j] = given[i] * fontPx; });
-  return { widths, betweens };
+  return { widths, betweens, lead };
 }
 
 // A group's cell in a row: its columns one after the other, each filled by the view (`fill(cell, column)`) and
 // coloured as its column; the between parts as their columns say.
 function groupCell(group, k, x, sorted, layout, fill, colours) {
   const cell = document.createElement('span');
-  cell.className = 'cell group-cell';
+  cell.className = 'cell group-cell' + (group.lone ? ' lead-cell' : '');
   cell.style.width = `${group.width}px`;
+  // A between part, or a lead (plan 59: nothing to its left, so "as the left part" is plain), coloured as it says.
+  const betweenPart = (c, px, left, right) => {
+    const between = document.createElement('span');
+    between.className = 'cell between';
+    if (c.between === 'text') between.textContent = c.betweenText ?? '';
+    else between.style.width = `${px}px`;
+    const by = c.betweenColour === 'left' ? left : c.betweenColour === 'right' ? right : null;
+    if (by) colourPlace(between, colours, by);
+    return between;
+  };
+  // The group's lead: "as this column" is as its first column.
+  if (group.between) cell.append(betweenPart(group, layout.lead, null, group.parts[0].id));
   group.parts.forEach((p, j) => {
-    if (j > 0) {
-      const between = document.createElement('span');
-      between.className = 'cell between';
-      if (p.between === 'text') between.textContent = p.betweenText ?? '';
-      else between.style.width = `${layout.betweens[j]}px`;
-      const by = p.betweenColour === 'left' ? group.parts[j - 1].id : p.betweenColour === 'right' ? p.id : null;
-      if (by) colourPlace(between, colours, by);
-      cell.append(between);
-    }
+    if (p.between) cell.append(betweenPart(p, layout.betweens[j], j > 0 ? group.parts[j - 1].id : null, p.id));
     const part = columnCell({ ...p, kind: columnInfo(p.id).kind }, 1, x, sorted);
     part.classList.add('part');
     if (j === group.parts.length - 1) part.classList.add('last-part');
@@ -254,7 +277,6 @@ function placeColumn(list, col, before) {
     list.splice(before ? list.indexOf(before) : list.length, 0, ...block);
     return list;
   }
-  const BetweenKeys = ['between', 'betweenSpace', 'betweenText', 'betweenColour'];
   const after = list.find(c => c.in === group.id && c !== tree);
   const between = Object.fromEntries(BetweenKeys.filter(k => after?.[k] !== undefined).map(k => [k, after[k]]));
   for (const c of [tree, ...block]) list.splice(list.indexOf(c), 1);
@@ -772,6 +794,7 @@ function fitViewColumns(view, items, marks, which) {
   // than the cell lays it out.
   const fontPx = view.fontPx(), pad = 16 + 2;
   const cols = viewSlots(view);
+  const lead = col => betweenPx(col, measure, fontPx);   // a lead counts (plan 59)
   // What one item needs in a column, px: Tree its indent and expander, Icon the icon with a little room either side
   // (app.css .icon-cell), any other its text; in a group without the cell's padding (app.css .part), the last one
   // with its right padding.
@@ -782,8 +805,7 @@ function fitViewColumns(view, items, marks, which) {
     if (isColumnGroup(col)) {
       // A group (plan 55 3.7): its whole cell in every row, the deepest Tree part included.
       const parts = col.parts, last = parts.length - 1;
-      const between = parts.reduce((a, p, j) => a + (j === 0 ? 0 : p.between === 'text' ? measure.measureText(p.betweenText ?? '').width
-        : (p.betweenSpace ?? BetweenSpaceDefault) * fontPx), 0);
+      const between = lead(col) + parts.reduce((a, p) => a + lead(p), 0);
       const fixed = parts.reduce((a, p, j) => a + (j < last && p.id !== 'tree' ? (p.width ?? columnInfo(p.id).width) * fontPx : 0), 0);
       let widest = measure.measureText(shownColumnName(col, id => columnInfo(id).title)).width + 16;
       for (const x of items)
@@ -793,7 +815,7 @@ function fitViewColumns(view, items, marks, which) {
     if (col.id === 'icon' || col.id === 'tree') return Math.max(0, ...items.map(x => valuePx(col, x))) / fontPx;
     let widest = measure.measureText(shownColumnName(col, id => columnInfo(id).title)).width + 16;
     for (const x of items) widest = Math.max(widest, valuePx(col, x));
-    return (widest + pad) / fontPx;
+    return (widest + lead(col) + pad) / fontPx;
   });
   const now = cols.map(c => ({ ...c, width: c.width ?? columnInfo(c.id).width }));
   const widths = fittedWidths(now, needs, which);
@@ -841,6 +863,7 @@ function drawColumnHeader(view) {
   const inner = document.createElement('div');
   inner.className = 'colhead-inner';
   const fontPx = view.fontPx(), sort = view.cols.sort;
+  const headMeasure = rowsMeasure(view);
   let before = null;   // the column shown before this one: its edge is also grabbed at this one's left
   const drawn = shownWidths(view);   // Give way applied
   view.drawnWidths = drawn.join();
@@ -849,6 +872,9 @@ function drawColumnHeader(view) {
     const cell = document.createElement('div');
     cell.className = 'colcell' + (RightAligned.has(info.kind) ? ' right' : '');
     cell.style.width = `${drawn[k] * fontPx}px`;
+    // Its lead (plan 59), and a group's first column's: the title after it, as the values are.
+    const leadPx = betweenPx(col, headMeasure, fontPx) + (isColumnGroup(col) ? betweenPx(col.parts[0], headMeasure, fontPx) : 0);
+    if (leadPx) cell.style.setProperty('--lead', `${leadPx}px`);
     // The title in a part of its own (it gives way, with ...), the sort's arrow and place after it, never over it. The
     // Icon and Tree columns have none (their tooltip says what they are; plan 54 3.1, plan 55 3.1).
     // The name as shown (plan 53 3.3): the column's label, else its title; its tooltip the title and id too.
