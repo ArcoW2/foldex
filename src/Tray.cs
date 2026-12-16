@@ -2,7 +2,7 @@ namespace Foldex;
 
 /// <summary>
 /// The tray icon (docs/plans/executed/49-PLAN-background-and-tray.md 3.3): one for every profile, shown by the one Foldex
-/// process (docs/plans/57-PLAN-one-process-for-all-profiles.md 3.5). Its menu, Windows' own, is made when it opens
+/// process (docs/plans/executed/57-PLAN-one-process-for-all-profiles.md 3.5). Its menu, Windows' own, is made when it opens
 /// from the open profiles with a window on the virtual desktop shown now: per profile New window, the projects closed
 /// last, Settings... and Exit (a submenu each when more than one is there), and Exit Foldex (every profile).
 /// </summary>

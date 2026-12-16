@@ -51,7 +51,7 @@ static class Program
             profile = named.Number;
         }
 
-        // One process per user and exe, for every profile (docs/plans/57-PLAN-one-process-for-all-profiles.md 3.2):
+        // One process per user and exe, for every profile (docs/plans/executed/57-PLAN-one-process-for-all-profiles.md 3.2):
         // a debug build and the published one do not meet. Running already: the start is handed over.
         var name = ProfileProcesses.Name;
         using var mutex = new Mutex(true, @"Local\" + name, out var owner);

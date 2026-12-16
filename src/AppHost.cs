@@ -6,7 +6,7 @@ using Microsoft.Web.WebView2.Core;
 namespace Foldex;
 
 /// <summary>
-/// One open profile (docs/plans/57-PLAN-one-process-for-all-profiles.md 3.1): its windows, the browser environment
+/// One open profile (docs/plans/executed/57-PLAN-one-process-for-all-profiles.md 3.1): its windows, the browser environment
 /// they share (its own user data folder), the projects with every window's session (State\projects.json,
 /// docs/plans/executed/15-PLAN-projects.md), its settings and other files, and what it remembers by itself besides
 /// (State\state.json). What is the disk's is the process's (FoldexApp), shared by every profile.

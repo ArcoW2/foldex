@@ -4,7 +4,7 @@ Where the work stands, for the next session to pick up. Replaced, not added to, 
 
 ## 2026-12-15
 
-Next: plan 57, one process for all profiles (`docs/plans/57-PLAN-one-process-for-all-profiles.md`, partly executed). Not to be
+Next: plan 57, one process for all profiles (`docs/plans/executed/57-PLAN-one-process-for-all-profiles.md`, partly executed). Not to be
 built until asked. Each profile keeps its own WebView2 environment; the folder cache, folder sizes, RootWatch and read
 ahead become one for all profiles. Open question 1 waits for the user: `folderCacheMB`, `backgroundCacheMB` and
 `cacheNetwork` moved to the shared settings, or taken from Default. Not yet checked in it: two WebView2 environments

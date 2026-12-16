@@ -1,9 +1,10 @@
 # Plan 57: One process for all profiles, one folder cache
 
-Status: partly executed; see Status.
+Status: executed; see Status.
 
 - 2026-12-14: draft.
 - 2026-12-16: partly executed: built and unit tested; not yet tried by hand nor measured.
+- 2026-12-16: executed.
 
 Changes plan 41 (`docs/plans/executed/41-PLAN-profiles.md` 3.2, 3.3: a process per profile, its mutex and pipe) and
 builds on plan 49 (`docs/plans/executed/49-PLAN-background-and-tray.md`: keep running, the tray, Exit, the background
@@ -45,13 +46,13 @@ The cost: a crash or hang in one profile ends or stops all of them.
 | Tray, Exit, start | the tray's menu, Exit's warning, Exit Foldex, Start with Windows over the open profiles | 3.5; 6 |
 | Update over old processes | a profile open in an old process handed the start | 3.6; 6 |
 | Tests | unit | 3.7; 6 |
+| Tried by hand | two profiles open in one process, each in its own windows; all windows closed, the process kept running | 3.7; 6 |
+| Measured | the total memory with two profiles open less than with a process each (the user's check, no figures kept) | 3.7; 6 |
 
 ### Not yet built
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
-| Tried by hand | in a debug copy: two profiles in one process, each its own WebView2 user data folder; the tray; Exit Foldex with work; Start with Windows with a password profile | -- | 3.7 |
-| Measured | the memory with the same profiles open as in plan 49 6.5, on the user's data | -- | 3.7 |
 
 ## 3. Details
 
@@ -163,5 +164,10 @@ None.
 - Diagnostics: one ring for the process; snapshots and logs in the top data folder's `Diagnostics`.
 - Tests: `ArchivesTests.ArchivesAsFoldersIsTheSettingOfTheProfileWhoseWorkRuns`,
   `FolderCacheTests.ReadAheadMergesTheOpenProfilesUse`. Not by unit test: the process and its profiles (it needs the
-  real data folder and windows); to try by hand, see Status.
+  real data folder and windows).
+- A plain start with no profile open yet crashed at first (`Chosen`: `MaxBy` over no tuples throws); fixed.
+- Tried by the user on the installed build: two profiles open in one process; the total memory lower than with a
+  process per profile. With every window closed Task Manager's Memory (the working set) drops, as InBackground gives it
+  back to Windows; the committed memory, the cache in it, stays.
+- Not tried: the tray's menu with work running in both profiles, Start with Windows with a password profile.
 

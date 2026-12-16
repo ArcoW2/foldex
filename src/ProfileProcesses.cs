@@ -4,7 +4,7 @@ namespace Foldex;
 
 /// <summary>
 /// Profiles (docs/plans/executed/41-PLAN-profiles.md 3.4, 3.6): their password asked, their folder copied or removed. Every
-/// profile opens in the one Foldex process (docs/plans/57-PLAN-one-process-for-all-profiles.md); a profile still
+/// profile opens in the one Foldex process (docs/plans/executed/57-PLAN-one-process-for-all-profiles.md); a profile still
 /// open in a process of the Foldex from before it (one process per profile, 3.6) is known by that process's mutex.
 /// </summary>
 static class ProfileProcesses

@@ -38,7 +38,7 @@ public class ArchivesTests : IDisposable
         try { Directory.Delete(dir, true); } catch (IOException) { }
     }
 
-    // One process for every profile (docs/plans/57-PLAN-one-process-for-all-profiles.md 3.3): what a window's message
+    // One process for every profile (docs/plans/executed/57-PLAN-one-process-for-all-profiles.md 3.3): what a window's message
     // runs goes by its profile's setting (Archives.Mine), on the shell's worker thread too, and only there; without one,
     // by whether any open profile has it on.
     [Fact]

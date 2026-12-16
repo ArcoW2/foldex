@@ -5,7 +5,7 @@ using System.Text.Json.Nodes;
 namespace Foldex;
 
 /// <summary>
-/// The one Foldex process (docs/plans/57-PLAN-one-process-for-all-profiles.md): every open profile (AppHost, one
+/// The one Foldex process (docs/plans/executed/57-PLAN-one-process-for-all-profiles.md): every open profile (AppHost, one
 /// per profile) and what is the disk's, shared by them all: the folder cache, folder sizes, the watchers, read ahead, the
 /// file operations, the elevated helper; the pipe later starts hand their arguments over, and the tray icon.
 /// </summary>
