@@ -24,10 +24,17 @@ sealed class StaWorker : IDisposable
     public Task<T> Run<T>(Func<T> job)
     {
         var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        // The caller's context (its profile's settings, Archives.Mine) along with the job.
+        var context = ExecutionContext.Capture();
         work.Add(() =>
         {
-            try { done.SetResult(job()); }
-            catch (Exception ex) { done.SetException(ex); }
+            void Do()
+            {
+                try { done.SetResult(job()); }
+                catch (Exception ex) { done.SetException(ex); }
+            }
+            if (context is null) Do();
+            else ExecutionContext.Run(context, _ => Do(), null);
         });
         return done.Task;
     }

@@ -104,7 +104,7 @@ static class ListerHelper
             if (Fn<SetDefaults>("ListSetDefaultParams") is { } set)
             {
                 var p = new DefaultParams { Size = Marshal.SizeOf<DefaultParams>(), VersionLow = 0, VersionHi = 2,
-                    IniName = System.IO.Path.Combine(AppHost.DataDir, Listers.FolderName, "lsplugin.ini") };
+                    IniName = System.IO.Path.Combine(Environment.GetEnvironmentVariable(DataVariable) ?? AppHost.TopDir, Listers.FolderName, "lsplugin.ini") };
                 set(ref p);
             }
         }
@@ -275,7 +275,10 @@ static class ListerHelper
     /// within AnswerMs (a plugin that does not answer counts as hung: the helper is ended). When it goes (a plugin
     /// crashed, it hung, or it was let go) `stopped` is told; Esc in a plugin's window comes as `escape` with its view.
     /// </summary>
-    public sealed class Client(Action stopped, Action<string> escape) : IDisposable
+    /// <summary>The data folder of the profile whose plugins the helper runs (plan 57: one process for every profile).</summary>
+    public const string DataVariable = "FOLDEX_PLUGIN_DATA";
+
+    public sealed class Client(Action stopped, Action<string> escape, string dataDir) : IDisposable
     {
         public const int AnswerMs = 10_000;
         readonly SemaphoreSlim gate = new(1, 1);
@@ -317,8 +320,10 @@ static class ListerHelper
             var pipeName = "Foldex-lister-" + Guid.NewGuid().ToString("N");
             try
             {
-                helper = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, $"{Switch} {pipeName} {Environment.ProcessId}")
-                    { UseShellExecute = false, CreateNoWindow = true })!;
+                var info = new ProcessStartInfo(Environment.ProcessPath!, $"{Switch} {pipeName} {Environment.ProcessId}")
+                    { UseShellExecute = false, CreateNoWindow = true };
+                info.Environment[DataVariable] = dataDir;
+                helper = Process.Start(info)!;
                 pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                 await pipe.ConnectAsync(30_000);
                 if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle.DangerousGetHandle(), out var server) || server != helper.Id)

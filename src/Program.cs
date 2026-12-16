@@ -35,13 +35,12 @@ static class Program
         var shift = newWindow || (Control.ModifierKeys & Keys.Shift) != 0;
         var paths = rest.Select(FullName).ToArray();
 
-        // The profile (docs/plans/executed/41-PLAN-profiles.md 3.2): --profile <name or number>, else Default. Set for AppHost
-        // (and the helpers it starts) before anything reads its data folder.
+        // The profile (docs/plans/executed/41-PLAN-profiles.md 3.2): --profile <name or number>; none: the start rules
+        // (FoldexApp.Start).
         var top = DataFolder.Resolve(Environment.GetEnvironmentVariable("FOLDEX_DATA"), Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
-        var profilesPath = DataFolder.ProfilesPath(top);
-        var store = ProfileStore.Load(profilesPath);
+        var store = ProfileStore.Load(DataFolder.ProfilesPath(top));
         Diagnostics.Startup("profiles");
-        var profile = ProfileStore.Default;
+        int? profile = null;
         if (profileArg is not null)
         {
             if (store.Find(profileArg) is not { } named)
@@ -51,95 +50,29 @@ static class Program
             }
             profile = named.Number;
         }
-        Environment.SetEnvironmentVariable(AppHost.ProfileVariable, profile.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
-        // Which profile a plain start goes to depends on the desktop shown now (docs/plans/executed/49-PLAN-background-and-tray.md
-        // 3.1): the one whose window there was in front last; with none there, the one whose last window there was
-        // closed last (not one that never opens by itself). Another profile: shown or started, and this start is done.
-        var chosenHere = false;
-        if (profileArg is null && !background && paths.Length == 0 && !shift)
-        {
-            int? target = null;
-            DateTime? latest = null;
-            foreach (var p in store.Listed)
-                if (ProfileProcesses.UsedHere(p.Number) is { } at && (latest is null || at > latest)) (target, latest) = (p.Number, at);
-            Diagnostics.Startup("usedHere", "target", target);
-            if (target is null && VirtualDesktop.Current() is { } desktop)
-                target = store.Listed.Where(p => !p.NeverOpen && p.ClosedOn.ContainsKey(desktop)).MaxBy(p => p.ClosedOn[desktop])?.Number;
-            Diagnostics.Startup("chosen", "target", target);
-            if (target is int t)
-            {
-                chosenHere = true;
-                if (t != ProfileStore.Default)
-                {
-                    ProfileProcesses.Show(t);
-                    return;
-                }
-            }
-        }
-
-        // One instance per user, exe and profile: a debug build and the published one do not meet.
-        var name = ProfileProcesses.Name(profile);
-
+        // One process per user and exe, for every profile (docs/plans/57-PLAN-one-process-for-all-profiles.md 3.2):
+        // a debug build and the published one do not meet. Running already: the start is handed over.
+        var name = ProfileProcesses.Name;
         using var mutex = new Mutex(true, @"Local\" + name, out var owner);
         Diagnostics.Startup("mutex", "owner", owner);
         if (!owner)
         {
             if (background) return;   // running already: nothing to start
-            // Kept running (docs/plans/executed/49-PLAN-background-and-tray.md 3.1): no profile has a window, so this start is
-            // as one while none runs: the profiles open at the last end come back, Default only as below.
-            if (!chosenHere && profileArg is null && paths.Length == 0 && !shift && !store.Listed.Any(p => ProfileProcesses.HasWindows(p.Number)))
-            {
-                foreach (var p in store.StartProfiles()) ProfileProcesses.Show(p.Number);
-                if (!store.DefaultAtStart()) return;
-            }
-            if (Send(name, Launch(paths, shift))) return;
+            if (Send(name, Launch(paths, shift, profile))) return;
             // The running instance is closing: wait for it, then take over.
             try { owner = mutex.WaitOne(TimeSpan.FromSeconds(5)); }
             catch (AbandonedMutexException) { owner = true; }
         }
 
-        // A profile with a password asks it before any window (3.4); Cancel: it stays closed. Started with Windows it
-        // does not start at all (plan 49 3.6): no password asked at log-on.
-        if (background && store.Get(profile) is { Locked: true })
-        {
-            if (owner) mutex.ReleaseMutex();
-            return;
-        }
-        if (store.Get(profile) is { Locked: true } locked && !ProfileProcesses.AskToOpen(locked))
-        {
-            if (owner) mutex.ReleaseMutex();
-            return;
-        }
-
-        // Foldex started while no profile runs (3.3): the profiles open at the last end come back, each in its own
-        // process; Default shows its own window only when it was open too, nothing else comes back, or it was given
-        // something to show.
-        // A profile kept running without a window (plan 49 3.1) counts as not running.
-        if (owner && !chosenHere && profileArg is null && !store.Listed.Any(p => p.Number != profile && ProfileProcesses.HasWindows(p.Number)))
-        {
-            // Started with Windows: the others in the background too, those with a password not (plan 49 3.6).
-            Diagnostics.Startup("othersRunning");
-            foreach (var p in store.StartProfiles().Where(p => !background || !p.Locked)) ProfileProcesses.Start(p.Number, background);
-            if (!background && !store.DefaultAtStart() && paths.Length == 0)
-            {
-                mutex.ReleaseMutex();
-                return;
-            }
-        }
-        ProfileStore.Change(profilesPath, s =>
-        {
-            if (s.Get(profile) is { } me) (me.WasOpen, me.Opened) = (true, DateTime.Now);
-        });
-
         Diagnostics.StopPassingStart();
         Diagnostics.Startup("decided");
-        var app = new AppHost();
+        var app = new FoldexApp();
         Diagnostics.Startup("appHost");
         Shell.Archives.CleanUp(atStart: true);   // extractions left by a Foldex that ended without cleaning up (plan 45 3.7)
-        if (!background) app.Launch(paths, shift);
+        app.Start(paths, shift, profile, background);
         if (owner) app.Listen(name);
-        Tray.Start(app);   // the tray icon, when no other profile's process shows it (plan 49 3.3)
+        Tray.Start(app);   // the tray icon (plan 49 3.3)
         Diagnostics.Startup("run");
         Application.Run(app);
         Shell.Archives.CleanUp(atStart: false);
@@ -155,13 +88,15 @@ static class Program
         return (args[at + 1], [.. args[..at], .. args[(at + 2)..]]);
     }
 
-    static JsonObject Launch(string[] paths, bool shift) => new()
+    /// <summary>A start handed to the running process: its paths, Shift, and the profile given (null: none).</summary>
+    internal static JsonObject Launch(string[] paths, bool shift, int? profile = null) => new()
     {
         ["paths"] = new JsonArray(paths.Select(p => (JsonNode?)p).ToArray()),
         ["shift"] = shift,
+        ["profile"] = profile,
     };
-    /// <summary>The name of the instance's mutex and pipe: per user, exe and profile; Default's is the name Foldex had
-    /// before profiles.</summary>
+    /// <summary>The name of the instance's mutex and pipe: per user and exe (the name Foldex had before profiles); with a
+    /// profile, that profile's own process's name in a Foldex from before plan 57.</summary>
     internal static string PipeName(string exe, string? user, int profile = ProfileStore.Default)
     {
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(exe.ToLowerInvariant())))[..16];

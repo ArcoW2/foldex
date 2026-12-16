@@ -54,6 +54,13 @@ sealed class FolderUse
         lock (gate) return folders.OrderByDescending(f => Faded(f.Value.Score, f.Value.Last, now)).Select(f => f.Key).ToList();
     }
 
+    /// <summary>The folders with their score now (read ahead merges the open profiles' by it, plan 57 3.3).</summary>
+    public List<(string Folder, double Score)> Scored()
+    {
+        var now = DateTime.UtcNow;
+        lock (gate) return [.. folders.Select(f => (f.Key, Faded(f.Value.Score, f.Value.Last, now)))];
+    }
+
     /// <summary>Written when changed (through a temporary file).</summary>
     public void Save()
     {
@@ -84,17 +91,20 @@ sealed class FolderUse
 sealed class ReadAhead : IDisposable
 {
     readonly FolderCache cache;
-    readonly FolderUse use;
+    readonly Func<IReadOnlyList<FolderUse>> uses;
     readonly Thread thread;
     volatile bool stopping;
 
     readonly FilterJobs? filters;
 
     /// <summary>`filters`: a folder read ahead is tested with the filters in use too (plan 36 3.5).</summary>
-    public ReadAhead(FolderCache cache, FolderUse use, FilterJobs? filters = null)
+    public ReadAhead(FolderCache cache, FolderUse use, FilterJobs? filters = null) : this(cache, () => [use], filters) { }
+
+    /// <summary>`uses`: the folder use of every open profile (plan 57 3.3), merged by score.</summary>
+    public ReadAhead(FolderCache cache, Func<IReadOnlyList<FolderUse>> uses, FilterJobs? filters = null)
     {
         this.cache = cache;
-        this.use = use;
+        this.uses = uses;
         this.filters = filters;
         thread = new Thread(Run) { IsBackground = true, Priority = ThreadPriority.Lowest, Name = "readAhead" };
         thread.SetApartmentState(ApartmentState.STA);
@@ -127,7 +137,7 @@ sealed class ReadAhead : IDisposable
     // The next folder: the best used not cached yet; with memory to spare, the folders in them, level by level.
     string? Next(HashSet<string> tried)
     {
-        var best = use.Best().Where(Allowed).ToList();
+        var best = Best(uses()).Where(Allowed).ToList();
         var first = best.FirstOrDefault(f => !tried.Contains(f) && !cache.Has(f));
         if (first is not null) return first;
         if (!cache.Room(0.5)) return null;
@@ -141,6 +151,11 @@ sealed class ReadAhead : IDisposable
         }
         return null;
     }
+
+    /// <summary>The folders of every open profile's use, best first: a folder used by two by its best score.</summary>
+    internal static List<string> Best(IReadOnlyList<FolderUse> uses) => uses.Count == 1 ? uses[0].Best()
+        : [.. uses.SelectMany(u => u.Scored()).GroupBy(f => f.Folder, StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(g => g.Max(f => f.Score)).Select(g => g.Key)];
 
     bool Allowed(string folder) => cache.Caches(folder) && cache.Keeps(folder) && (!NetworkGuard.IsNetwork(folder) || NetworkGuard.DownSince(folder) is null);
 

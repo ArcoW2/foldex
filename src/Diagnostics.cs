@@ -178,8 +178,9 @@ static class Diagnostics
         }
     }
 
-    /// <summary>Where snapshots and logs go: Diagnostics in the data folder (a test sets its own).</summary>
-    public static Func<string> Root = () => Path.Combine(AppHost.DataDir, "Diagnostics");
+    /// <summary>Where snapshots and logs go: Diagnostics in the top data folder (Default's), the one process's for every
+    /// profile (docs/plans/57-PLAN-one-process-for-all-profiles.md); a test sets its own.</summary>
+    public static Func<string> Root = () => Path.Combine(AppHost.TopDir, "Diagnostics");
 
     // A new folder under Root, named by the time.
     static string NewFolder()

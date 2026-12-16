@@ -90,7 +90,7 @@ sealed class MainForm : Form
     public void ShowProject(string display)
     {
         projectDisplay = display;
-        var profile = AppHost.Profile == ProfileStore.Default ? "" : AppHost.ProfileName;
+        var profile = app.Profile == ProfileStore.Default ? "" : app.ProfileName;
         var what = profile.Length > 0 && display.Length > 0 ? $"{profile}/{display}" : profile + display;
         Text = what.Length > 0 ? $"{what} - Foldex" : "Foldex";
     }
@@ -341,6 +341,8 @@ sealed class MainForm : Form
     async void OnMessage(string json, string[] files, Action<string>? reply = null)
     {
         replyTo.Value = reply;
+        // Archives as folders as this window's profile has it (plan 57 3.3), for everything this message runs.
+        Shell.Archives.Mine.Value = app.ArchivesAsFolders;
         if (JsonNode.Parse(json) is not JsonObject msg) return;
         var ids = msg["ids"]?.AsArray().Select(n => n!.GetValue<string>()).ToList() ?? [];
         switch (msg["op"]?.GetValue<string>())
@@ -1089,7 +1091,7 @@ sealed class MainForm : Form
                 break;
             // The Profiles menu (docs/plans/executed/41-PLAN-profiles.md 3.5): its list, a password before a change, a command.
             case "profiles":
-                Post(new JsonObject { ["event"] = "profileList", ["list"] = AppHost.ProfileList() });
+                Post(new JsonObject { ["event"] = "profileList", ["list"] = app.ProfileList() });
                 break;
             case "macroRunning":   // a macro started (its name) or ended (null) in this window's page: for Exit's warning (plan 49 3.4)
                 RunningMacro = msg["name"]?.GetValue<string>();
@@ -1100,7 +1102,7 @@ sealed class MainForm : Form
                 // without a profile: the profiles.
                 if (msg["profile"] is null)
                 {
-                    Post(new JsonObject { ["event"] = "answer", ["req"] = msg["req"]?.DeepClone(), ["profiles"] = AppHost.ProfileList() });
+                    Post(new JsonObject { ["event"] = "answer", ["req"] = msg["req"]?.DeepClone(), ["profiles"] = app.ProfileList() });
                     break;
                 }
                 var number = msg["profile"]!.GetValue<int>();
@@ -1529,10 +1531,10 @@ sealed class MainForm : Form
             foreach (var id in ids)
             {
                 if (cancel.IsCancellationRequested) break;
-                var t = Shell.Thumbnails.Get(id, size, AppHost.DataDir, inFolder);
+                var t = Shell.Thumbnails.Get(id, size, app.DataDir, inFolder);
                 batch.Add(new JsonObject { ["id"] = id, ["url"] = t.Url, ["width"] = t.Width, ["height"] = t.Height });
                 if (batch.Count >= 8 || since.ElapsedMilliseconds > 150) Send();
-                if (Interlocked.Increment(ref thumbsMade) % 200 == 0 && !inFolder) Shell.Thumbnails.Trim(AppHost.DataDir, limit);
+                if (Interlocked.Increment(ref thumbsMade) % 200 == 0 && !inFolder) Shell.Thumbnails.Trim(app.DataDir, limit);
             }
             Send();
             return 0;
@@ -1719,20 +1721,20 @@ sealed class MainForm : Form
             ["commit"] = commit,
             ["doubleClickTime"] = SystemInformation.DoubleClickTime,
             ["inFront"] = InFront(),
-            ["settings"] = SettingsFile.Load(AppHost.DataDir),
-            ["themes"] = ThemeFile.Load(AppHost.DataDir),
-            ["keys"] = KeysFile.Load(AppHost.DataDir),
-            ["ribbon"] = RibbonFile.Load(AppHost.DataDir, Path.Combine(AppHost.DefaultsDir, RibbonFile.Name)),
-            ["bars"] = BarsFile.Load(AppHost.DataDir, Path.Combine(AppHost.DefaultsDir, BarsFile.Name)),
-            ["columnSets"] = AppHost.ColumnSets(),
+            ["settings"] = SettingsFile.Load(app.DataDir),
+            ["themes"] = ThemeFile.Load(app.DataDir),
+            ["keys"] = KeysFile.Load(app.DataDir),
+            ["ribbon"] = RibbonFile.Load(app.DataDir, Path.Combine(AppHost.DefaultsDir, RibbonFile.Name)),
+            ["bars"] = BarsFile.Load(app.DataDir, Path.Combine(AppHost.DefaultsDir, BarsFile.Name)),
+            ["columnSets"] = app.ColumnSets(),
             ["project"] = app.ProjectInfo(this),
-            ["profile"] = AppHost.ProfileInfo(),
+            ["profile"] = app.ProfileInfo(),
             ["ops"] = new JsonArray(app.FileOps.All.Select(o => (JsonNode)o.ToJson()).ToArray()),
-            ["searches"] = SearchesFile.Load(AppHost.DataDir),
-            ["filters"] = FiltersFile.Load(AppHost.DataDir),
-            ["colouring"] = AppHost.Colouring(),
-            ["macros"] = MacrosFile.Load(AppHost.DataDir),
-            ["renames"] = RenamesFile.Load(AppHost.DataDir),
+            ["searches"] = SearchesFile.Load(app.DataDir),
+            ["filters"] = FiltersFile.Load(app.DataDir),
+            ["colouring"] = app.Colouring(),
+            ["macros"] = MacrosFile.Load(app.DataDir),
+            ["renames"] = RenamesFile.Load(app.DataDir),
             ["bookmarks"] = app.BookmarksJson(),
             ["run"] = AppHost.RunId,
             // Plan 31: whether the elevated helper runs, from the start. The clipboard's link source comes after the hello

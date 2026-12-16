@@ -1,8 +1,9 @@
 # Plan 57: One process for all profiles, one folder cache
 
-Status: not started; see Status.
+Status: partly executed; see Status.
 
 - 2026-12-14: draft.
+- 2026-12-16: partly executed: built and unit tested; not yet tried by hand nor measured.
 
 Changes plan 41 (`docs/plans/executed/41-PLAN-profiles.md` 3.2, 3.3: a process per profile, its mutex and pipe) and
 builds on plan 49 (`docs/plans/executed/49-PLAN-background-and-tray.md`: keep running, the tray, Exit, the background
@@ -24,8 +25,10 @@ One Foldex process runs every open profile. What is a profile's own (its data fo
 WebView2 environment with its own user data folder, read ahead's use and filters) moves from process-wide statics into a
 profile object, one per open profile. What is the disk's (the folder cache, folder sizes, the root watchers, the file
 operations) is one, shared by all profiles. A profile opens and closes inside the process; a password profile gets no
-profile object until its password is given. The tray, Exit and Start with Windows talk to the profiles directly instead
-of over pipes. The cost: a crash or hang in one profile ends or stops all of them.
+profile object until its password is given. The settings of what is shared (the cache's, the elevated helper's,
+investigate problems) are shared settings; archives as folders stays each profile's, the shared cache listing for the
+profile whose window asks. The tray, Exit and Start with Windows talk to the profiles directly instead of over pipes.
+The cost: a crash or hang in one profile ends or stops all of them.
 
 ## Status
 
@@ -33,20 +36,22 @@ of over pipes. The cost: a crash or hang in one profile ends or stops all of the
 
 | Part | What | Reference |
 |---|---|---|
+| Profile object | `AppHost` is one open profile; its statics instance members, every user given its profile | 3.1; 6 |
+| One process | one mutex and pipe per user and exe; a start handed over with its profile; profiles open and close inside it | 3.2; 6 |
+| Shared cache | the folder cache, folder sizes, the watchers, read ahead, file operations, elevated helper in `FoldexApp` | 3.3; 6 |
+| Cache settings | `folderCacheMB`, `backgroundCacheMB`, `cacheNetwork`, `helperMinutes`, `investigateProblems` shared | 3.3; 6 |
+| Archives per profile | `archivesAsFolders` each profile's, for the work of its windows' messages | 3.3; 6 |
+| Password and close | a locked profile not loaded until unlocked; Close profile and Exit end the profile, the process stays | 3.4; 6 |
+| Tray, Exit, start | the tray's menu, Exit's warning, Exit Foldex, Start with Windows over the open profiles | 3.5; 6 |
+| Update over old processes | a profile open in an old process handed the start | 3.6; 6 |
+| Tests | unit | 3.7; 6 |
 
 ### Not yet built
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
-| Profile object | `AppHost`'s per-profile statics (`Profile`, `DataDir`, `ProfileName`, the settings, projects, windows, `WebEnvironment`) on a profile object; every user of them given its profile | -- | 3.1 |
-| One process | one mutex and pipe per user and exe; `--profile` routed to that process; opening and closing a profile inside it | Profile object | 3.2 |
-| Shared cache | the folder cache, folder sizes, RootWatch and read ahead one for all profiles; read ahead from every open profile's use and filters | Profile object | 3.3 |
-| Cache settings | `folderCacheMB`, `backgroundCacheMB`, `cacheNetwork` shared by every profile | open question 1 | 3.3 |
-| Password and close | a locked profile not loaded until unlocked; Close profile ends its windows and drops its object, the process stays | One process | 3.4 |
-| Tray, Exit, start | the tray's menu, Exit's warning, Exit Foldex, Start with Windows and the per-desktop start over the profile objects, not pipes | One process | 3.5 |
-| Update over old processes | a start of the new exe while processes of the old one (one per profile) run | One process | 3.6 |
-| Tests | unit and in a debug copy | the parts above | 3.7 |
-| Measured | the memory with the same profiles open as in plan 49 6.5, on the user's data | the parts above | 3.7 |
+| Tried by hand | in a debug copy: two profiles in one process, each its own WebView2 user data folder; the tray; Exit Foldex with work; Start with Windows with a password profile | -- | 3.7 |
+| Measured | the memory with the same profiles open as in plan 49 6.5, on the user's data | -- | 3.7 |
 
 ## 3. Details
 
@@ -72,17 +77,26 @@ of over pipes. The cost: a crash or hang in one profile ends or stops all of the
   of that profile, loading the profile first when it is not open.
 - `ProfileProcesses` (start, send, running, `UsedHere`, `HasWindows`, `Ended`) becomes calls on the open profiles.
   `Program`'s per-desktop start (plan 49 6.1) asks them directly.
-- WebView2: two environments with different user data folders in one process are allowed by WebView2
-  [not yet checked: with `ExclusiveUserDataFolderAccess` on for each, and with the browser arguments of `WebEnvironment`
-  the same for both].
+- WebView2: each profile its own environment, with its own user data folder; two in one process are allowed by
+  WebView2 [not yet checked by hand: with `ExclusiveUserDataFolderAccess` on for each, and with the browser arguments
+  of `WebEnvironment` the same for both].
 
 ### 3.3 The shared cache
 
 - One `FolderCache`, one `FolderSizes`, one `RootWatch`, one read ahead for all profiles. A folder read for one profile
   is there for the other.
-- Read ahead reads what the profiles use: the folder use and the filters of every open profile, merged
-  [not yet checked: how `Shell.ReadAhead` orders `Use`; merged by most recent use].
+- Read ahead reads what the profiles use: the folder use of every open profile, merged by score (a folder used by two
+  by its best), and the filters of every window (FilterJobs is one).
 - The budget: one for the process. In the background means: no window of any profile.
+- The settings of what is shared are shared settings (`SettingsFile.Shared`, kept in Default's settings.json, as the
+  Start settings): `folderCacheMB`, `backgroundCacheMB`, `cacheNetwork`, and, the elevated helper and the diagnostics
+  ring being the process's, `helperMinutes` and `investigateProblems`. A value a profile other than Default had is no
+  longer read.
+- Archives as folders stays each profile's: it changes what a listing holds (an archive listed and marked as a folder,
+  a path in an archive listed by its reader). The cache keeps the files as they are and marks archives when it hands a
+  listing out, so one cache serves both: the work a window's message runs (`MainForm.OnMessage`) goes by its profile's
+  setting (`Archives.Mine`, flowing into tasks and onto the shell's worker thread); work of no window (folder sizes)
+  by whether any open profile has it on.
 - `lowMemory`, the trims and the stale marks stay as they are; they were never per profile in meaning.
 
 ### 3.4 Password and closing
@@ -105,14 +119,17 @@ of over pipes. The cost: a crash or hang in one profile ends or stops all of the
 
 ### 3.6 An update over old processes
 
-- After an update, processes of the old exe (one per profile) may still run, with their own pipe names. A start of the
-  new exe: [not yet decided: tells each old process to exit (it asks for its work as now), or leaves them and opens
-  beside them]. Run once per update at most; the code for it can go after.
+- After an update, processes of the old exe (one per profile) may still run. Old Default's mutex and pipe have the one
+  name: while it runs, a start goes to it, as before. Another profile still open in an old process is left alone and
+  handed a start for it, so it is never open twice (two processes on one WebView2 user data folder); once the old
+  processes have ended, every profile opens in the new one.
 
 ### 3.7 Trade-offs and tests
 
 - Lost: a profile's crash or hang ends or stops every profile; an unhandled exception in one window took one profile
   down before.
+- File operations are the process's: one runs on when the profile it was started from ends, and Exit Foldex's warning
+  lists them under File operations, not under a profile.
 - Saved: one .NET runtime and one copy of the cache, the sizes and the watchers instead of one per profile. How much:
   [not yet measured]; measured as plan 49 6.5 (two profiles, one with a window, on the user's data) before and after.
 - Unit: a folder read for one profile is in the cache for the other; read ahead from two profiles' use; a locked
@@ -122,8 +139,29 @@ of over pipes. The cost: a crash or hang in one profile ends or stops all of the
 
 ## 4. Open questions
 
-1. **The cache settings.** `folderCacheMB`, `backgroundCacheMB` and `cacheNetwork` are each profile's now; one cache
-   has one budget. Move them to the shared settings (one value for every profile, as the Start settings), or take
-   Default's?
+None.
 
 ## 5. Not used
+
+## 6. As built
+
+- Process: `FoldexApp` (the `ApplicationContext`): the open profiles, the folder cache, filters, places, folder sizes,
+  file operations, read ahead, the folder and git watches, the elevated helper, the cache and disk timers, the shared
+  settings (`Configure`), background and ending, the starts (`Start`, `Show`, `Chosen`), the pipe (`Listen`), Exit Foldex
+  (`ExitAll`) and the tray.
+- Profile: `AppHost` keeps the profile's part: number, data folder, name, settings and files, projects, windows, the
+  window kept ready, bookmarks, folder use, lister plugins, its WebView2 environment. The shared parts are reached
+  through it (`app.Cache` is the process's), so `MainForm` and the panes changed only where they used statics. A
+  profile ends (`End`) on Close profile, its Exit, or its last window closed with keep running off; the process ends
+  with none left and keep running off, after the file operations.
+- Starts (`Program`): one mutex and pipe, the name Default's process had; a later start hands over its paths, Shift and
+  profile. The start rules of plan 41 3.3 and plan 49 3.1 are `FoldexApp.Start`, for the first start and later ones.
+  Started with Windows: Default and the profiles open at the last end, those without a password, no window.
+- Profiles: the pipe ops between profiles are gone; `ProfileProcesses` keeps the password questions, copying and
+  removing a folder (a deleted profile's once it is not open), and knowing an old process (3.6).
+- Lister plugins: their helper process is given its profile's data folder (`FOLDEX_PLUGIN_DATA`).
+- Diagnostics: one ring for the process; snapshots and logs in the top data folder's `Diagnostics`.
+- Tests: `ArchivesTests.ArchivesAsFoldersIsTheSettingOfTheProfileWhoseWorkRuns`,
+  `FolderCacheTests.ReadAheadMergesTheOpenProfilesUse`. Not by unit test: the process and its profiles (it needs the
+  real data folder and windows); to try by hand, see Status.
+

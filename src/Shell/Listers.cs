@@ -28,7 +28,7 @@ sealed class Listers : IDisposable
     {
         this.dataDir = dataDir;
         ui = SynchronizationContext.Current ?? new SynchronizationContext();
-        client = new ListerHelper.Client(() => ui.Post(_ => Stopped(), null), view => ui.Post(_ => { if (views.TryGetValue(view, out var v)) v.Escape(); }, null));
+        client = new ListerHelper.Client(() => ui.Post(_ => Stopped(), null), view => ui.Post(_ => { if (views.TryGetValue(view, out var v)) v.Escape(); }, null), dataDir);
         idle.Tick += (_, _) => { idle.Stop(); if (views.Count == 0) client.End(); };
         try
         {

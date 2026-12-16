@@ -1,4 +1,3 @@
-using System.IO.Pipes;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -7,23 +6,38 @@ using Microsoft.Web.WebView2.Core;
 namespace Foldex;
 
 /// <summary>
-/// The one Foldex process: its windows, the pipe later launches hand their arguments over, the browser environment all
-/// windows share, the projects with every window's session (State\projects.json, docs/plans/executed/15-PLAN-projects.md) and
-/// what Foldex remembers by itself besides (State\state.json).
+/// One open profile (docs/plans/57-PLAN-one-process-for-all-profiles.md 3.1): its windows, the browser environment
+/// they share (its own user data folder), the projects with every window's session (State\projects.json,
+/// docs/plans/executed/15-PLAN-projects.md), its settings and other files, and what it remembers by itself besides
+/// (State\state.json). What is the disk's is the process's (FoldexApp), shared by every profile.
 /// </summary>
-sealed class AppHost : ApplicationContext
+sealed class AppHost
 {
     // FOLDEX_DATA points a test run somewhere else, away from the real state. The top folder holds Default's data and
     // the list of profiles (docs/plans/executed/41-PLAN-profiles.md 3.1).
     public static readonly string TopDir = DataFolder.Resolve(System.Environment.GetEnvironmentVariable("FOLDEX_DATA"),
         System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData));
-    /// <summary>This process's profile: FOLDEX_PROFILE, which Program sets from --profile before anything reads it (and
-    /// the helpers this process starts inherit); none: Default.</summary>
-    public static readonly int Profile = int.TryParse(System.Environment.GetEnvironmentVariable(ProfileVariable), out var n) ? n : ProfileStore.Default;
-    public const string ProfileVariable = "FOLDEX_PROFILE";
-    public static readonly string DataDir = DataFolder.ProfileDir(TopDir, Profile);
     public static string ProfilesPath => DataFolder.ProfilesPath(TopDir);
-    static string StatePath => DataFolder.StatePath(DataDir, "state.json");
+
+    /// <summary>The process: what every profile shares.</summary>
+    public FoldexApp Process { get; }
+    /// <summary>This profile's number and data folder.</summary>
+    public int Profile { get; }
+    public string DataDir { get; }
+    string StatePath => DataFolder.StatePath(DataDir, "state.json");
+
+    public AppHost(FoldexApp process, int profile)
+    {
+        Process = process;
+        Profile = profile;
+        DataDir = DataFolder.ProfileDir(TopDir, profile);
+        ProfileName = ProfileStore.Load(ProfilesPath).Get(profile)?.Name ?? ProfileStore.DefaultName;
+        State = ReadState();
+        Use = new(DataFolder.StatePath(DataDir, Shell.FolderUse.Name));
+        bookmarks = Bookmarks.Load(DataDir) ?? StartBookmarks();
+        projects = LoadProjects();
+        Configure();
+    }
 
     public const string DefaultsFolder = "defaults";
 
@@ -72,9 +86,9 @@ sealed class AppHost : ApplicationContext
 
     static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
 
-    public AppState? State { get; private set; } = ReadState();
+    public AppState? State { get; private set; }
 
-    static AppState? ReadState()
+    AppState? ReadState()
     {
         try { return File.Exists(StatePath) ? JsonSerializer.Deserialize<AppState>(File.ReadAllText(StatePath)) : null; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
@@ -97,174 +111,47 @@ sealed class AppHost : ApplicationContext
 
     public IReadOnlyList<MainForm> Windows => windows;
 
-    /// <summary>Shell work off the UI thread (listing, icons).</summary>
-    public Shell.StaWorker ShellWork { get; } = new("shell");
+    // What every profile shares (FoldexApp, plan 57 3.3).
+    public Shell.StaWorker ShellWork => Process.ShellWork;
+    public Shell.FolderCache Cache => Process.Cache;
+    public Shell.FilterJobs Filters => Process.Filters;
+    public Shell.PlaceCache Places => Process.Places;
+    public Shell.FolderSizes Sizes => Process.Sizes;
+    public Shell.FileOps FileOps => Process.FileOps;
+    public ElevatedHelper.Session Elevated => Process.Elevated;
+    public JsonObject CacheInfo() => Process.CacheInfo();
+    public void StartReadAhead() => Process.StartReadAhead();
+    public Shell.FolderWatch? Folders => Process.Folders;
+    public Shell.ScmWatch? Scm => Process.Scm;
+    public bool KeepRunning => Process.KeepRunning;
+    public bool KeepWindowReady => Process.KeepWindowReady;
 
-    // One read per folder (docs/plans/executed/24-PLAN-folder-cache.md): the folder cache for every window, the folders you use
-    // (for read-ahead), read-ahead itself; Windows' low-memory notice checked now and then.
-    public Shell.FolderCache Cache { get; }
-    /// <summary>The panes' filters worked out in the background, their results kept in the cache (plan 36).</summary>
-    public Shell.FilterJobs Filters { get; }
-    /// <summary>Network and its machines, known at once and listed again in the background (Shell/PlaceCache.cs).</summary>
-    public Shell.PlaceCache Places { get; }
-    /// <summary>Folder sizes worked out in the background, kept current while Foldex runs (plan 37).</summary>
-    public Shell.FolderSizes Sizes { get; }
-    public Shell.FolderUse Use { get; } = new(DataFolder.StatePath(DataDir, Shell.FolderUse.Name));
-    Shell.ReadAhead? readAhead;
-    readonly System.Windows.Forms.Timer cacheTimer = new() { Interval = 5000 };
-    readonly IntPtr lowMemory = CreateMemoryResourceNotification(0);   // LowMemoryResourceNotification
+    /// <summary>The folders this profile opens (for read ahead, which reads what every open profile uses).</summary>
+    public Shell.FolderUse Use { get; }
 
-    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
-    static extern IntPtr CreateMemoryResourceNotification(int type);
+    /// <summary>This profile's setting archivesAsFolders: its windows' listings take archives as folders
+    /// (docs/plans/executed/45-PLAN-archives-as-folders.md), whatever another profile's says (Shell.Archives.Mine).</summary>
+    public bool ArchivesAsFolders { get; private set; }
 
-    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
-    static extern bool QueryMemoryResourceNotification(IntPtr handle, out bool state);
+    // This profile's own settings that the host follows (the shared ones: FoldexApp.Configure).
+    void Configure() =>
+        ArchivesAsFolders = SettingsFile.Load(DataDir)["values"]?["archivesAsFolders"]?.GetValue<bool>() == true;
 
-    /// <summary>The cache's budget and whether shares are cached, as the settings say now.</summary>
-    void ConfigureCache()
+    /// <summary>The window kept ready as the shared settings say now (plan 49 3.7): made with none of this profile's
+    /// windows to wait for, or dropped.</summary>
+    public void ConfigureReady()
     {
-        var values = SettingsFile.Load(DataDir)["values"];
-        var mb = Math.Clamp(values?["folderCacheMB"]?.GetValue<double>() ?? 256, 16, 4096);
-        // In the background (docs/plans/executed/49-PLAN-background-and-tray.md 3.1, 3.2, 3.5): kept running, started with Windows,
-        // and without a window a budget of its own, no larger than the normal one.
-        StartWithWindows = values?["startWithWindows"]?.GetValue<bool>() == true;
-        KeepRunning = StartWithWindows || values?["keepRunning"]?.GetValue<bool>() == true;
-        var background = Math.Clamp(values?["backgroundCacheMB"]?.GetValue<double>() ?? 64, 16, mb);
-        Cache.BudgetBytes = (long)((windows.Count == 0 && KeepRunning ? background : mb) * 1024 * 1024);
-        // Read ahead goes on without a window too, within that budget: started with Windows it starts at once.
-        if (windows.Count == 0 && KeepRunning) StartReadAhead();
-        KeepWindowReady = KeepRunning && values?["keepWindowReady"]?.GetValue<bool>() == true;
         if (KeepWindowReady) MakeReadySoon();
         else DropReady();
-        if (Profile == ProfileStore.Default) Startup.Sync(StartWithWindows);
-        Cache.CacheNetwork = values?["cacheNetwork"]?.GetValue<bool>() != false;
-        Shell.Archives.On = values?["archivesAsFolders"]?.GetValue<bool>() == true;
-        Diagnostics.On = Diagnostics.Available && values?["investigateProblems"]?.GetValue<bool>() != false;   // plan 47 3.9
-        Diagnostics.Configured();
-        Cache.Trim(false);
-        helperMinutes = (int)Math.Clamp(values?["helperMinutes"]?.GetValue<double>() ?? 5, 0, 120);
     }
-
-    int helperMinutes = 5;
-
-    /// <summary>The settings keepRunning and startWithWindows (which implies it): the last window closed, the process stays
-    /// (plan 49 3.1, 3.2).</summary>
-    public bool KeepRunning { get; private set; }
-    public bool StartWithWindows { get; private set; }
-
-    /// <summary>The elevated helper as every window uses it (docs/plans/executed/31-PLAN-elevated-helper-tasks.md 3.3): one UAC
-    /// start, kept for the minutes of the setting helperMinutes after its last operation; every window is told whether
-    /// it runs (`helper`: the shield on the ribbon).</summary>
-    public ElevatedHelper.Session Elevated => elevated ??= new ElevatedHelper.Session(() => helperMinutes, running =>
-    {
-        foreach (var w in windows.ToList())
-            if (w.IsHandleCreated) w.BeginInvoke(() => w.Tell(new JsonObject { ["event"] = "helper", ["running"] = running }));
-    });
-    ElevatedHelper.Session? elevated;
 
     /// <summary>The lister plugins and their helper process, for every window (docs/plans/executed/33-PLAN-preview-plugins.md 3.2).</summary>
     public Shell.Listers Listers => listers ??= new Shell.Listers(DataDir);
     Shell.Listers? listers;
 
-    /// <summary>What the cache holds now (the settings window shows it by its slider).</summary>
-    public JsonObject CacheInfo()
-    {
-        var (bytes, count) = Cache.Info();
-        return new JsonObject { ["event"] = "cacheInfo", ["bytes"] = bytes + Sizes.Bytes, ["folders"] = count, ["readAhead"] = readAhead?.Done ?? 0, ["reads"] = Cache.Reads };
-    }
-
-    /// <summary>The file operations of every window; each window is told of every change.</summary>
-    public Shell.FileOps FileOps { get; }
-
-    public AppHost()
-    {
-        Shell.RootWatch.Start();   // drives being ejected told on this thread, so the watches let go of them
-        FileOps = new Shell.FileOps(op =>
-        {
-            foreach (var w in windows) w.Tell(new JsonObject { ["event"] = "fileOp", ["op"] = op.ToJson() });
-        });
-        FileOps.Helper = r => Elevated.Ask(r);
-        // A self check of the host failed (plan 47 3.4): every window writes a snapshot (its page throttles them).
-        // Told from the thread that found it: each window on its own thread.
-        Diagnostics.CheckFailed = what =>
-        {
-            foreach (var w in windows.ToArray())
-                if (w.IsHandleCreated) w.BeginInvoke(() => w.Tell(new JsonObject { ["event"] = "diagCheck", ["what"] = what }));
-        };
-        // A cached folder changed: every window showing it asks for the items that changed (names), or reads it again
-        // whole (no names).
-        // A cached folder or place changed: every window showing it asks for the items that changed (ids), or reads it
-        // again whole (no ids).
-        void Changed(string folder, IEnumerable<string>? ids)
-        {
-            var list = ids?.ToList();
-            foreach (var w in windows.ToList())
-                if (w.IsHandleCreated) w.BeginInvoke(() => w.Tell(new JsonObject
-                {
-                    ["event"] = "folderChanged", ["folder"] = folder, ["ids"] = list is null ? null : new JsonArray([.. list.Select(n => JsonValue.Create(n))]),
-                }));
-        }
-        Cache = new Shell.FolderCache((folder, names) => Changed(folder, names?.Select(n => Path.Combine(folder, n))));
-        Filters = new Shell.FilterJobs(Cache)
-        {
-            // Every window's trees ask again for the folders whose filter answers went (plan 36 3.7).
-            Stale = chain =>
-            {
-                foreach (var w in windows.ToList())
-                    if (w.IsHandleCreated) w.BeginInvoke(() => w.Tell(new JsonObject
-                    {
-                        ["event"] = "filterStale", ["folders"] = new JsonArray([.. chain.Select(n => JsonValue.Create(n))]),
-                    }));
-            },
-        };
-        Places = new Shell.PlaceCache((place, ids) => Changed(place, ids));
-        // Sizes known or gone: every window (its panes' pages too) shows them where the folder is.
-        Sizes = new Shell.FolderSizes(Cache, told =>
-        {
-            told["event"] = "folderSizes";
-            foreach (var w in windows.ToList())
-                if (w.IsHandleCreated) w.BeginInvoke(() => w.Tell((JsonObject)told.DeepClone()));
-        });
-        ConfigureCache();
-        // Now and then: the folder use written, and Windows asked whether memory is short (then the cache lets go of
-        // every folder no window shows).
-        cacheTimer.Tick += (_, _) =>
-        {
-            Use.Save();
-            if (lowMemory != IntPtr.Zero && QueryMemoryResourceNotification(lowMemory, out var low) && low)
-            {
-                Cache.Trim(true);
-                DropReady();   // the window kept ready goes too; made again at the next start of a window (plan 49 3.5)
-            }
-            var cacheInfo = CacheInfo();   // for a Settings pane (its folder cache row)
-            foreach (var w in windows) w.Tell((JsonObject)cacheInfo.DeepClone());
-        };
-        cacheTimer.Start();
-        // The status line's disk icon: shown while the cache reads from disk or a share (a short read for one tick at
-        // least); a window is told only when that changes.
-        diskTimer.Tick += (_, _) =>
-        {
-            var on = Cache.TakeReading();
-            if (on == diskReading) return;
-            diskReading = on;
-            foreach (var w in windows) w.Tell(new JsonObject { ["event"] = "diskReading", ["on"] = on });
-        };
-        diskTimer.Start();
-    }
-
-    readonly System.Windows.Forms.Timer diskTimer = new() { Interval = 150 };
-    bool diskReading;
-
-    /// <summary>Read-ahead starts once the first window has shown its folders.</summary>
-    public void StartReadAhead()
-    {
-        if (readAhead is not null) return;
-        readAhead = new Shell.ReadAhead(Cache, Use, Filters);
-        readAhead.Start();
-    }
-
-    /// <summary>The browser environment every window shares: its own data folder in State\ (so its processes are
-    /// Foldex's own, not shared with other apps' WebView2), no other process allowed in (docs/plans/02, 3.5).</summary>
+    /// <summary>The browser environment every window of this profile shares: its own data folder in State\ (so its
+    /// processes are Foldex's own, not shared with other apps' WebView2 nor with another profile), no other process
+    /// allowed in (docs/plans/02, 3.5).</summary>
     public Task<CoreWebView2Environment> WebEnvironment()
     {
         // The page is answered locally, but without this rule the browser first waits for a real DNS lookup of the
@@ -294,8 +181,6 @@ sealed class AppHost : ApplicationContext
         if (!restored)
         {
             restored = true;
-            // Default removes the folders of the profiles deleted (plan 41 3.6), once their processes have ended.
-            if (Profile == ProfileStore.Default) _ = ProfileProcesses.RemoveDeleted(TopDir);
             foreach (var (_, entry) in projects.StartWindows()) Open([], entry.Key, toDesktop: true);
             SaveProjects();
             // Only once they are on their own desktops does "a window on this desktop" mean anything.
@@ -338,18 +223,16 @@ sealed class AppHost : ApplicationContext
     static extern bool SetForegroundWindow(IntPtr hwnd);
 
     /// <summary>What the pages need to look and behave as set: { settings, themes } (SettingsFile, ThemeFile).</summary>
-    public static JsonObject Look() => new() { ["settings"] = SettingsFile.Load(DataDir), ["themes"] = ThemeFile.Load(DataDir) };
+    public JsonObject Look() => new() { ["settings"] = SettingsFile.Load(DataDir), ["themes"] = ThemeFile.Load(DataDir) };
 
     /// <summary>One setting into your settings.json; every window, the settings window too, gets the new settings.
     /// Throws (ArgumentException, IOException, ...) when it cannot be written.</summary>
     public void SetSetting(string name, JsonNode? value)
     {
         SettingsFile.Write(DataDir, name, value);
-        Broadcast();
-        // A setting of every profile (plan 49 3.2): the other profiles running follow it.
-        if (SettingsFile.Shared.Contains(name))
-            foreach (var p in ProfileStore.Load(ProfilesPath).Listed.Where(p => p.Number != Profile && ProfileProcesses.Running(p.Number)))
-                ProfileProcesses.Send(p.Number, new JsonObject { ["op"] = "settings" });
+        // A setting of every profile (plan 49 3.2, plan 57 3.3): every open profile follows it.
+        if (SettingsFile.Shared.Contains(name)) Process.BroadcastAll();
+        else Broadcast();
     }
 
     /// <summary>Your bars.json written from a window's bars (docs/plans/executed/10-PLAN-bars.md 3.3), or removed (null: the
@@ -396,7 +279,7 @@ sealed class AppHost : ApplicationContext
         foreach (var w in windows) w.Tell((JsonObject)message.DeepClone());
     }
 
-    public static JsonObject Colouring() => ColouringFile.Load(DataDir, Path.Combine(DefaultsDir, ColouringFile.Name));
+    public JsonObject Colouring() => ColouringFile.Load(DataDir, Path.Combine(DefaultsDir, ColouringFile.Name));
 
     /// <summary>The macros' macros\macros.json written (docs/plans/executed/34-PLAN-macros.md 3.5); every window gets them again.</summary>
     public void SaveMacros(JsonNode? macros)
@@ -415,9 +298,9 @@ sealed class AppHost : ApplicationContext
 
     // The bookmarks, quick access among them (docs/plans/executed/26-PLAN-bookmarks.md 3.1), kept here for every window. Without
     // bookmarks.json yet: plan 23's two lists taken over, or else Explorer's pinned folders (read once, on an STA thread).
-    List<Bookmark> bookmarks = Bookmarks.Load(DataDir) ?? StartBookmarks();
+    List<Bookmark> bookmarks;
 
-    static List<Bookmark> StartBookmarks()
+    List<Bookmark> StartBookmarks()
     {
         var list = Bookmarks.Start(DataDir, () => Shell.StaWorker.Once("quickAccess", Bookmarks.ExplorerPinned).GetAwaiter().GetResult());
         try { return Bookmarks.Save(DataDir, list); }
@@ -467,7 +350,7 @@ sealed class AppHost : ApplicationContext
     public static readonly string RunId = Guid.NewGuid().ToString("N");
 
     /// <summary>The column sets and the folders' choices (docs/plans/executed/11-PLAN-columns.md 3.3), shipped and yours.</summary>
-    public static JsonObject ColumnSets() => ColumnSetsFile.Load(DataDir, Path.Combine(DefaultsDir, ColumnSetsFile.SetsName));
+    public JsonObject ColumnSets() => ColumnSetsFile.Load(DataDir, Path.Combine(DefaultsDir, ColumnSetsFile.SetsName));
 
     /// <summary>Your column sets, their order and/or the folders' choices written; every window gets them again.</summary>
     public void SaveColumns(JsonNode? mine, JsonNode? folders, JsonNode? order = null)
@@ -481,7 +364,8 @@ sealed class AppHost : ApplicationContext
     /// <summary>Tells every page the settings and themes as they are now.</summary>
     public void Broadcast()
     {
-        ConfigureCache();
+        Configure();
+        Process.Configure();
         var message = Look();
         message["event"] = "settings";
         foreach (var w in windows) w.Tell((JsonObject)message.DeepClone());   // and through each, its Settings and Projects panes
@@ -498,7 +382,9 @@ sealed class AppHost : ApplicationContext
         settle.Tick += (_, _) =>
         {
             settle.Stop();
-            Broadcast();
+            // Default's settings.json holds the shared settings too: every profile follows a change of it.
+            if (Profile == ProfileStore.Default) Process.BroadcastAll();
+            else Broadcast();
         };
         var ui = SynchronizationContext.Current!;
         var themes = Path.Combine(DataDir, ThemeFile.FolderName);
@@ -517,11 +403,6 @@ sealed class AppHost : ApplicationContext
         }
     }
 
-    /// <summary>The folders the windows show, watched (plan 03 3.8); made with the first window, on the UI thread.</summary>
-    public Shell.FolderWatch? Folders { get; private set; }
-    /// <summary>The git index of the working copies shown, watched (docs/plans/executed/58-PLAN-source-control-after-git.md).</summary>
-    public Shell.ScmWatch? Scm { get; private set; }
-
     /// <summary>
     /// A window. <paramref name="key"/>: the window of a project to open again (its session, place and, with toDesktop,
     /// its desktop); 0: a new window, the one of <paramref name="project"/> or of a new project (plan 15 3.2).
@@ -536,20 +417,14 @@ sealed class AppHost : ApplicationContext
         (w.ToDesktop, w.ReopenHere) = (toDesktop, reopenHere);
         Place(w, entry);
         Watch();
-        Folders ??= new Shell.FolderWatch((folder, shown) =>
-        {
-            foreach (var window in shown.OfType<MainForm>()) window.Tell(new JsonObject { ["event"] = "folderChanged", ["folder"] = folder });
-        });
-        Scm ??= new Shell.ScmWatch(ScmChanged);
+        Process.EnsureWatches();
         var fromBackground = windows.Count == 0;
+        var noneAnywhere = !Process.AllWindows.Any();
         windows.Add(w);
         recent.Add(w);
-        if (fromBackground)
-        {
-            ConfigureCache();   // the normal budget again (plan 49 3.5)
-            // Kept running, this profile is open again: it comes back at the next start as when it was started.
-            ProfileStore.Change(ProfilesPath, s => { if (s.Get(Profile) is { } me) (me.WasOpen, me.Opened) = (true, DateTime.Now); });
-        }
+        if (noneAnywhere) Process.Configure();   // the normal budget again (plan 49 3.5)
+        // Kept running, this profile is open again: it comes back at the next start as when it was started.
+        if (fromBackground) ProfileStore.Change(ProfilesPath, s => { if (s.Get(Profile) is { } me) (me.WasOpen, me.Opened) = (true, DateTime.Now); });
         w.Activated += (_, _) =>
         {
             recent.Remove(w);
@@ -570,9 +445,6 @@ sealed class AppHost : ApplicationContext
     }
 
     // ---------- A window kept ready (docs/plans/executed/49-PLAN-background-and-tray.md 3.7) ----------
-
-    /// <summary>The setting keepWindowReady, only with keepRunning on.</summary>
-    public bool KeepWindowReady { get; private set; }
 
     // Hidden, no project, its page loaded and waiting for its hello; not in windows (no window to the user).
     MainForm? ready;
@@ -616,7 +488,7 @@ sealed class AppHost : ApplicationContext
 
     void MakeReady()
     {
-        if (!KeepWindowReady || exiting || ready is { IsDisposed: false }) return;
+        if (!KeepWindowReady || exiting || ended || ready is { IsDisposed: false }) return;
         var w = new MainForm(this, 0, []);
         ready = w;
         w.FormClosed += (_, _) => { if (ready == w) ready = null; };
@@ -624,7 +496,7 @@ sealed class AppHost : ApplicationContext
         w.Prepare();
     }
 
-    void DropReady()
+    public void DropReady()
     {
         if (ready is not { } w) return;
         ready = null;
@@ -703,8 +575,8 @@ sealed class AppHost : ApplicationContext
         // that desktop opens this profile again (plan 49 3.1).
         var desktop = projects.WindowOf(w.Key)?.Desktop ?? VirtualDesktop.DesktopOf(w.Handle);
         used.Remove(w);
-        Folders?.Forget(w);
-        Scm?.Forget(w);
+        Process.Folders?.Forget(w);
+        Process.Scm?.Forget(w);
         Cache.Forget(w);
         windows.Remove(w);
         recent.Remove(w);
@@ -721,7 +593,7 @@ sealed class AppHost : ApplicationContext
         });
         SaveProjects();
         ProjectsChanged();
-        if (desktop is not null && !exiting && reason is not (CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing)
+        if (desktop is not null && !exiting && !Process.Exiting && reason is not (CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing)
             && !windows.Any(o => o.IsHandleCreated && VirtualDesktop.DesktopOf(o.Handle) == desktop))
             ProfileStore.Change(ProfilesPath, s => { if (s.Get(Profile) is { } me) me.ClosedOn[desktop] = DateTime.Now; });
         if (windows.Count == 0)
@@ -730,145 +602,73 @@ sealed class AppHost : ApplicationContext
             // (and every one Windows ends) keeps its mark (plan 41 3.3).
             // A profile counts when it has a window: kept running (plan 49 3.1) every profile runs. Not while exiting: Exit
             // ends them as Windows does (and the others, ending too, could not answer).
-            if (reason is not (CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing) && !exiting
-                && ProfileStore.Load(ProfilesPath).Listed.Any(p => p.Number != Profile && ProfileProcesses.HasWindows(p.Number)))
+            if (reason is not (CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing) && !exiting && !Process.Exiting
+                && Process.Profiles.Any(p => p != this && p.Windows.Count > 0))
                 ProfileStore.Change(ProfilesPath, s => { if (s.Get(Profile) is { } me) me.WasOpen = false; });
             listers?.Dispose();   // the plugin helper goes too
-            // Close profile ends the process, kept running or not (plan 41 3.3): its windows come back when it opens.
-            if (KeepRunning && !exiting && !closingProfile) InBackground();
-            else
-            {
-                DropReady();   // the window kept ready goes with the process
-                ExitWhenOperationsDone();
-            }
+            listers = null;
+            // Close profile ends it, kept running or not (plan 41 3.3): its windows come back when it opens.
+            if (KeepRunning && !exiting && !closingProfile && !Process.Exiting) Process.LastWindowClosed();
+            else End();
         }
     }
 
-    // A working copy's git index rewritten (plan 58 3.3): each folder shown in it whose letters were asked before is asked
-    // again, off this thread; the windows showing it are told the new letters when they differ (as MainForm's op scm).
-    async void ScmChanged(IReadOnlyList<(string Folder, List<object> Windows)> folders)
+    bool ended;
+
+    /// <summary>This profile ends (plan 57 3.4): its window kept ready, its plugin helper, its watchers and timers go, its
+    /// projects and folder use are written, its browser environment dropped; the process lets go of it.</summary>
+    void End()
     {
-        foreach (var (folder, shown) in folders)
-        {
-            if (!Shell.SourceControl.Known(folder, out var before)) continue;
-            var found = await Task.Run(() => Directory.Exists(folder) ? Shell.SourceControl.OfAndKeep(folder) : null);
-            if (JsonNode.DeepEquals(before, found)) continue;
-            foreach (var window in shown.OfType<MainForm>())
-                if (!window.IsDisposed)
-                    window.Tell(new JsonObject
-                    {
-                        ["event"] = "scmFresh", ["folder"] = folder, ["system"] = found?["system"]?.DeepClone(),
-                        ["systems"] = found?["systems"]?.DeepClone(), ["status"] = found?["status"]?.DeepClone(),
-                    });
-        }
+        if (ended) return;
+        ended = true;
+        DropReady();
+        listers?.Dispose();
+        listers = null;
+        foreach (var w in watchers) w.Dispose();
+        watchers.Clear();
+        settle?.Dispose();
+        readyTimer?.Dispose();
+        desktopTimer.Stop();
+        SaveProjects();
+        Use.Save();
+        environment = null;
+        Process.Ended(this);
     }
 
-    // ---------- In the background (docs/plans/executed/49-PLAN-background-and-tray.md) ----------
-
-    // Without a window (3.5): the cache cut to its background budget, read ahead paused, what .NET keeps given back to
-    // Windows. A window opening (Open) sets the normal budget again.
-    void InBackground()
-    {
-        Diagnostics.Note("app.background", "cacheBytes", Cache.Info().Bytes);
-        ConfigureCache();
-        GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
-        GC.WaitForPendingFinalizers();
-        SetProcessWorkingSetSize(System.Diagnostics.Process.GetCurrentProcess().Handle, -1, -1);
-    }
-
-    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
-    static extern bool SetProcessWorkingSetSize(IntPtr process, nint min, nint max);
+    /// <summary>When this profile's window on the desktop shown now was last in front; null: it has none there (plan 49
+    /// 3.1: where a plain start goes).</summary>
+    public DateTime? UsedHere() =>
+        used.Where(u => !u.Key.IsDisposed && u.Key.Visible && VirtualDesktop.OnCurrentDesktop(u.Key.Handle)).Select(u => (DateTime?)u.Value).Max()
+        ?? (windows.Any(o => o.IsHandleCreated && o.Visible && VirtualDesktop.OnCurrentDesktop(o.Handle)) ? DateTime.MinValue : null);
 
     bool exiting;
 
-    /// <summary>The work that Exit stops (3.4): the file operations running, as a line each.</summary>
-    public List<string> RunningWork() => [.. FileOps.All.Where(o => !o.Finished).Select(o =>
-    {
-        var what = o.Kind switch { "copy" => "Copying", "move" => "Moving", "delete" or "deletePermanent" => "Deleting", _ => o.Kind };
-        var first = o.Ids.FirstOrDefault();
-        var done = o.Total > 0 ? $", {100L * o.Done / o.Total}% done" : "";
-        return $"{what} {o.Items} item{(o.Items == 1 ? "" : "s")}{(first is null ? "" : $" ({Path.GetFileName(first.TrimEnd('\\'))}{(o.Items > 1 ? ", ..." : "")})")}{done}";
-    }),
-    // The macros running in the windows' pages (they end with their window).
-    .. windows.Where(w => !w.IsDisposed && w.RunningMacro is not null).Select(w => $"Macro {w.RunningMacro}")];
+    /// <summary>The work this profile's Exit stops (3.4): the macros running in its windows' pages (they end with their
+    /// window). The file operations are the process's: they run on when a profile ends (plan 57 3.4).</summary>
+    public List<string> RunningWork() => [.. windows.Where(w => !w.IsDisposed && w.RunningMacro is not null).Select(w => $"Macro {w.RunningMacro}")];
 
-    /// <summary>Asks before Exit when work runs (3.4): the work listed, per profile; true for Stop and close. Don't close
-    /// is the default: Enter, Escape and closing the question answer it.</summary>
-    /// `again`: the work as it is now, asked while the question is open, so what ends meanwhile goes off the list; when
-    /// nothing is left the question goes and Exit goes on.
-    public bool ConfirmExit(IWin32Window? owner, IReadOnlyList<(string Profile, List<string> Work)> work,
-        Func<IReadOnlyList<(string Profile, List<string> Work)>>? again = null)
+    /// <summary>Exit (plan 49 3.4): this profile ends, windows open or not: its windows closed as by hand (their projects
+    /// closed). `ask`: the warning first when work runs (false: asked already).</summary>
+    public void Exit(IWin32Window? owner = null, bool ask = true)
     {
-        static string? TextOf(IReadOnlyList<(string Profile, List<string> Work)> work)
-        {
-            var busy = work.Where(w => w.Work.Count > 0).ToList();
-            if (busy.Count == 0) return null;
-            var lines = busy.SelectMany(w => (busy.Count > 1 ? [$"{w.Profile}:"] : Array.Empty<string>()).Concat(w.Work.Select(l => (busy.Count > 1 ? "    " : "") + "- " + l)));
-            return "These will be stopped when you go on:\n\n" + string.Join("\n", lines);
-        }
-        if (TextOf(work) is not { } text) return true;
-        return AskForm.Answer(this, owner, new AskForm.Question
-        {
-            Sign = AskForm.Sign.Warning, Heading = "Work is running", Text = text,
-            Buttons = [(null, "Don't close", null), ("stop", "Stop and close", null)],
-            Live = () => TextOf(again?.Invoke() ?? work), LiveDone = "stop",
-        }) == "stop";
-    }
-
-    /// <summary>Exit (3.4): this profile ends, windows open or not: its windows closed as by hand (their projects closed),
-    /// its file operations stopped, then the process. `ask`: the warning first when work runs (false: asked already).</summary>
-    public async void Exit(IWin32Window? owner = null, bool ask = true)
-    {
-        if (ask && !ConfirmExit(owner, [(ProfileName, RunningWork())], () => [(ProfileName, RunningWork())])) return;
+        if (ask && !FoldexApp.ConfirmExit(this, owner, [(ProfileName, RunningWork())], () => [(ProfileName, RunningWork())])) return;
         exiting = true;
         DropReady();
-        Diagnostics.Note("app.exit", "windows", windows.Count, "running", FileOps.All.Count(o => !o.Finished));
+        Diagnostics.Note("app.exitProfile", "profile", Profile, "windows", windows.Count);
         foreach (var w in windows.ToList()) w.Close();
-        await FileOps.CancelAll(TimeSpan.FromSeconds(10));
-        ExitThread();
+        End();
     }
 
-    /// <summary>The tray icon, when this process shows it (Tray.cs).</summary>
-    public Tray? Tray { get; set; }
-
-    // The process ends: its tray icon goes at once (else it stays in the tray until the mouse passes over it).
-    protected override void ExitThreadCore()
-    {
-        Tray?.Dispose();
-        Tray = null;
-        base.ExitThreadCore();
-    }
-
-    // The last window closed (docs/plans/02-PLAN-ui-technology.md 3.9): the process ends, but not while file operations
-    // run: it waits in the background, without a window, until they are done (Windows' progress dialogs stay), then
-    // ends. Its projects are closed already (Closed), so a start of Foldex meanwhile opens a window as a fresh start
-    // does (Route: none to go to, the project closed last).
-    System.Windows.Forms.Timer? exitWait;
-    void ExitWhenOperationsDone()
-    {
-        if (!FileOps.All.Any(o => !o.Finished)) { ExitThread(); return; }
-        Diagnostics.Note("app.waitForOperations", "running", FileOps.All.Count(o => !o.Finished));
-        if (exitWait is null)
-        {
-            exitWait = new System.Windows.Forms.Timer { Interval = 500 };
-            exitWait.Tick += (_, _) =>
-            {
-                if (windows.Count > 0) { exitWait.Stop(); return; }   // a window opened meanwhile: running as ever
-                if (FileOps.All.Any(o => !o.Finished)) return;
-                exitWait.Stop();
-                ExitThread();
-            };
-        }
-        exitWait.Start();
-    }
+    /// <summary>The tray icon (Tray.cs), the process's.</summary>
+    public Tray? Tray => Process.Tray;
 
     // ---------- Projects (ProjectStore; docs/plans/executed/15-PLAN-projects.md) ----------
 
-    static string ProjectsPath => DataFolder.StatePath(DataDir, ProjectStore.FileName);
-    readonly ProjectStore projects = LoadProjects();
+    string ProjectsPath => DataFolder.StatePath(DataDir, ProjectStore.FileName);
+    readonly ProjectStore projects;
 
     // The first start with projects: the layout state.json kept (the last closed window's) becomes project 1.
-    static ProjectStore LoadProjects()
+    ProjectStore LoadProjects()
     {
         if (File.Exists(ProjectsPath)) return ProjectStore.Load(ProjectsPath);
         var old = ReadState();
@@ -913,7 +713,7 @@ sealed class AppHost : ApplicationContext
 
     public JsonObject? DefaultLayoutOrNull() => DefaultLayout();
 
-    static JsonObject? DefaultLayout() =>
+    JsonObject? DefaultLayout() =>
         SettingsFile.Load(DataDir)["values"]?["defaultLayout"] is JsonObject { Count: > 0 } d ? (JsonObject)d.DeepClone() : null;
 
     /// <summary>The window moved, changed size or desktop: kept with its session.</summary>
@@ -1075,11 +875,11 @@ sealed class AppHost : ApplicationContext
 
     bool closingProfile;
 
-    /// <summary>This process's profile's name, for the window titles (MainForm.ShowProject); read anew by ProfileInfo.</summary>
-    public static string ProfileName { get; private set; } = ProfileStore.Load(ProfilesPath).Get(Profile)?.Name ?? ProfileStore.DefaultName;
+    /// <summary>This profile's name, for the window titles (MainForm.ShowProject); read anew by ProfileInfo.</summary>
+    public string ProfileName { get; private set; }
 
-    /// <summary>This process's profile for the bottom bar: its number, name and whether it has a password.</summary>
-    public static JsonObject ProfileInfo()
+    /// <summary>This profile for the bottom bar: its number, name and whether it has a password.</summary>
+    public JsonObject ProfileInfo()
     {
         var p = ProfileStore.Load(ProfilesPath).Get(Profile);
         ProfileName = p?.Name ?? ProfileName;
@@ -1087,10 +887,10 @@ sealed class AppHost : ApplicationContext
     }
 
     /// <summary>The Profiles menu: every profile, Default first; nothing of what one holds (3.5).</summary>
-    public static JsonArray ProfileList() => new(ProfileStore.Load(ProfilesPath).Listed.Select(p => (JsonNode)new JsonObject
+    public JsonArray ProfileList() => new(ProfileStore.Load(ProfilesPath).Listed.Select(p => (JsonNode)new JsonObject
     {
         ["number"] = p.Number, ["name"] = p.Name, ["isDefault"] = p.Number == ProfileStore.Default, ["current"] = p.Number == Profile,
-        ["open"] = p.Number == Profile || ProfileProcesses.Running(p.Number), ["locked"] = p.Locked, ["neverOpen"] = p.NeverOpen,
+        ["open"] = Process.Get(p.Number) is not null || ProfileProcesses.OldRunning(p.Number), ["locked"] = p.Locked, ["neverOpen"] = p.NeverOpen,
         ["created"] = p.Created.ToString("o"), ["opened"] = p.Opened?.ToString("o"),
     }).ToArray());
 
@@ -1099,7 +899,7 @@ sealed class AppHost : ApplicationContext
     public bool ProfileUnlock(MainForm w, int number, bool always)
     {
         if (ProfileStore.Load(ProfilesPath).Get(number) is not { } p) return false;
-        if (!p.Locked || !always && (number == Profile || ProfileProcesses.Running(number))) return true;
+        if (!p.Locked || !always && Process.Get(number) is not null) return true;
         return ProfileProcesses.Unlock(this, w, p, always ? "Its password is needed for this, also while it is open." : "It is closed: its password is needed to change it.");
     }
 
@@ -1113,7 +913,7 @@ sealed class AppHost : ApplicationContext
         {
             case "open":
                 if (number == Profile) BringToFront(LastActive ?? w);
-                else ProfileProcesses.Show(number);
+                else Process.Show(number, [], false);
                 return;
             case "copy":
                 var made = ProfileStore.Change(ProfilesPath, s => s.Add(name.Length > 0 ? name : p.Name));
@@ -1121,7 +921,7 @@ sealed class AppHost : ApplicationContext
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
                     ProfileStore.Change(ProfilesPath, s => { if (s.Get(made.Number) is { } m) s.MarkDeleted(m); });
-                    _ = ProfileProcesses.RemoveDeleted(TopDir);
+                    _ = ProfileProcesses.RemoveDeleted(TopDir, n => Process.Get(n) is not null);
                     AskForm.Tell(this, w, AskForm.Sign.Error, $"The profile could not be copied: {ex.Message}");
                 }
                 break;
@@ -1139,15 +939,13 @@ sealed class AppHost : ApplicationContext
                 ProfileStore.Change(ProfilesPath, s => { if (s.Get(number) is { } r) r.NeverOpen = !r.NeverOpen; });
                 break;
             case "close":
-                if (number == Profile) CloseProfile();
-                else ProfileProcesses.Send(number, new JsonObject { ["op"] = "close" });
+                Process.Get(number)?.CloseProfile();
                 return;
             case "delete":
                 await DeleteProfile(w, p);
                 return;
         }
-        TellProfile();
-        if (number != Profile && ProfileProcesses.Running(number)) ProfileProcesses.Send(number, new JsonObject { ["op"] = "profileChanged" });
+        foreach (var other in Process.Profiles) other.TellProfile();
     }
 
     // Delete (3.6): with a password, it or the warning that it has one; then the question. The current profile is
@@ -1183,28 +981,23 @@ sealed class AppHost : ApplicationContext
             Sign = AskForm.Sign.Warning, Text = text, Buttons = [("yes", "Yes", null), (null, "No", null)],
         }) != "yes") return;
         ProfileStore.Change(ProfilesPath, s => { if (s.Get(p.Number) is { } d) s.MarkDeleted(d); });
-        if (current)
-        {
-            ProfileProcesses.Show(ProfileStore.Default);
-            ProfileProcesses.Send(ProfileStore.Default, new JsonObject { ["op"] = "removeDeleted" });
-            CloseProfile();
-            return;
-        }
-        if (ProfileProcesses.Running(p.Number)) ProfileProcesses.Send(p.Number, new JsonObject { ["op"] = "close" });
-        TellProfile();
-        await ProfileProcesses.RemoveDeleted(TopDir);
+        if (current) Process.Show(ProfileStore.Default, [], false);
+        Process.Get(p.Number)?.CloseProfile();
+        foreach (var other in Process.Profiles) other.TellProfile();
+        await ProfileProcesses.RemoveDeleted(TopDir, n => Process.Get(n) is not null);
     }
 
     /// <summary>Close profile: every window of this profile closes, as Windows closes them (they come back when it opens
-    /// again); the process ends with its last window.</summary>
-    void CloseProfile()
+    /// again); the profile ends with its last window (plan 57 3.4), or at once without one.</summary>
+    public void CloseProfile()
     {
         closingProfile = true;
         foreach (var w in windows.ToList()) w.Close();
+        if (windows.Count == 0) End();
     }
 
     /// <summary>The profile's name or password changed: the bottom bar of every window.</summary>
-    void TellProfile()
+    public void TellProfile()
     {
         var info = ProfileInfo();
         foreach (var w in windows)
@@ -1216,54 +1009,5 @@ sealed class AppHost : ApplicationContext
     }
 
     /// <summary>One setting for the Manage window (projectsSort), without telling every page.</summary>
-    public static void SetQuietly(string name, JsonNode? value) => SettingsFile.Write(DataDir, name, value);
-
-    // Later launches hand their arguments over this pipe (Program.Send).
-    public async void Listen(string pipeName)
-    {
-        while (true)
-        {
-            try
-            {
-                await using var server = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1,
-                    PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-                await server.WaitForConnectionAsync();
-                using var reader = new StreamReader(server, leaveOpen: true);
-                var msg = JsonNode.Parse(await reader.ReadLineAsync() ?? "{}")!;
-                await using var writer = new StreamWriter(server, leaveOpen: true) { AutoFlush = true };
-                await writer.WriteLineAsync("ok");
-                // Another profile's process asking (plan 41 3.5, 3.6), else a launch.
-                switch (msg["op"]?.GetValue<string>())
-                {
-                    case "close": CloseProfile(); break;
-                    // The tray of another profile's process (plan 49 3.3, 3.4).
-                    case "exit": Exit(ask: msg["ask"]?.GetValue<bool>() != false); break;
-                    case "newWindow": Launch([], shift: windows.Count > 0); break;
-                    case "recent": await writer.WriteLineAsync(new JsonObject { ["projects"] = RecentProjects() }.ToJsonString()); break;
-                    case "openProject": ProjectCommand(null, "open", msg); break;
-                    case "openSettings": OpenSettings(); break;
-                    case "work":
-                        await writer.WriteLineAsync(new JsonObject { ["name"] = ProfileName,
-                            ["work"] = new JsonArray([.. RunningWork().Select(l => (JsonNode?)l)]) }.ToJsonString());
-                        break;
-                    case "profileChanged": TellProfile(); break;
-                    case "here":   // when its window on the desktop shown now was last in front; none there: null (plan 49 3.1)
-                        var here = used.Where(u => !u.Key.IsDisposed && u.Key.Visible && VirtualDesktop.OnCurrentDesktop(u.Key.Handle)).Select(u => (DateTime?)u.Value).Max()
-                            ?? (windows.Any(o => o.IsHandleCreated && o.Visible && VirtualDesktop.OnCurrentDesktop(o.Handle)) ? DateTime.MinValue : null);
-                        await writer.WriteLineAsync(new JsonObject { ["used"] = here?.ToString("o") }.ToJsonString());
-                        break;
-                    case "windows":   // whether this profile has a window (plan 49 3.1)
-                        await writer.WriteLineAsync(new JsonObject { ["windows"] = windows.Count }.ToJsonString());
-                        break;
-                    case "settings": Broadcast(); break;   // a setting of every profile changed in another (plan 49 3.2)
-                    case "removeDeleted": _ = ProfileProcesses.RemoveDeleted(TopDir); break;
-                    default:
-                        var paths = msg["paths"]?.AsArray().Select(p => p!.GetValue<string>()).ToList() ?? [];
-                        Launch(paths, msg["shift"]?.GetValue<bool>() == true);
-                        break;
-                }
-            }
-            catch (Exception ex) when (ex is IOException or JsonException) { }
-        }
-    }
+    public void SetQuietly(string name, JsonNode? value) => SettingsFile.Write(DataDir, name, value);
 }

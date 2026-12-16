@@ -10,8 +10,18 @@ namespace Foldex.Shell;
 /// is listed past the folder cache (3.4).</summary>
 static class Archives
 {
-    /// <summary>The setting archivesAsFolders (AppHost.ConfigureCache).</summary>
-    public static volatile bool On;
+    /// <summary>The setting archivesAsFolders: the profile's whose window asked (Mine, plan 57 3.3), else whether any
+    /// open profile has it on (FoldexApp.Configure; set by a test too).</summary>
+    public static bool On
+    {
+        get => Mine.Value ?? any;
+        set => any = value;
+    }
+    static volatile bool any;
+
+    /// <summary>The setting of the profile whose window's message runs now (MainForm.OnMessage): flows into the work it
+    /// starts, on the shell's worker thread too (StaWorker.Run).</summary>
+    public static readonly AsyncLocal<bool?> Mine = new();
 
     /// <summary>The extensions taken as archives. Other files the shell opens as folders (a library, a saved search) are
     /// no archives; and a document that is a zip inside (docx, jar) stays a file.</summary>

@@ -1,79 +1,30 @@
-using System.Diagnostics;
 using System.Security.Principal;
-using System.Text.Json.Nodes;
 
 namespace Foldex;
 
 /// <summary>
-/// Profiles as processes (docs/plans/executed/41-PLAN-profiles.md 3.2, 3.3, 3.6): each open profile is a Foldex process of its
-/// own, known by its mutex and reached over its pipe (Program.PipeName). Starting one, telling one something, its
-/// password asked, its folder copied or removed.
+/// Profiles (docs/plans/executed/41-PLAN-profiles.md 3.4, 3.6): their password asked, their folder copied or removed. Every
+/// profile opens in the one Foldex process (docs/plans/57-PLAN-one-process-for-all-profiles.md); a profile still
+/// open in a process of the Foldex from before it (one process per profile, 3.6) is known by that process's mutex.
 /// </summary>
 static class ProfileProcesses
 {
     static string Exe => Environment.ProcessPath ?? Application.ExecutablePath;
     static readonly string? User = WindowsIdentity.GetCurrent().User?.Value;
 
-    /// <summary>The name of a profile's mutex and pipe.</summary>
-    public static string Name(int profile) => Program.PipeName(Exe, User, profile);
+    /// <summary>The name of the one process's mutex and pipe.</summary>
+    public static string Name => Program.PipeName(Exe, User);
 
-    /// <summary>Whether the profile's process runs: its mutex exists while it does.</summary>
-    public static bool Running(int profile)
+    /// <summary>The name of a profile's own process of a Foldex from before plan 57 (Default's is the one name now).</summary>
+    public static string OldName(int profile) => Program.PipeName(Exe, User, profile);
+
+    /// <summary>Whether a process of a Foldex from before plan 57 has the profile open (not Default: its name is this
+    /// process's own).</summary>
+    public static bool OldRunning(int profile)
     {
-        if (!Mutex.TryOpenExisting(@"Local\" + Name(profile), out var m)) return false;
+        if (profile == ProfileStore.Default || !Mutex.TryOpenExisting(@"Local\" + OldName(profile), out var m)) return false;
         m.Dispose();
         return true;
-    }
-
-    /// <summary>Starts the profile's process (it asks its password itself); `background`: without a window (started with
-    /// Windows, docs/plans/executed/49-PLAN-background-and-tray.md 3.6).</summary>
-    public static void Start(int profile, bool background = false)
-    {
-        var info = new ProcessStartInfo(Exe) { UseShellExecute = false };
-        info.ArgumentList.Add("--profile");
-        info.ArgumentList.Add(profile.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        if (background) info.ArgumentList.Add(Startup.Switch);
-        Diagnostics.Startup("startProfile", "profile", profile);
-        Diagnostics.PassSteps(info);
-        using var _ = Process.Start(info);
-    }
-
-    public static bool Send(int profile, JsonObject msg) => Program.Send(Name(profile), msg);
-
-    /// <summary>When the profile's window on the desktop shown now was last in front; null: it has none there or does
-    /// not run (plan 49 3.1). Asked as HasWindows is.</summary>
-    public static DateTime? UsedHere(int profile)
-    {
-        if (!Running(profile)) return null;
-        var ask = Task.Run(() => Program.Ask(Name(profile), new JsonObject { ["op"] = "here" }));
-        return ask.Wait(2000) && ask.Result?["used"]?.GetValue<string>() is { } at
-            && DateTime.TryParse(at, null, System.Globalization.DateTimeStyles.RoundtripKind, out var t) ? t : null;
-    }
-
-    /// <summary>Whether the profile's process runs and has a window (plan 49 3.1: kept running, a process may have none).
-    /// Asked on a thread of its own, at most 2 seconds: two processes asking each other at once wait no longer.</summary>
-    public static bool HasWindows(int profile)
-    {
-        if (!Running(profile)) return false;
-        var ask = Task.Run(() => Program.Ask(Name(profile), new JsonObject { ["op"] = "windows" }));
-        return ask.Wait(2000) && ask.Result?["windows"]?.GetValue<int>() > 0;
-    }
-
-    /// <summary>Its window to the front when it runs, else it is started.</summary>
-    public static void Show(int profile)
-    {
-        if (!Running(profile) || !Send(profile, new JsonObject { ["paths"] = new JsonArray(), ["shift"] = false })) Start(profile);
-    }
-
-    /// <summary>Waits until the profile's process has ended; false when it still runs after `seconds`.</summary>
-    public static async Task<bool> Ended(int profile, int seconds = 60)
-    {
-        for (var i = 0; i < seconds * 4; i++)
-        {
-            if (!Running(profile)) return true;
-            await Task.Delay(250);
-        }
-        return !Running(profile);
     }
 
     // ---------- The password (3.4) ----------
@@ -151,15 +102,17 @@ static class ProfileProcesses
         foreach (var file in Directory.GetFiles(from)) File.Copy(file, Path.Combine(to, Path.GetFileName(file)), overwrite: true);
     }
 
-    /// <summary>The profiles marked deleted (3.6): once a process has ended, its folder is removed for good (tried
-    /// again a while: the browser's own processes can hold files a bit longer) and it leaves the list. One still running
-    /// or a folder that cannot go yet stays marked, for the next time.</summary>
-    public static async Task RemoveDeleted(string top)
+    /// <summary>The profiles marked deleted (3.6): once a profile is not open (`isOpen`, waited for at most a minute),
+    /// its folder is removed for good (tried again a while: the browser's own processes can hold files a bit longer) and
+    /// it leaves the list. One still open or a folder that cannot go yet stays marked, for the next time.</summary>
+    public static async Task RemoveDeleted(string top, Func<int, bool> isOpen)
     {
         var path = DataFolder.ProfilesPath(top);
         foreach (var p in ProfileStore.Load(path).Profiles.Where(p => p.Deleted && p.Number != ProfileStore.Default).ToList())
         {
-            if (!await Ended(p.Number)) continue;
+            var waited = 0;
+            while ((isOpen(p.Number) || OldRunning(p.Number)) && waited++ < 240) await Task.Delay(250);
+            if (isOpen(p.Number) || OldRunning(p.Number)) continue;
             var dir = DataFolder.ProfileDir(top, p.Number);
             var gone = false;
             for (var i = 0; i < 40 && !gone; i++)

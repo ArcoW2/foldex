@@ -21,7 +21,7 @@ static class PaneHosts
         {
             case "ready":
             {
-                var look = AppHost.Look();
+                var look = app.Look();
                 look["event"] = "settings";
                 reply(look);
                 reply(app.CacheInfo());
@@ -47,7 +47,7 @@ static class PaneHosts
                 reply(new JsonObject
                 {
                     ["event"] = "columnSetNames",
-                    ["names"] = new JsonArray([.. (AppHost.ColumnSets()["sets"] as JsonArray ?? []).Select(s => (JsonNode?)s?["name"]?.GetValue<string>())]),
+                    ["names"] = new JsonArray([.. (app.ColumnSets()["sets"] as JsonArray ?? []).Select(s => (JsonNode?)s?["name"]?.GetValue<string>())]),
                 });
                 break;
             case "openSettingsFile":
@@ -56,13 +56,13 @@ static class PaneHosts
             // The lister plugins' row (docs/plans/executed/33-PLAN-preview-plugins.md 3.2): each one's name and detect string, read
             // by the plugin helper the first time; Add... picks a file and adds it to previewListers.
             case "listers":
-                reply(new JsonObject { ["event"] = "listers", ["list"] = await app.Listers.Info(Added()) });
+                reply(new JsonObject { ["event"] = "listers", ["list"] = await app.Listers.Info(Added(app)) });
                 break;
             case "pickLister":
             {
                 using var dialog = new OpenFileDialog { Title = "Add a lister plugin", Filter = "Lister plugins (*.wlx64)|*.wlx64|All files|*.*" };
                 if (dialog.ShowDialog(window) != DialogResult.OK) break;
-                var paths = Added();
+                var paths = Added(app);
                 if (!paths.Contains(dialog.FileName, StringComparer.OrdinalIgnoreCase)) paths.Add(dialog.FileName);
                 try { app.SetSetting("previewListers", new JsonArray([.. paths.Select(p => (JsonNode)p)])); }
                 catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
@@ -75,18 +75,18 @@ static class PaneHosts
     }
 
     // The lister plugins added by path (the setting previewListers).
-    static List<string> Added() =>
-        SettingsFile.Load(AppHost.DataDir)["values"]?["previewListers"] is JsonArray a ? [.. a.Select(n => n?.GetValue<string>() ?? "").Where(p => p.Length > 0)] : [];
+    static List<string> Added(AppHost app) =>
+        SettingsFile.Load(app.DataDir)["values"]?["previewListers"] is JsonArray a ? [.. a.Select(n => n?.GetValue<string>() ?? "").Where(p => p.Length > 0)] : [];
 
     // Your settings.json in the program Windows has for it (made first when there is none); else Notepad.
     static void OpenSettingsFile(AppHost app, MainForm window)
     {
-        var path = Path.Combine(AppHost.DataDir, SettingsFile.Name);
+        var path = Path.Combine(app.DataDir, SettingsFile.Name);
         try
         {
             if (!File.Exists(path))
             {
-                Directory.CreateDirectory(AppHost.DataDir);
+                Directory.CreateDirectory(app.DataDir);
                 File.WriteAllText(path, "{\n}\n");
             }
             try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
@@ -118,7 +118,7 @@ static class PaneHosts
         switch (op)
         {
             case "init":
-                return new JsonObject { ["look"] = AppHost.Look(), ["list"] = app.ProjectList(null, true) };
+                return new JsonObject { ["look"] = app.Look(), ["list"] = app.ProjectList(null, true) };
             case "list":
                 return app.ProjectList(null, true);
             case "open":
@@ -140,7 +140,7 @@ static class PaneHosts
                 app.DeleteProjects(Ids(msg));
                 return true;
             case "setting":
-                AppHost.SetQuietly(msg["name"]!.GetValue<string>(), msg["value"]?.DeepClone());
+                app.SetQuietly(msg["name"]!.GetValue<string>(), msg["value"]?.DeepClone());
                 return true;
             // A yes / no question of the page (askYes), in Foldex's own window over its window, in the page's look.
             case "confirm":
@@ -159,8 +159,8 @@ static class PaneHosts
         {
             answer["result"] = (msg["op"]?.GetValue<string>() ?? "") switch
             {
-                "init" => new JsonObject { ["look"] = AppHost.Look(), ["list"] = AppHost.ProfileList() },
-                "list" => AppHost.ProfileList(),
+                "init" => new JsonObject { ["look"] = app.Look(), ["list"] = app.ProfileList() },
+                "list" => app.ProfileList(),
                 // Before a change: the password of a closed profile that has one; always for Copy (3.4).
                 "unlock" => app.ProfileUnlock(window, msg["profile"]!.GetValue<int>(), msg["always"]?.GetValue<bool>() == true),
                 "command" => Command(),

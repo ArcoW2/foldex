@@ -254,6 +254,21 @@ public class FolderCacheTests : IDisposable
         Assert.False(cache.Has(deeper));
     }
 
+    // Read ahead with several profiles open (docs/plans/57-PLAN-one-process-for-all-profiles.md 3.3): their folder
+    // use merged, a folder used by two by its best score.
+    [Fact]
+    public void ReadAheadMergesTheOpenProfilesUse()
+    {
+        var a = new FolderUse(Path.Combine(dir, "a.json"));
+        var b = new FolderUse(Path.Combine(dir, "b.json"));
+        a.Opened(@"C:\A");
+        foreach (var _ in Enumerable.Range(0, 3)) b.Opened(@"C:\B");
+        a.Opened(@"C:\Both");
+        foreach (var _ in Enumerable.Range(0, 2)) b.Opened(@"c:\both");
+        Assert.Equal([@"C:\B", @"C:\Both", @"C:\A"], ReadAhead.Best([a, b]));
+        Assert.Equal(a.Best(), ReadAhead.Best([a]));
+    }
+
     [Fact]
     public void FolderUseScoresOftenAndLately()
     {

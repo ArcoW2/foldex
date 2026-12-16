@@ -38,6 +38,27 @@ public class ArchivesTests : IDisposable
         try { Directory.Delete(dir, true); } catch (IOException) { }
     }
 
+    // One process for every profile (docs/plans/57-PLAN-one-process-for-all-profiles.md 3.3): what a window's message
+    // runs goes by its profile's setting (Archives.Mine), on the shell's worker thread too, and only there; without one,
+    // by whether any open profile has it on.
+    [Fact]
+    public async Task ArchivesAsFoldersIsTheSettingOfTheProfileWhoseWorkRuns()
+    {
+        Archives.On = true;
+        using var worker = new StaWorker("test");
+        async Task<(bool, bool, bool)> AsProfile(bool mine)
+        {
+            Archives.Mine.Value = mine;
+            await Task.Yield();
+            return (Archives.On, await worker.Run(() => Archives.On), Archives.Is(new FileInfo(Zip)));
+        }
+        Assert.Equal((false, false, false), await AsProfile(false));
+        Assert.Equal((true, true, true), await AsProfile(true));
+        Assert.True(Archives.On);   // the caller's own: no profile's
+        Archives.On = false;
+        Assert.False(await worker.Run(() => Archives.On));
+    }
+
     static JsonObject Entry(ShellListing.Result r, string name) =>
         r.Entries.OfType<JsonObject>().Single(e => e["name"]!.GetValue<string>() == name);
 
