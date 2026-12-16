@@ -10,7 +10,7 @@ Builds on the Icon column (`docs/plans/executed/54-PLAN-icon-column.md`: the ico
 indent, lines and expander kept at the start of the first column, `TreeView.treeLead`), the tree in a list's columns
 (`docs/plans/executed/18-PLAN-pane-content-and-shape.md` 3.3), the column sets (`docs/plans/executed/28-PLAN-column-sets-window.md`:
 width, Fit, minimum, maximum, Give way), a column's name as shown (`docs/plans/executed/53-PLAN-column-shown-names.md`), the
-choice group boxes (`docs/plans/51-PLAN-choice-group-boxes.md`) and colouring
+choice trees (`docs/plans/51-PLAN-choice-trees.md`) and colouring
 (`docs/plans/executed/46-PLAN-colouring-sets.md` 3.6: the places a colouring is for). LexPen's lists have no columns of this
 kind, so there is no model to follow.
 
