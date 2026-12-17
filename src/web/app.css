@@ -1544,7 +1544,7 @@ dialog.pick-column { width: 26em; }
 .pc-list { height: 26em; }
 
 /* The Sort window (dialogpage.js sortHere; plan 28 3.5): a line per column of the sort. */
-.sort-lines { display: grid; gap: 4px; margin: 6px 0; min-width: 22em; }
+.sort-lines { display: grid; gap: 4px; margin: 6px 0; min-width: 22em; position: relative; }
 .sort-line { display: flex; align-items: center; gap: 8px; padding: 2px 4px; border-radius: 3px; }
 .sort-line:hover .bm-handle { opacity: 1; }
 .sort-line.dragging { outline: 1px dashed var(--accent); }
@@ -1613,27 +1613,34 @@ dialog.pick-column { width: 26em; }
 .cs-size { display: inline-flex; align-items: center; gap: 3px; }
 .cs-size input { width: 4.5em; }
 .cs-unit, .cs-caption { color: var(--fg-dim); }
-/* The choice group (choicegroup.js; plan 51 3.1, plan 50 3.4): a label and its choice as a row; or a group box whose
-   header is that label and choice, the fields it brings inside; a splitter under a box that holds a list. */
+/* The choice tree (choicegroup.js; plan 51 3.1, plan 50 3.4): a field as a row; the fields its value brings under it,
+   indented, each joined to it by the folder tree's lines (dotted, solid or none as the setting treeLines says, as
+   strong as treeLinesIntensity); a splitter under children that are a list. */
 .cg-row { display: inline-flex; align-items: center; gap: 4px; }
 /* The column chosen in Manage sets: its two lines marked, not its Show when box, so the field with the focus in the box
    shows as it does anywhere. */
 .cs-colrow.selected { background: none; }
 .cs-colrow.selected > .cs-body > .cs-line { background: var(--select); margin: 0 -6px; padding: 0 6px; }
 .cs-colrow.selected > .cs-body > .cs-fitline { padding-left: calc(6px + 14px + 6px); }
-.cg-wrap { display: flex; flex-direction: column; margin: 4px 0 2px; }
-.cg-box { display: flex; flex-direction: column; gap: 4px; min-height: 0; margin: 4px 0 2px; padding: 4px 8px 6px;
-  border: 1px solid var(--border); border-radius: 4px; }
-.cg-wrap > .cg-box { margin: 0; }
-.cg-box.cg-sized { overflow: hidden; }
-.cg-legend { display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; }
-.cg-inside { display: flex; flex-direction: column; gap: 4px; min-height: 0; }
-.cg-box.cg-sized > .cg-inside { flex: 1; overflow: auto; }
-.cg-inside > .bm-body { display: flex; gap: 4px; min-height: 2.5em; }
-.cg-inside .fl-lines { flex: 1; }
-.cg-inside > .fl-editor { flex: none; overflow: visible; }
+.cg-tree { display: flex; flex-direction: column; gap: 4px; min-height: 0; margin: 2px 0;
+  --line: 1px var(--tree-line-style, dotted) var(--tree-line-colour, color-mix(in srgb, var(--fg-dim) var(--tree-line-mix, 55%), transparent)); }
+.cg-tree > .cg-row, .cg-tree > .fl-row { align-self: flex-start; }
+.cg-kids { display: flex; flex-direction: column; gap: 4px; min-height: 0; margin-left: 6px; }
+.cg-kids.cg-sized { overflow: auto; }
+.cg-kid { position: relative; padding-left: 16px; display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+/* The line down from the field, through every child but the last, which it reaches at its first line; the branch to
+   each child at the middle of its first line. */
+.cg-kid::before { content: ''; position: absolute; left: 0; top: -4px; bottom: 0; border-left: var(--line); pointer-events: none; }
+.cg-kid.cg-last::before { bottom: auto; height: calc(4px + .75em); }
+.cg-kid[hidden], .cg-kids[hidden] { display: none; }
+.cg-kid::after { content: ''; position: absolute; left: 0; width: 11px; top: .75em; border-top: var(--line); pointer-events: none; }
+:root[data-tree-lines="none"] .cg-kid::before, :root[data-tree-lines="none"] .cg-kid::after { display: none; }
+.cg-kid > .bm-body { display: flex; gap: 4px; min-height: 2.5em; }
+.cg-kids.cg-list .fl-lines { flex: 1; }
+.cg-kid > .fl-editor { flex: none; overflow: visible; }
+.cg-list > .cg-kid:has(> .bm-body) { flex: 1; }
 .cg-line { padding: 1px 2px; }
-.cg-split { height: 6px; cursor: ns-resize; margin-bottom: 2px; }
+.cg-split { height: 6px; cursor: ns-resize; margin: -2px 0 2px 6px; }
 .cg-split:hover { background: color-mix(in srgb, var(--accent) 35%, transparent); }
 .cs-list button, .manage-sets .setfolders button {
   color: var(--fg);
@@ -2400,6 +2407,8 @@ dialog.merge-files .rn-template, dialog.merge-files .mg-dest { font-family: Cons
 dialog.merge-files select.rn-tokens { flex: none; width: 10em; }
 dialog.merge-files input.wrong { outline: 1px solid var(--warning); }
 .mg-list:focus { outline: 1px solid var(--accent); }
+.mg-list { position: relative; }
+.mg-row.dragging { outline: 1px dashed var(--accent); outline-offset: -1px; }
 .mg-row { grid-template-columns: 2fr 3fr 6em; cursor: default; }
 .mg-row span:last-child { text-align: right; }
 .mg-row.chosen { background: var(--select); }
@@ -2713,7 +2722,8 @@ body[data-pane-inert-child] .pane:is(.tree, .list).child:not(.active) > .body * 
 
 /* The Find dialog's rules: the chosen filter set's lines in short (find.js). */
 /* Three lines high whatever is chosen (more scroll), so the dialog's window, sized when it opens, keeps fitting. */
-.find-rules { padding-left: 88px; font-size: .9em; opacity: .8; height: 3.9em; overflow-y: auto; }
+.find-rules .find-rule { font-size: .9em; opacity: .8; }
+.find-rules .cg-kids:not(.cg-sized) { max-height: 5.5em; overflow-y: auto; }
 
 /* A log for investigation being written (diag.js, plan 47 3.8). */
 #diag-log { align-self: center; margin: 0 6px; color: var(--warning); font-weight: 600; }

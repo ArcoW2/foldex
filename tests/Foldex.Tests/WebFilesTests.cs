@@ -49,6 +49,9 @@ public class WebFilesTests
     [InlineData("macros.html")]
     [InlineData("filters.html")]
     [InlineData("colouring.html")]
+    [InlineData("columnsets.html")]
+    [InlineData("dialog.html")]
+    [InlineData("bookmarks.html")]
     public void NoTopLevelNameIsDeclaredTwiceOnAPage(string page)
     {
         var web = AppHost.FindProjectFolder(AppContext.BaseDirectory, "web")!;

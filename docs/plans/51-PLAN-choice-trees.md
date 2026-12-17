@@ -5,6 +5,7 @@ Status: partly executed; see Status.
 - 2026-12-13: draft.
 - 2026-12-13: partly executed: a group box for Show when, built with plan 50.
 - 2026-12-13: partly executed: the drop line in Manage sets, built with plan 55.
+- 2026-12-17: partly executed: the choice tree and every place of 3.2 to 3.9, the shared drag; not yet tried by hand.
 
 Builds on Show when in Manage sets (`docs/plans/executed/50-PLAN-source-control-column.md` 3.4: the combo box Always or
 Filter, with the filter's lines under it) and on Before and Between in Manage sets
@@ -37,23 +38,24 @@ group), scrolls near its edges, and has one grip per row as high as the row; one
 
 | Part | What | Reference |
 |---|---|---|
+| Choice tree | `choicegroup.js`: `choiceTree`, `choiceGroup`, `choiceTreeShown`; the tree's lines in `app.css` (`.cg-*`) | 3.1; 6.1 |
+| Show when, Before, Between | Manage sets' group boxes are trees | 3.2; 6.3 |
+| Search: Additional rules | The set's lines in short as the combo box's children; the splitter, its height kept while the page is open | 3.3; 6.3 |
+| Search: Into | Clear the scrap first shown only for a scrap | 3.3; 6.3 |
+| Search: Only the start of a file | Its KB shown only while checked | 3.3; 6.3 |
+| Multi-rename: Mode | The mode's rows as its children | 3.4; 6.3 |
+| Filter line: Condition | The condition's rows as its children | 3.5; 6.3 |
+| Already as the rule | Settings' Date format, Manage colouring's Text and Background, a bookmark's Icon | 3.6; 3.7; 3.8 |
+| Merge: Header | The template and its tokens as the check's children, shown only while checked | 3.9; 6.3 |
 | Drop line: Manage sets | The line where a dragged set or column would go, indented into a column group; scrolling near the edges; one grip per column | 3.11; 6.2 |
-| Already as the rule | Settings' Date format, Manage colouring's Text and Background, a bookmark's Icon: their fields on the field's line, shown only when they apply | 3.6; 3.7; 3.8 |
+| Drop line everywhere | `dragrows.js`: Manage sets, the Sort window and Merge on it; Manage bookmarks and Macros its edge scroll and Escape | 3.11; 6.4 |
+| Tests | `WebFilesTests` for the pages that load the new scripts | 3.10; 6.3 |
 
 ### Not yet built
 
 | Part | What | Waits for | Reference |
 |---|---|---|---|
-| Choice tree | `choicegroup.js` draws the field and its children as a tree, in place of the group box; the splitter for a list kept | -- | 3.1; 6.1 |
-| Show when, Before, Between | Manage sets' boxes become trees | Choice tree | 3.2 |
-| Search: Additional rules | The set's lines in short as the combo box's children in the tree; the splitter | Choice tree | 3.3 |
-| Search: Into | Clear the scrap first after Into, shown only for a scrap | -- | 3.3 |
-| Search: Only the start of a file | Its KB after it, shown only while checked | -- | 3.3 |
-| Multi-rename: Mode | The mode's rows as its children | Choice tree | 3.4 |
-| Filter line: Condition | The condition's rows as its children | Choice tree | 3.5 |
-| Merge: Header | The template and its tokens as the check's children, shown only while checked | Choice tree | 3.9 |
-| Drop line everywhere | The shared piece; Manage bookmarks, Macros, the Sort window, the bars and ribbon in their change mode, every other list dragged into order | Drop line: Manage sets | 3.11 |
-| Tests | Per window by hand; the pages load the script | all above | 3.10 |
+| Tried by hand | Per window of 3.2 to 3.9 and every list of 3.11, as 3.10 says | -- | 3.10 |
 
 ## 3. Details
 
@@ -184,13 +186,16 @@ None.
 
 ## 6. As built
 
-### 6.1 The group box (2026-12-13, with plan 50)
+### 6.1 The choice tree (2026-12-17)
 
-`src/web/choicegroup.js` `choiceGroup(label, field, fields, list)` is built as a group box, not yet the tree of 3.1: a row,
-or a `fieldset` whose `legend` holds the label and the field; with `list`, a splitter under it that reports the new
-height (`resized`), which the page keeps (Manage sets: per set and column, with its pane). Its look in `app.css`
-(`.cg-*`), which every dialog page loads. Focus: Manage sets draws its rows anew after a change, so it focuses the new
-combo box itself. Show when and, with plan 59, Before and Between use it.
+`src/web/choicegroup.js`: `choiceTree(head, kids, list)` puts each child in a `.cg-kid` under the field's row;
+`choiceGroup(label, field, fields, list)` makes that row of a label and its field and keeps the field's focus;
+`choiceTreeShown(tree)` is for a page that keeps its rows and hides those that do not apply (the `hidden` of their
+`.cg-kid`): the line ends at the last child shown, and with none shown the tree under the field goes. The lines are
+CSS (`app.css` `.cg-kid::before`, `::after`) with the folder tree's `--line` (treeLines, treeLinesIntensity; none: no
+lines). With `list`, a splitter under the children that reports the new height (`resized`); the page keeps it (Manage
+sets: per set and column, with its pane; the search window: while the page is open). Loaded by `index.html`,
+`view.html`, `dialog.html`, `columnsets.html`, `filters.html`, `colouring.html`.
 
 ### 6.2 The drop line in Manage sets (2026-12-13, with plan 55)
 
@@ -198,5 +203,33 @@ combo box itself. Show when and, with plan 59, Before and Between use it.
 `position: relative`) between the rows where the row would go, hidden where it is now, at 22 px when `indent(to)` says
 it would go into a column group (the same rule the drop applies); every 40 ms within 24 px of the list's top or bottom
 the list scrolls 12 px (choices, not measured). One grip per column as high as its lines (`.cs-colrow > .bm-handle`).
-Not yet the shared script of 3.11; no Escape yet. Checked in a debug copy with CDP mouse events: Name dragged above
+Since 6.4 on the shared script. Checked in a debug copy with CDP mouse events: Name dragged above
 Icon showed the line indented between Tree and Icon and was dropped there.
+
+### 6.3 The places (2026-12-17)
+
+- Manage sets (`colsmanage.js`): Before, Between and Show when through `choiceGroup`, so trees now; nothing else
+  changed.
+- A filter line (`filterlines.js`): `conditionRows` as before; its first row (Condition) is the head of a tree with the
+  others, so Manage filters, Manage colouring and Show when have it.
+- The search window (`find.js`): Into's Clear the scrap first and Only the start's KB hidden, not greyed, while they do
+  not apply; the KB greyed with its check while no text is typed (another reason). Rules and the set's lines are one
+  tree; with lines, 5.5 em high until the splitter is dragged (a choice, not measured).
+- Multi-rename (`renamedialog.js`): How heads a tree of the template, Find, the part, the date and the counter rows;
+  `update` hides those of other modes (their `.cg-kid`).
+- Merge (`merge.js`): the Header check heads a tree with the template and tokens, hidden while unchecked.
+- Tests: `WebFilesTests.NoTopLevelNameIsDeclaredTwiceOnAPage` also for `columnsets.html`, `dialog.html`,
+  `bookmarks.html`. Full suite 421 of 422 passed with `FolderSizesTests.AFolderReadWholeGetsItsSizeWhenEveryFolderInItHasOne`
+  timed out; alone it passed.
+
+### 6.4 The shared drag (2026-12-17)
+
+- `src/web/dragrows.js`: `dragRows(e, list, k, moved, options)` (Manage sets' `dragRow` made general: the line, the
+  indent into a group, a target beside the list), `dragEdgeScroll`, `dragEscape`. Escape: the row stays where it was.
+- On it: Manage sets (sets and columns, its set target at the left kept), the Sort window (its grips), Merge (its rows
+  dragged by the row itself, no grip: a press chooses the row, as before; the browser's own drag it had is gone).
+- Manage bookmarks and Macros keep their own drop marks, which are a tree's (a line before or after a row, a folder
+  lit to go into); they took the shared edge scroll (Macros had none) and Escape.
+- Not a list of rows dragged into order, so not on it: Manage colouring's colourings (arrows; dragged only onto
+  another set, to copy), Manage filters' lines (arrows), the bars and the ribbon (their own look, plans 10 and 19).
+

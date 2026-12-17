@@ -8,6 +8,8 @@
 // starts (its folder is the active pane's).
 let searches = { predefined: {}, lookIn: [], named: [] };
 const SearchListMax = 20;   // earlier folders and names offered (chosen, not measured)
+// The height of Additional rules' lines in the tree under it, as dragged, while this page is open (plan 51 3.3).
+let findRulesHeight = null;
 
 // `again`: a scrap whose search is opened again. The dialog in a modal floating window of its own (plan 14 3.7,
 // findHere); a search saved there is kept here too.
@@ -94,14 +96,20 @@ function findHere(a) {
   const startKB = el('input', { type: 'number', min: 1, step: 1, value: start.startKB, className: 'find-start',
     title: 'How much of each file is searched, in KB' });
   // Additional rules (plan 20 3.2): a kept filter set (made and changed in Manage filters, the same lines and editor),
-  // its lines in short under it; tested on what the name finds, before the text.
+  // its lines in short under it, in a tree (docs/plans/51-PLAN-choice-trees.md 3.3); tested on what the name finds,
+  // before the text.
   const ruleSets = a.ruleSets ?? [];
   const rulesBox = el('select', {}, el('option', { value: '', textContent: 'None' }),
     ...ruleSets.map(s => el('option', { value: s.name, textContent: s.name })));
   rulesBox.value = start.rules?.name && ruleSets.some(s => s.name === start.rules.name) ? start.rules.name : '';
   const rulesText = el('div', { className: 'find-rules' });
-  const syncRules = () => rulesText.replaceChildren(...(ruleSets.find(s => s.name === rulesBox.value)?.text ?? [])
-    .map(t => el('div', { textContent: t })));
+  const rulesRow = el('div', { className: 'find-row' }, el('span', { className: 'find-label', textContent: 'Rules' }), rulesBox);
+  const syncRules = () => {
+    const had = document.activeElement === rulesBox;
+    const lines = (ruleSets.find(s => s.name === rulesBox.value)?.text ?? []).map(t => el('div', { className: 'find-rule', textContent: t }));
+    rulesText.replaceChildren(choiceTree(rulesRow, lines, { height: findRulesHeight, resized: h => { findRulesHeight = h; } }));
+    if (had) rulesBox.focus();
+  };
   rulesBox.addEventListener('change', syncRules);
   const [sortWhenDone, sortWhenDoneLabel] = check('Sort when done', start.sortWhenDone);
   sortWhenDoneLabel.title = "When the search ends, the scrap is sorted by its sort; off: it keeps the order found";
@@ -116,12 +124,15 @@ function findHere(a) {
   const ok = el('button', { value: 'ok', textContent: 'OK' });
   const cancel = el('button', { value: 'cancel', textContent: 'Cancel', formNoValidate: true });
 
+  // Clear the scrap first and the KB of Only the start apply only for a scrap and while it is checked: shown only
+  // then, after their field on its line (plan 51 3.3). Fuzzy and the text options are greyed as they were (3.1).
+  const startKBPart = el('span', { className: 'find-startkb' }, startKB, el('span', { textContent: ' KB' }));
   const syncFuzzy = () => { fuzzy.disabled = regex.checked; };
-  const syncClear = () => { clearFirst.disabled = !into.value; };
+  const syncClear = () => { clearFirstLabel.hidden = !into.value; };
   const syncText = () => {
     const none = !text.value;
-    for (const x of [textCase, textWord, modeNormal, modeVerbatim, modeRegex, known, allFiles, startOnly]) x.disabled = none;
-    startKB.disabled = none || !startOnly.checked;
+    for (const x of [textCase, textWord, modeNormal, modeVerbatim, modeRegex, known, allFiles, startOnly, startKB]) x.disabled = none;
+    startKBPart.hidden = !startOnly.checked;
   };
   regex.addEventListener('change', syncFuzzy);
   text.addEventListener('input', syncText);
@@ -204,8 +215,7 @@ function findHere(a) {
     el('div', { className: 'find-row' }, el('span', { className: 'find-label', textContent: 'Containing' }), text),
     el('div', { className: 'find-row find-checks' }, textCaseLabel, textWordLabel, modeNormalLabel, modeVerbatimLabel, modeRegexLabel),
     el('div', { className: 'find-row find-checks' }, knownLabel, allFilesLabel, el('span', { className: 'find-gap' }),
-      startOnlyLabel, startKB, el('span', { textContent: 'KB' })),
-    el('div', { className: 'find-row' }, el('span', { className: 'find-label', textContent: 'Rules' }), rulesBox),
+      startOnlyLabel, startKBPart),
     rulesText,
     el('div', { className: 'find-row' }, el('span', { className: 'find-label', textContent: 'Predefined' }), predefined, save),
     el('div', { className: 'find-row' }, el('span', { className: 'find-label', textContent: 'Into' }), into, clearFirstLabel),

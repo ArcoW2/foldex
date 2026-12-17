@@ -179,8 +179,11 @@ function renameHere(a) {
     counter: row('Counter', el('span', { textContent: 'start ' }), counterStart, el('span', { textContent: ' step ' }), counterStep,
       el('span', { textContent: ' digits ' }), counterDigits),
   };
+  // How (the mode) with the rows of its mode under it, in a tree (docs/plans/51-PLAN-choice-trees.md 3.4); Then the case and
+  // the others apply whatever the mode.
+  const how = choiceTree(row('How', mode), [rows.template, rows.match, rows.part, rows.date, rows.counter]);
   form.append(
-    row('Change', target), row('How', mode), rows.template, rows.match, rows.part, rows.date, rows.counter,
+    row('Change', target), how,
     row('Then the case', caseTo), el('div', { className: 'find-row find-checks' }, companionsLabel),
     row('Predefined', predefined, save),
     el('div', { className: 'find-row' }, count), list,
@@ -208,9 +211,10 @@ function renameHere(a) {
   let asked = 0;
   const update = async () => {
     const s = settingsNow();
-    for (const [name, el] of Object.entries(rows)) el.hidden = !({
+    for (const [name, el] of Object.entries(rows)) el.parentElement.hidden = !({
       template: ['pattern', 'part', 'replace', 'replaceAll'], match: ['replace', 'replaceAll'], part: ['part'], date: ['date'],
       counter: syntax === 'bracket' ? ['pattern', 'part', 'replace', 'replaceAll'] : [] }[name].includes(s.mode));
+    choiceTreeShown(how);
     rows.template.querySelector('.find-label').textContent = s.mode === 'pattern' ? 'New name' : 'Put in';
     const n = ++asked;
     const got = await askWindow({ settings: s });

@@ -241,10 +241,16 @@ function dragRow(e, from) {
     rowEl.classList.toggle('bm-drop-after', drop?.k === k && drop.where === 'after');
     rowEl.classList.toggle('bm-drop-into', drop?.k === k && drop.where === 'into');
   });
-  const move = ev => { drop = target(ev); show(); };
+  // Near the list's edges it scrolls; Escape: where it was (dragrows.js, docs/plans/51-PLAN-choice-trees.md 3.11).
+  let last = e;
+  const move = ev => { last = ev; drop = target(ev); show(); };
+  const stopScroll = dragEdgeScroll(box, () => last.clientY, () => { drop = target(last); show(); });
+  const stopEscape = dragEscape(() => { drop = null; up(); });
   const up = () => {
     removeEventListener('mousemove', move);
     removeEventListener('mouseup', up);
+    stopScroll();
+    stopEscape();
     box.classList.remove('bm-dragging');
     if (drop) moveTo(moving.id, drop.folder, drop.at);
     else draw();

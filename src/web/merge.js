@@ -110,8 +110,10 @@ function mergeHere(a) {
   const cancel = el('button', { value: 'cancel', textContent: 'Cancel', formNoValidate: true });
 
   const row = (label, ...kids) => el('div', { className: 'find-row' }, el('span', { className: 'find-label', textContent: label }), ...kids);
-  const textRows = el('div', {}, el('div', { className: 'find-row find-checks' }, lineBreakLabel),
-    row('', headerLabel), row('Header', template, tokens), textNote);
+  // The header's template and tokens under its check, in a tree, shown only while it is checked
+  // (docs/plans/51-PLAN-choice-trees.md 3.9); Line break applies whatever the header.
+  const headerTree = choiceTree(row('', headerLabel), [row('Header', template, tokens)]);
+  const textRows = el('div', {}, el('div', { className: 'find-row find-checks' }, lineBreakLabel), headerTree, textNote);
   form.append(el('div', { className: 'find-row' }, count), list,
     el('div', { className: 'find-row' }, up, down, remove),
     row('Merge into', dest, browse), el('div', { className: 'find-row' }, el('span', { className: 'find-label' }), destNote),
@@ -130,9 +132,10 @@ function mergeHere(a) {
     list.replaceChildren(el('div', { className: 'rn-head mg-row' }, el('span', { textContent: 'Name' }), el('span', { textContent: 'Folder' }), el('span', { textContent: 'Size' })),
       ...order.map((f, k) => {
         const r = el('div', { className: 'rn-row mg-row' + (k === at ? ' chosen' : '') + (f.error ? ' wrong' : f.kind === 'binary' ? ' binary' : ''),
-          draggable: true, title: f.error ? `Cannot be read: ${f.error}` : f.kind === 'binary' ? 'Not text' : '' },
+          title: f.error ? `Cannot be read: ${f.error}` : f.kind === 'binary' ? 'Not text' : '' },
           el('span', { textContent: f.name }), el('span', { textContent: folderOf(f.id) }), el('span', { textContent: f.error ? 'cannot be read' : sizeText(f.size) }));
         r.dataset.at = k;
+        (r.dataset.i = k, r.dataset.movable = '1');
         return r;
       }));
     list.querySelector('.chosen')?.scrollIntoView({ block: 'nearest' });
@@ -147,7 +150,9 @@ function mergeHere(a) {
     dest.classList.toggle('wrong', !!problem);
     const text = textAll();
     for (const x of [lineBreak, header]) x.disabled = !text || running;
-    template.disabled = tokens.disabled = !text || !header.checked || running;
+    template.disabled = tokens.disabled = !text || running;
+    template.closest('.cg-kid').hidden = !header.checked;
+    choiceTreeShown(headerTree);
     const binary = order.find(f => f.kind === 'binary');
     textNote.textContent = !text && binary ? `${binary.name} is not text: every file is merged as it is, byte for byte`
       : text && header.checked && !headerFits ? 'The header has characters the merged file\'s encoding (ANSI) cannot hold: they become ?' : '';
@@ -194,11 +199,22 @@ function mergeHere(a) {
   up.addEventListener('click', () => { move(-1); list.focus(); });
   down.addEventListener('click', () => { move(1); list.focus(); });
   remove.addEventListener('click', () => { take(); list.focus(); });
+  // A row pressed: chosen; dragged, to another place, as every list's rows (dragrows.js; docs/plans/51-PLAN-choice-trees.md
+  // 3.11): the line where it would go, the list scrolled near its edges, Escape: where it was.
   list.addEventListener('mousedown', e => {
     const r = e.target.closest('.mg-row[data-at]');
-    if (!r) return;
+    if (!r || e.button !== 0) return;
     at = Number(r.dataset.at);
     draw();
+    list.focus();
+    if (running) return;
+    dragRows(e, list, at, (from, to) => {
+      const [f] = order.splice(from, 1);
+      order.splice(to, 0, f);
+      at = to;
+      draw();
+      later();
+    });
   });
   list.addEventListener('keydown', e => {
     const key = e.key;
@@ -210,26 +226,6 @@ function mergeHere(a) {
     else return;
     e.preventDefault();
   });
-  // Dragged to another place: before the row it is dropped on (after the last: at the end).
-  let dragged = null;
-  list.addEventListener('dragstart', e => {
-    const r = e.target.closest('.mg-row[data-at]');
-    if (!r || running) return e.preventDefault();
-    dragged = Number(r.dataset.at);
-    e.dataTransfer.effectAllowed = 'move';
-  });
-  list.addEventListener('dragover', e => { if (dragged !== null) e.preventDefault(); });
-  list.addEventListener('drop', e => {
-    e.preventDefault();
-    if (dragged === null) return;
-    const r = e.target.closest('.mg-row[data-at]');
-    let to = r ? Number(r.dataset.at) : order.length;
-    if (to > dragged) to--;
-    at = dragged;
-    dragged = null;
-    move(to - at);
-  });
-  list.addEventListener('dragend', () => { dragged = null; });
 
   browse.addEventListener('click', async () => {
     const r = await askHost({ op: 'saveFile', at: dest.value.trim() });

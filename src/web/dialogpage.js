@@ -315,6 +315,7 @@ function sortHere(a) {
   const draw = () => lines.replaceChildren(...sort.map((s, k) => {
     const line = document.createElement('div');
     line.className = 'sort-line';
+    (line.dataset.i = k, line.dataset.movable = '1');
     const grip = Object.assign(document.createElement('span'), { className: 'bm-handle', title: 'Drag to another place' });
     grip.addEventListener('mousedown', e => dragLine(e, k));
     const turn = Object.assign(document.createElement('button'), { className: 'sort-dir', textContent: s.desc ? 'v' : '^',
@@ -329,23 +330,13 @@ function sortHere(a) {
     line.append(grip, Object.assign(document.createElement('span'), { className: 'sort-title', textContent: `${k + 1}. ${a.titles[s.id] ?? s.id}` }), turn, remove);
     return line;
   }));
-  // A line dragged by its grip: it goes before the line whose middle is below the mouse when let go.
-  const dragLine = (e, k) => {
-    e.preventDefault();
-    const rows = [...lines.children];
-    rows[k].classList.add('dragging');
-    const up = m => {
-      removeEventListener('mouseup', up);
-      rows[k].classList.remove('dragging');
-      let to = rows.findIndex(r => { const b = r.getBoundingClientRect(); return m.clientY < b.top + b.height / 2; });
-      if (to < 0) to = rows.length;
-      if (to === k || to === k + 1) return;
-      const [s] = sort.splice(k, 1);
-      sort.splice(to > k ? to - 1 : to, 0, s);
-      apply();
-    };
-    addEventListener('mouseup', up);
-  };
+  // A line dragged by its grip, as every list's rows (dragrows.js; docs/plans/51-PLAN-choice-trees.md 3.11): it goes
+  // before the line whose middle is below the mouse when let go, the line shows where; Escape: where it was.
+  const dragLine = (e, k) => dragRows(e, lines, k, (from, to) => {
+    const [s] = sort.splice(from, 1);
+    sort.splice(to, 0, s);
+    apply();
+  });
   const setButton = dialog.querySelector('.sort-set');
   setButton.hidden = !a.setSort;
   setButton.addEventListener('click', () => { askWindow({ sort: a.setSort }); dialog.close(); });

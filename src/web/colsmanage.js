@@ -8,9 +8,9 @@
 // Two parts side by side, a line between them to drag (stacked, the sets first, where they do not fit): at the left the
 // sets as a list (a grip per row, arrows, New, Duplicate, Delete, Reset); at the right the set chosen: its
 // name (typed to rename it), its columns, each on two lines (title, shown, width, sort; Fit, minimum, maximum), arrows, Remove, Add a column, and the
-// folders that use it. A column's Show when (docs/plans/executed/50-PLAN-source-control-column.md 3.4): Always, or Filter, which draws a
-// group box under the column (choicegroup.js) with the filter's lines and the line editor (filterlines.js), as Manage
-// colouring has them; the box of the column chosen edits, the others show their lines.
+// folders that use it. A column's Show when (docs/plans/executed/50-PLAN-source-control-column.md 3.4): Always, or Filter, which draws
+// under it, in a tree (choicegroup.js), the filter's lines and the line editor (filterlines.js), as Manage colouring
+// has them; the tree of the column chosen edits, the others show their lines.
 
 let columnSets = { sets: [], mine: [], folders: [] };
 let columnTitles = {};   // id -> { title, width }: Foldex's own columns and Windows' properties
@@ -148,27 +148,6 @@ function keepChosen(set) {
 // end of a group; the line then indented as its columns are); near the list's top or bottom edge the list scrolls.
 // `moved(from, to, group)`; `changes(to, group)`: let go at its own place, whether that still changes something.
 function dragRow(e, list, k, moved, groupAt = () => null, still = () => {}, ontoSet = null, changes = () => false, allowed = () => true) {
-  e.preventDefault();
-  const rows = [...list.children].filter(r => r.dataset.movable);
-  const row = rows.find(r => +r.dataset.i === k);
-  row.classList.add('dragging');
-  const line = Object.assign(document.createElement('div'), { className: 'drop-line', hidden: true });
-  list.append(line);
-  let to = k, y = e.clientY, x = e.clientX, group = null;
-  const place = () => {
-    const at = rows.findIndex(r => { const b = r.getBoundingClientRect(); return y < b.top + b.height / 2; });
-    to = at < 0 ? +rows[rows.length - 1].dataset.i + 1 : +rows[at].dataset.i;
-    const ref = at < 0 ? rows[rows.length - 1] : rows[at];
-    line.style.top = `${(at < 0 ? ref.offsetTop + ref.offsetHeight : ref.offsetTop) - 1}px`;
-    group = groupAt(to, x);
-    line.style.left = group ? '22px' : '0';
-    line.hidden = !allowed(to) || (to === k || to === k + 1) && !changes(to, group);   // where it is already (and in the same group)
-  };
-  const scroll = setInterval(() => {
-    const b = list.getBoundingClientRect();
-    const by = y < b.top + 24 ? -12 : y > b.bottom - 24 ? 12 : 0;
-    if (by) { list.scrollTop += by; place(); }
-  }, 40);
   // A column dragged onto another set at the left (`ontoSet`): that set lit, no line; let go there, copied into it.
   let onto = null;
   const over = m => {
@@ -178,33 +157,12 @@ function dragRow(e, list, k, moved, groupAt = () => null, still = () => {}, onto
     for (const r of manageEl.querySelectorAll('.cs-setrow')) r.classList.toggle('cs-drop', r === onto);
     return !!onto;
   };
-  let dragged = false;   // moved at all (a few px): else a click
-  const move = m => {
-    (y = m.clientY, x = m.clientX);
-    if (Math.abs(m.clientY - e.clientY) > 4 || Math.abs(m.clientX - e.clientX) > 4) dragged = true;
-    if (!dragged) return;
-    if (over(m)) line.hidden = true; else place();
-  };
-  const up = m => {
-    removeEventListener('mousemove', move);
-    removeEventListener('mouseup', up);
-    clearInterval(scroll);
-    line.remove();
-    row.classList.remove('dragging');
-    if (!dragged) return still();
-    if (over(m)) {
-      onto.classList.remove('cs-drop');
-      return ontoSet(onto.dataset.name);
-    }
-    (y = m.clientY, x = m.clientX);
-    place();
-    if (!allowed(to)) still();
-    else if (to !== k && to !== k + 1) moved(k, to > k ? to - 1 : to, group);
-    else if (changes(to, group)) moved(k, k, group);   // where it was, but into or out of a group
-    else still();   // let go where it was: a click
-  };
-  addEventListener('mousemove', move);
-  addEventListener('mouseup', up);
+  const unlit = () => { for (const r of manageEl.querySelectorAll('.cs-setrow')) r.classList.remove('cs-drop'); };
+  dragRows(e, list, k, moved, {
+    groupAt, changes, allowed, over,
+    still: () => { unlit(); still(); },
+    onto: () => { const name = onto.dataset.name; unlit(); ontoSet(name); },
+  });
 }
 const moveIn = (list, from, to) => list.splice(to, 0, ...list.splice(from, 1));
 
@@ -621,7 +579,7 @@ function columnRow(set, sort, col, k, list, clashes = new Map()) {
   body.append(first, second);
   // What comes before a column (plan 55 3.4; plan 59): in a group after another column, Between: Space (a width) or Text,
   // and its colour; with nothing to its left (in no group, first in its group, a group), Before: None, Space or Text,
-  // its lead, plain or as this column. In a box headed by the choice, as plan 51's. Tree has none.
+  // its lead, plain or as this column. Its fields under the choice in a tree (plan 51 3.2). Tree has none.
   const lead = !member || firstInGroup || group;
   if (!tree) {
     const kind = select([...(lead ? [['none', 'None']] : []), ['space', 'Space'], ['text', 'Text']],
@@ -650,12 +608,12 @@ function columnRow(set, sort, col, k, list, clashes = new Map()) {
     const fields = Object.assign(document.createElement('div'), { className: 'cs-line' });
     fields.append(value, ...(col.between === 'text' ? [] : [Object.assign(document.createElement('span'), { className: 'cs-unit', textContent: 'em', title: EmTip })]),
       Object.assign(document.createElement('span'), { className: 'cs-caption', textContent: 'colour' }), colour);
-    // None: on the second line, as Show when's Always; else a box with its fields.
+    // None: on the second line, as Show when's Always; else the choice with its fields under it, in a tree.
     if (lead && !col.between) second.append(choiceGroup('Before', kind, null));
     else body.append(choiceGroup(lead ? 'Before' : 'Between', kind, [fields]));
   }
   if (tree) return row;   // no Show when: a tree always shows it
-  // Show when: Always on the second line; Filter, a box under the column headed by the same choice.
+  // Show when: Always on the second line; Filter, the choice with the filter under it, in a tree (plan 51 3.2).
   const when = select([['always', 'Always'], ['filter', 'Filter']], col.showWhen ? 'filter' : 'always', v => {
     refocus = document.activeElement === when;
     const key = boxKey(col.id);

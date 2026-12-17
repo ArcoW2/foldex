@@ -111,7 +111,9 @@ function drawLineEditor(box, line, empty, at = 0) {
   else if (f.slow) rows.push(el('div', { className: 'fl-row fl-warn' }, tortoise(), ' Read per item after the folder is listed: slow in a large folder.'));
   // What the field's value must be, together in a box under the field: its condition, and "or <field> is empty" (an
   // item that could have the field but has no value for it passes too).
-  const cond = el('div', { className: 'fl-cond' }, ...conditionRows(kind, c, line));
+  // The condition and what it needs under it, in a tree (docs/plans/51-PLAN-choice-trees.md 3.5).
+  const [head, ...needs] = conditionRows(kind, c, line);
+  const cond = el('div', { className: 'fl-cond' }, choiceTree(head, needs));
   if (!['has', 'none'].includes(c.op) && kind !== 'holds') cond.append(el('div', { className: 'fl-row' }, el('span', { className: 'cs-caption' }),
     check(`or ${f.title} is empty`, !!line.orEmpty, on => changeLine(l => { l.orEmpty = on; }),
       `An item that could have ${f.title} but has no value for it passes too`)));

@@ -243,12 +243,15 @@ function dragManageRow(e, from) {
   const up = () => {
     removeEventListener('mousemove', move);
     removeEventListener('mouseup', up);
+    stopEscape();
     box.classList.remove('bm-dragging');
     if (!drop) return drawBookmarkManage();
     moveBookmarkTo(moving.id, drop.group, quick, drop.at);
     bmManage.at = Math.max(0, manageRows().findIndex(r => r.b.id === moving.id));
     drawBookmarkManage();
   };
+  // Escape: where it was (dragrows.js, docs/plans/51-PLAN-choice-trees.md 3.11).
+  const stopEscape = dragEscape(() => { drop = null; up(); });
   addEventListener('mousemove', move);
   addEventListener('mouseup', up);
 }
