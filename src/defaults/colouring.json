@@ -28,8 +28,7 @@
               "folders": true,
               "join": "and",
               "not": false,
-              "open": 0,
-              "orEmpty": false
+              "open": 0
             }
           ],
           "text": {
@@ -56,8 +55,7 @@
               "folders": true,
               "join": "and",
               "not": false,
-              "open": 0,
-              "orEmpty": false
+              "open": 0
             }
           ],
           "text": {
@@ -85,8 +83,7 @@
               "folders": true,
               "join": "and",
               "not": false,
-              "open": 0,
-              "orEmpty": false
+              "open": 0
             }
           ],
           "text": {
@@ -148,8 +145,7 @@
               "folders": true,
               "join": "or",
               "not": false,
-              "open": 0,
-              "orEmpty": false
+              "open": 0
             }
           ],
           "text": {
@@ -196,8 +192,7 @@
               "folders": true,
               "join": "and",
               "not": false,
-              "open": 0,
-              "orEmpty": false
+              "open": 0
             }
           ],
           "text": {
@@ -219,8 +214,7 @@
               "folders": true,
               "join": "and",
               "not": false,
-              "open": 0,
-              "orEmpty": false
+              "open": 0
             }
           ],
           "text": {

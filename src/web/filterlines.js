@@ -109,15 +109,10 @@ function drawLineEditor(box, line, empty, at = 0) {
     rows.push(el('div', { className: 'fl-row fl-warn' }, tortoise(), ' Every file it is tested on is opened and read: it can be very slow, '
       + 'in a large folder, on a share, and most of all with All files.'));
   else if (f.slow) rows.push(el('div', { className: 'fl-row fl-warn' }, tortoise(), ' Read per item after the folder is listed: slow in a large folder.'));
-  // What the field's value must be, together in a box under the field: its condition, and "or <field> is empty" (an
-  // item that could have the field but has no value for it passes too).
-  // The condition and what it needs under it, in a tree (docs/plans/51-PLAN-choice-trees.md 3.5).
+  // What the field's value must be: its condition and what it needs under it, in a tree (docs/plans/51-PLAN-choice-trees.md
+  // 3.5). An item without a value passes by "has no value", on a line of its own (Or).
   const [head, ...needs] = conditionRows(kind, c, line);
-  const cond = el('div', { className: 'fl-cond' }, choiceTree(head, needs));
-  if (!['has', 'none'].includes(c.op) && kind !== 'holds') cond.append(el('div', { className: 'fl-row' }, el('span', { className: 'cs-caption' }),
-    check(`or ${f.title} is empty`, !!line.orEmpty, on => changeLine(l => { l.orEmpty = on; }),
-      `An item that could have ${f.title} but has no value for it passes too`)));
-  rows.push(cond);
+  rows.push(el('div', { className: 'fl-cond' }, choiceTree(head, needs)));
   // A folder that passes with what it holds: for the fields the folders above an item are known by (filters.js).
   if (InsideFields.has(line.field))
     rows.push(el('div', { className: 'fl-row' }, check('Folders that pass, with what they hold', !!line.inside, on => changeLine(l => {
@@ -155,7 +150,7 @@ function fieldPicker(line) {
     list.hidden = true;
     if (x.id === line.field) return;
     const kind = x.kind;
-    changeLine(l => { l.field = x.id; l.cond = defaultCond(kind); if (kind === 'flag') l.orEmpty = false; });
+    changeLine(l => { l.field = x.id; l.cond = defaultCond(kind); });
   };
   input.addEventListener('focus', () => { input.select(); delete input.dataset.typed; fill(); });
   input.addEventListener('input', () => { input.dataset.typed = '1'; fill(); });

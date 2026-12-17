@@ -57,7 +57,12 @@ static partial class ColouringFile
 
     static JsonNode? Read(string path)
     {
-        try { return JsonNode.Parse(File.ReadAllText(path), documentOptions: Options); }
+        try
+        {
+            var node = JsonNode.Parse(File.ReadAllText(path), documentOptions: Options);
+            FilterLines.WithoutOrEmpty(node);   // a line's "or ... is empty" as two lines (FilterLines.cs)
+            return node;
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
     }
 

@@ -48,6 +48,7 @@ sealed class ProjectStore
         JsonObject? root = null;
         try { root = JsonNode.Parse(File.ReadAllText(path)) as JsonObject; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
+        FilterLines.WithoutOrEmpty(root);   // the panes' filters: "or ... is empty" as two lines (FilterLines.cs)
         if (root is null)
         {
             if (legacyLayout is not null)

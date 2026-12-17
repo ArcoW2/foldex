@@ -6,7 +6,7 @@
 //
 // A set: { name (when kept), temp (the temporary filter: true), lines: [line], off (switched off in its pane) }.
 // A line: { join: 'and' | 'or' (the first line's is not used), open, close (brackets before and after it, counts),
-//   not, folders, files (checks), field (a column's id), cond, orEmpty, inside (a folder that passes passes with what it
+//   not, folders, files (checks), field (a column's id), cond, inside (a folder that passes passes with what it
 //   holds, as deep as it goes: an item passes the line when a folder it is in passes; only for the fields a folder
 //   above an item is known by from the item's path, InsideFields) }.
 // A cond by the field's kind (filterKind):
@@ -123,7 +123,7 @@ function filterKind(id, columnKind) {
 
 // A new line: And, files and folders, the name matching wildcards (none yet).
 const newFilterLine = (join = 'and') => ({ join, open: 0, close: 0, not: false, folders: true, files: true, field: 'name',
-  cond: { op: 'wild', text: '' }, orEmpty: false });
+  cond: { op: 'wild', text: '' } });
 // The set of a filter of before plan 32 (wildcards for files, every folder shown): "Folders" Or "Files, Name matches"
 // them.
 const filterOfPattern = pattern => ({ lines: [{ ...newFilterLine(), files: false, cond: { op: 'has' } },
@@ -257,7 +257,7 @@ function filterLine(line, x, kindOf, now) {
   let pass;
   if (c.op === 'has') pass = v != null;
   else if (c.op === 'none') pass = v == null;
-  else if (v == null) pass = !!line.orEmpty;
+  else if (v == null) pass = false;   // no value: only "has no value" passes it (a line's "or empty" is two lines now, FilterLines.cs)
   else pass = filterCond(kind, c, v, now);
   return line.not ? !pass : pass;
 }
@@ -493,7 +493,7 @@ function filterLineText(line, titleOf) {
     : c.op === 'range' ? [f, c.from != null && c.from !== '' ? `from ${typeof c.from === 'object' ? date(c.from) : c.from}` : '',
       c.to != null && c.to !== '' ? `to ${typeof c.to === 'object' ? date(c.to) : c.to}` : ''].filter(Boolean).join(' ')
     : f;
-  return `${line.not ? 'Not ' : ''}${who}${what}${line.orEmpty && !['has', 'none'].includes(c.op) ? ', or empty' : ''}`
+  return `${line.not ? 'Not ' : ''}${who}${what}`
     + `${filterInside(line) ? ', with what they hold' : ''}`;
 }
 

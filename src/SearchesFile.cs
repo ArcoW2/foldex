@@ -26,6 +26,7 @@ static class SearchesFile
 
     static JsonObject Clean(JsonNode? root)
     {
+        FilterLines.WithoutOrEmpty(root);   // the rules' lines: "or ... is empty" as two lines (FilterLines.cs)
         var clean = new JsonObject
         {
             ["predefined"] = root?["predefined"] is JsonObject p ? p.DeepClone() : new JsonObject(),

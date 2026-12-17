@@ -76,7 +76,12 @@ static class ColumnSetsFile
 
     static JsonNode? Read(string path, JsonArray problems, string source)
     {
-        try { return JsonNode.Parse(File.ReadAllText(path), documentOptions: Options); }
+        try
+        {
+            var node = JsonNode.Parse(File.ReadAllText(path), documentOptions: Options);
+            FilterLines.WithoutOrEmpty(node);   // Show when's lines: "or ... is empty" as two lines (FilterLines.cs)
+            return node;
+        }
         catch (JsonException ex)
         {
             problems.Add($"{source}: {ex.Message}");

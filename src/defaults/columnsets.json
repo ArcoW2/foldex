@@ -42,7 +42,7 @@
     { "name": "Source control", "columns": [
       { "id": "name", "width": 22 },
       { "id": "scm", "width": 3, "showWhen": [ { "join": "and", "open": 0, "close": 0, "not": false, "folders": true, "files": true,
-        "field": "scmSystem", "cond": { "op": "has" }, "orEmpty": false } ] },
+        "field": "scmSystem", "cond": { "op": "has" } } ] },
       { "id": "modified", "width": 12 } ] }
   ]
 }

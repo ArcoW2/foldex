@@ -40,6 +40,32 @@ public class FiltersTests
 
     static string Shown(string lines) => Run($"shown({{ lines: [{lines}] }})").GetRawText();
 
+    // A line's "or ... is empty" (orEmpty) gone (FilterLines.cs): read as the line Or "has no value" in brackets; with
+    // Not, Not the line And "has a value". The same items pass as the line did: Ext is txt or empty passed notes.txt and
+    // what has no extension; with Not, the files with another one. A folder has no extension to test: the line left out,
+    // so it passes (src, C:) either way, as before. After an And line, the brackets keep it.
+    [Fact]
+    public void ALinesOrEmptyIsTwoLinesThatPassTheSame()
+    {
+        static string Converted(bool not)
+        {
+            var lines = System.Text.Json.Nodes.JsonNode.Parse($$"""
+                [ { "join": "and", "open": 0, "close": 0, "not": false, "folders": true, "files": true, "field": "name", "cond": { "op": "wild", "text": "*" } },
+                  { "join": "and", "open": 0, "close": 0, "not": {{(not ? "true" : "false")}}, "folders": true, "files": true, "field": "ext",
+                    "cond": { "op": "is", "text": "txt" }, "orEmpty": true } ]
+                """)!;
+            Assert.True(FilterLines.WithoutOrEmpty(lines));
+            Assert.DoesNotContain("orEmpty", lines.ToJsonString());
+            return lines.ToJsonString();
+        }
+        Assert.Equal("""["src","notes.txt","C:"]""", Shown(Converted(false)[1..^1]));
+        Assert.Equal("""["src","beach.jpg","old.jpg","x.tmp","C:"]""", Shown(Converted(true)[1..^1]));
+        // Off, or on a line that tests "has" or "has no value": only the key goes.
+        var off = System.Text.Json.Nodes.JsonNode.Parse("""[ { "field": "ext", "cond": { "op": "is", "text": "txt" }, "orEmpty": false } ]""")!;
+        Assert.True(FilterLines.WithoutOrEmpty(off));
+        Assert.Equal("""[{"field":"ext","cond":{"op":"is","text":"txt"}}]""", off.ToJsonString());
+    }
+
     [Fact]
     public void TextByWildcardsRegexContainsAndIs()
     {
@@ -112,12 +138,12 @@ public class FiltersTests
             """).GetRawText());
     }
 
-    // A photo without a date taken: only with "or empty", or "has no value"; GPS: has a value.
+    // A photo without a date taken: only with "has no value" (on a line of its own, Or, in brackets); GPS: has a value.
     [Fact]
     public void EmptyValuesOrEmptyAndHasAValue()
     {
         Assert.Equal("""["src","beach.jpg"]""", Shown("L({ field: 'System.Photo.DateTaken', cond: { op: 'range', from: { abs: '2025-01-01' } } })").Replace(",\"C:\"", ""));
-        Assert.Equal("""["src","beach.jpg","old.jpg","C:"]""", Shown("L({ field: 'System.Photo.DateTaken', cond: { op: 'range', from: { abs: '2025-01-01' } }, orEmpty: true }), L({ field: 'ext', cond: { op: 'wild', text: 'jpg' } })"));
+        Assert.Equal("""["src","beach.jpg","old.jpg","C:"]""", Shown("L({ field: 'System.Photo.DateTaken', cond: { op: 'range', from: { abs: '2025-01-01' } }, open: 1 }), L({ field: 'System.Photo.DateTaken', cond: { op: 'none' }, close: 1 }, 'or'), L({ field: 'ext', cond: { op: 'wild', text: 'jpg' } })"));
         Assert.Equal("""["src","beach.jpg","C:"]""", Shown("L({ field: 'gps', cond: { op: 'has' } })"));
         Assert.Equal("""["src","old.jpg","C:"]""", Shown("L({ field: 'gps', cond: { op: 'none' } })"));
     }

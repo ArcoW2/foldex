@@ -27,6 +27,7 @@ static class FiltersFile
 
     internal static JsonObject Clean(JsonNode? root)
     {
+        FilterLines.WithoutOrEmpty(root);   // a line's "or ... is empty" as two lines (FilterLines.cs)
         var sets = new JsonArray();
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var s in root?["sets"] as JsonArray ?? [])
