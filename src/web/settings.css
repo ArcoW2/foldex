@@ -53,6 +53,11 @@
   border-left: 3px solid transparent;
 }
 
+/* A row that does not match the search: display above would show it anyway. */
+.st-row[hidden] {
+  display: none;
+}
+
 .st-row:hover {
   background: var(--hover);
 }
