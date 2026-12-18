@@ -48,7 +48,10 @@ static class MacrosFile
                 if (n is not JsonObject o) continue;
                 if (Text(o, "folder") is { } folder)
                 {
-                    kept.Add(new JsonObject { ["id"] = Id(o), ["folder"] = folder.Trim(), ["items"] = Items(o["items"]) });
+                    var f = new JsonObject { ["id"] = Id(o), ["folder"] = folder.Trim() };
+                    if (Hidden(o)) f["hidden"] = true;
+                    f["items"] = Items(o["items"]);
+                    kept.Add(f);
                     continue;
                 }
                 if (o["name"] is null && o["text"] is null) continue;   // neither a folder nor a macro
@@ -58,6 +61,7 @@ static class MacrosFile
                     if (Text(o, k) is { } key && KeysFile.Normalize(key) is string normal) m[k] = normal;
                 // Administrator rights (docs/plans/executed/39-PLAN-elevated-macros.md 3.1); anything else counts as step.
                 if (Text(o, "elevation") is "step" or "start" or "never") m["elevation"] = o["elevation"]!.GetValue<string>();
+                if (Hidden(o)) m["hidden"] = true;
                 m["text"] = o["text"]?.GetValueKind() == JsonValueKind.String ? o["text"]!.GetValue<string>() : "";
                 kept.Add(m);
             }
@@ -65,6 +69,10 @@ static class MacrosFile
         }
         return Items(list);
     }
+
+    // Not shown in the list (Manage macros' Shown box): left out of the Macros menu only, a folder with what it holds;
+    // absent when shown.
+    static bool Hidden(JsonObject o) => o["hidden"]?.GetValueKind() == JsonValueKind.True;
 
     static string? Text(JsonObject o, string key) =>
         o[key]?.GetValueKind() == JsonValueKind.String && o[key]!.GetValue<string>() is { Length: > 0 } s ? s : null;

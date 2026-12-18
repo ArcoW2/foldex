@@ -314,7 +314,7 @@ sealed class AppHost
     public JsonObject BookmarksJson()
     {
         var paths = new JsonObject();
-        foreach (var f in Bookmarks.All(bookmarks).Where(b => !b.IsGroup).Select(b => b.Location).Where(f => f.StartsWith("shell:", StringComparison.OrdinalIgnoreCase)).Distinct())
+        foreach (var f in Bookmarks.All(bookmarks).Where(b => b.IsPlace).Select(b => b.Location).Where(f => f.StartsWith("shell:", StringComparison.OrdinalIgnoreCase)).Distinct())
             paths[f] = Bookmarks.Resolve(f);
         return new()
         {
@@ -782,6 +782,7 @@ sealed class AppHost
                 ["open"] = p.Windows.Any(w => open.Contains(w.Key)),
                 ["used"] = p.Used == DateTime.MinValue ? null : p.Used.ToString("o"),
                 ["created"] = p.Created?.ToString("o"),
+                ["hidden"] = p.Hidden,   // not shown in the list: the menus leave it out (projectmenu.js), Manage dims it
                 ["panes"] = new JsonArray(panes.Select(t => (JsonNode?)new JsonObject
                 {
                     ["depth"] = t.Depth, ["id"] = t.Id, ["name"] = t.Name,
@@ -823,6 +824,9 @@ sealed class AppHost
             case "clone":   // a copy of its windows, closed
                 if (projects.Get(Id()) is { } source) projects.Clone(source, Name());
                 break;
+            case "hidden":   // Shown in the list switched (Manage projects): the menus and the tray only
+                if (projects.Get(Id()) is { } toggled) toggled.Hidden = !toggled.Hidden;
+                break;
         }
         ProjectsChanged();
     }
@@ -833,11 +837,11 @@ sealed class AppHost
     public MainForm? LastActive => recent.FirstOrDefault(w => !w.IsDisposed);
 
     /// <summary>The tray's projects of this profile (plan 49 3.3): the ones closed last, not open, newest first: { id,
-    /// display }.</summary>
+    /// display }. Not one that is not shown in the list (Manage projects' Shown box).</summary>
     public JsonArray RecentProjects(int count = 5)
     {
         var open = windows.Select(w => w.Key).ToHashSet();
-        return new JsonArray([.. projects.Projects.Where(p => p.Used != DateTime.MinValue && !p.Windows.Any(w => open.Contains(w.Key)))
+        return new JsonArray([.. projects.Projects.Where(p => !p.Hidden && p.Used != DateTime.MinValue && !p.Windows.Any(w => open.Contains(w.Key)))
             .OrderByDescending(p => p.Used).Take(count)
             .Select(p => (JsonNode)new JsonObject { ["id"] = p.Id, ["display"] = ProjectStore.Display(p) })]);
     }
@@ -891,6 +895,7 @@ sealed class AppHost
     {
         ["number"] = p.Number, ["name"] = p.Name, ["isDefault"] = p.Number == ProfileStore.Default, ["current"] = p.Number == Profile,
         ["open"] = Process.Get(p.Number) is not null || ProfileProcesses.OldRunning(p.Number), ["locked"] = p.Locked, ["neverOpen"] = p.NeverOpen,
+        ["hidden"] = p.Hidden,   // not shown in the list: the menus leave it out (projectmenu.js), Manage dims it
         ["created"] = p.Created.ToString("o"), ["opened"] = p.Opened?.ToString("o"),
     }).ToArray());
 
@@ -937,6 +942,9 @@ sealed class AppHost
                 break;
             case "neverOpen":
                 ProfileStore.Change(ProfilesPath, s => { if (s.Get(number) is { } r) r.NeverOpen = !r.NeverOpen; });
+                break;
+            case "hidden":   // Shown in the list switched: the menus only; no password asked, nothing of the profile changes
+                ProfileStore.Change(ProfilesPath, s => { if (s.Get(number) is { } r) r.Hidden = !r.Hidden; });
                 break;
             case "close":
                 Process.Get(number)?.CloseProfile();

@@ -1,7 +1,7 @@
 'use strict';
 // The Manage profiles pane's page (profiles.html), docs/plans/executed/41-PLAN-profiles.md 3.5, as Manage projects
 // (projects.js): every profile in one list, Default first, then by name: its name with the lock mark, open or closed,
-// never open by itself, created and last opened. The buttons and a row's context menu are the Profiles menu's commands
+// never open by itself, created and last opened; first, whether it is shown in the list (the Profiles menus). The buttons and a row's context menu are the Profiles menu's commands
 // for the row with the focus; the host does the work and asks the passwords (AppHost.ProfileCommand, ProfileUnlock).
 // Profiles open and close in their own processes, which tell nobody: the list is read again every few seconds.
 // Never open by itself is a checkbox in its row. Keys: Up / Down / Home / End move, Enter opens, F2 renames, Space
@@ -42,10 +42,13 @@ const LOCK = '<svg viewBox="0 0 16 16" class="lock-mark"><rect x="3" y="7" width
   + '<path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
 
 function rowHtml(p) {
-  const cls = ['pv-row', 'pv-grid', 'pf-grid', view.focus === p.number && 'pv-focus'].filter(Boolean).join(' ');
+  const cls = ['pv-row', 'pv-grid', 'pf-grid', view.focus === p.number && 'pv-focus', p.hidden && 'cs-hidden'].filter(Boolean).join(' ');
   const state = p.current ? 'this window' : p.open ? 'open' : 'closed';
   return `<div class="${cls}" data-number="${p.number}">` +
-    `<span class="pv-name pf-name" title="${escapeHtml(p.name)}${p.locked ? ' (it has a password)' : ''}">${escapeHtml(p.name)}${p.locked ? LOCK : ''}</span>` +
+    // Shown in the list (as pane.js shownBox, drawn here): off, the profile is left out of the Profiles menus only.
+    `<span class="pf-shown"><input type="checkbox" class="pf-shown-box" tabindex="-1"${p.hidden ? '' : ' checked'}${view.busy ? ' disabled' : ''} ` +
+    `title="${escapeHtml(ShownInListTitle)}"></span>` +
+    `<span class="pv-name pf-name cs-name" title="${escapeHtml(p.name)}${p.locked ? ' (it has a password)' : ''}">${escapeHtml(p.name)}${p.locked ? LOCK : ''}</span>` +
     `<span class="pv-state${p.open ? ' pv-open-now' : ''}">${state}</span>` +
     `<span class="pf-never"><input type="checkbox" class="pf-never-box" tabindex="-1"${p.neverOpen ? ' checked' : ''}${view.busy ? ' disabled' : ''} ` +
     `title="Never open by itself: at start it does not come back; it opens only when chosen"></span>` +
@@ -99,6 +102,7 @@ const COMMANDS = {
   password: then('password'),
   removePassword: then('removePassword'),
   neverOpen: then('neverOpen'),
+  hidden: p => busy(() => command(p, 'hidden')),   // Shown in the list switched: no password, nothing of it changes
   close: p => busy(() => command(p, 'close')),
   delete: p => busy(() => command(p, 'delete')),
 };
@@ -118,6 +122,7 @@ function menuItems(p) {
       ? [{ label: 'Change password...', run: go('password') }, { label: 'Remove password', run: go('removePassword') }]
       : [{ label: 'Set password...', run: go('password') }]),
     { label: 'Never open by itself', checked: p.neverOpen, run: go('neverOpen') },
+    { label: 'Shown in the list', checked: !p.hidden, run: go('hidden') },
     ...(p.open ? [{ label: 'Close', run: go('close') }] : []),
     ...(p.isDefault ? [] : ['-', { label: 'Delete...', run: go('delete') }]),
   ];
@@ -131,11 +136,13 @@ view.el.addEventListener('mousedown', e => {
   view.focus = +row.dataset.number;
   // Its Never open by itself box: switched for that row (its password first when it is closed and has one).
   if (e.button === 0 && e.target.closest('.pf-never-box')) { e.preventDefault(); return run('neverOpen'); }
+  // Its Shown in the list box: switched for that row.
+  if (e.button === 0 && e.target.closest('.pf-shown-box')) { e.preventDefault(); return run('hidden'); }
   draw();
 });
-view.el.addEventListener('dblclick', e => { if (rowOf(e) && !e.target.closest('.pf-never-box')) run('open'); });
-// The box is drawn again from the list once switched, not by the click.
-view.el.addEventListener('click', e => { if (e.target.closest('.pf-never-box')) e.preventDefault(); });
+view.el.addEventListener('dblclick', e => { if (rowOf(e) && !e.target.closest('.pf-never-box, .pf-shown-box')) run('open'); });
+// The boxes are drawn again from the list once switched, not by the click.
+view.el.addEventListener('click', e => { if (e.target.closest('.pf-never-box, .pf-shown-box')) e.preventDefault(); });
 view.el.addEventListener('contextmenu', e => {
   const row = rowOf(e);
   if (!row) return;

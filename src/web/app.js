@@ -532,7 +532,9 @@ function colourPlace(el, parts, col) {
 
 // The sets came or changed: every pane drawn again; a pane using a set that is gone uses none.
 function colouringCame(m) {
+  const hidden = m?.hidden?.slice();               // set names (not shown in the list): a set named git stays git
   colouringSets = gitToScm(m ?? colouringSets);   // the column Git status by its old id (plan 50 3.5)
+  if (hidden) colouringSets.hidden = hidden;
   colouringSets.sets ??= [];
   colouringVersion++;
   if (!PanePage) for (const pane of layout.panes.values()) if (pane.colouring && !colouringNamed(pane.colouring)) delete pane.colouring;
@@ -4277,7 +4279,8 @@ function paneMenu(id) {
         { label: 'None', checked: !paneFilterSet(id), run: () => setPaneFilter(id, null) },
         ...(filterSets.temp?.lines?.length ? [{ label: '(temp)', checked: !!paneFilterSet(id)?.temp,
           run: () => setPaneFilter(id, { temp: true, lines: filterSets.temp.lines }) }] : []),
-        ...filterSets.sets.map(s => ({ label: s.name, key: s.key ?? '', checked: paneFilterSet(id)?.name === s.name,
+        // As the ribbon's Filters (actions.js filtersMenu): a set not shown in the list left out.
+        ...filterSets.sets.filter(s => !s.hidden).map(s => ({ label: s.name, key: s.key ?? '', checked: paneFilterSet(id)?.name === s.name,
           run: () => setPaneFilter(id, { name: s.name, lines: s.lines }) })),
         '-', { label: 'Manage filters...', run: () => openManageFilters(id) }] },
       // Its colouring set (plan 46 3.5).

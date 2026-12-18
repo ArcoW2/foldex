@@ -59,16 +59,17 @@ function save(tree) {
 
 // ---------- The tree ----------
 
-// The rows shown: { m, depth, parent (a folder's id; null at the top) }, what a closed folder holds left out.
+// The rows shown: { m, depth, parent (a folder's id; null at the top), hidden }, what a closed folder holds left out.
+// hidden: not in the Macros menu, by its own Shown box or in a folder that is not.
 function rows() {
   const out = [];
-  const walk = (list, depth, parent) => {
+  const walk = (list, depth, parent, under) => {
     for (const m of list) {
-      out.push({ m, depth, parent });
-      if (isFolder(m) && !manage.closed.has(m.id)) walk(m.items ?? [], depth + 1, m.id);
+      out.push({ m, depth, parent, hidden: under || !!m.hidden });
+      if (isFolder(m) && !manage.closed.has(m.id)) walk(m.items ?? [], depth + 1, m.id, under || !!m.hidden);
     }
   };
-  walk(macros, 0, null);
+  walk(macros, 0, null, false);
   return out;
 }
 
@@ -135,14 +136,17 @@ function drawTree() {
     manage.wanted = null;
   }
   manage.at = Math.max(0, Math.min(manage.at, list.length - 1));
-  box.replaceChildren(...list.map(({ m, depth }, k) => {
-    const row = el('div', { className: 'cs-row bm-row mc-row' + (k === manage.at ? ' selected' : '') + (isFolder(m) ? ' bm-group' : '') });
+  box.replaceChildren(...list.map(({ m, depth, hidden }, k) => {
+    const row = el('div', { className: 'cs-row bm-row mc-row' + (k === manage.at ? ' selected' : '') + (isFolder(m) ? ' bm-group' : '') + (hidden ? ' cs-hidden' : '') });
     row.dataset.i = k;
     const name = el('span', { className: 'bm-cell bm-name' });
     name.style.paddingLeft = `${4 + depth * 16}px`;
     const handle = el('span', { className: 'bm-handle', title: 'Drag to move it: between rows, or onto a folder' });
     const twisty = el('span', { className: 'bm-twisty' + (isFolder(m) && m.items?.length ? manage.closed.has(m.id) ? ' shut' : ' open' : '') });
-    name.append(handle, twisty, iconOf(m), el('span', { textContent: isFolder(m) ? m.folder : m.name }));
+    // Shown in the list (pane.js shownBox): off, the macro (a folder with what it holds) is left out of the Macros menu;
+    // its keys and F1 keep it.
+    const shown = shownBox(!m.hidden, on => { changeEntry(m.id, x => { if (on) delete x.hidden; else x.hidden = true; }); drawTree(); });
+    name.append(shown, handle, twisty, iconOf(m), el('span', { className: 'cs-name', textContent: isFolder(m) ? m.folder : m.name }));
     const keys = isFolder(m) ? '' : [m.key, m.key2].filter(Boolean).join(', ');
     row.append(name, el('span', { className: 'mc-keys', textContent: keys }));
     return row;

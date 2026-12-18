@@ -197,6 +197,7 @@ function drawSets() {
       managed = s.name;
       chosenColumn = 0;
       drawManage();
+      editBeside(e, '.cs-setname .fl-name');
     });
     rows.push(row);
   });

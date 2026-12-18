@@ -59,6 +59,8 @@ function drawLineRows(list, lines, chosenLine, choose) {
       if (e.target.closest('select, input, button') || k === chosenLine) return;
       choose(k);
     });
+    // A double click on the line (not on one of its fields): the cursor into the line's editor under the list.
+    row.addEventListener('click', e => { if (!e.target.closest('select, input, button')) editBeside(e, '.fl-editor :is(select, input):not([disabled])'); });
     // The first line has no And / Or: a space as wide, so every line's fields start at the same place.
     const join = k ? select([['and', 'And'], ['or', 'Or']], line.join === 'or' ? 'or' : 'and', v => change(s => { s.lines[k].join = v; }), 'How this line joins the ones before')
       : el('span');

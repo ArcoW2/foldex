@@ -71,6 +71,19 @@ public class ProfileStoreTests : IDisposable
         Assert.True(s.Profiles.Single(p => p.Number == 1).Deleted);
     }
 
+    // Shown in the list: a profile left out of the Profiles menus kept as hidden: true through a save and a load; shown,
+    // no mark at all.
+    [Fact]
+    public void AProfileNotShownInTheListKeepsItsMark()
+    {
+        ProfileStore.Change(FilePath, s => { s.Add("Work").Hidden = true; s.Add("Home"); });
+        var s = ProfileStore.Load(FilePath);
+        Assert.Equal((false, true, false), (s.Get(0)!.Hidden, s.Find("Work")!.Hidden, s.Find("Home")!.Hidden));
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(File.ReadAllText(FilePath), "\"hidden\""));
+        ProfileStore.Change(FilePath, s => s.Find("Work")!.Hidden = false);
+        Assert.DoesNotContain("\"hidden\"", File.ReadAllText(FilePath));
+    }
+
     [Fact]
     public void FoundByNumberOrByName()
     {

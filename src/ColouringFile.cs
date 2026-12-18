@@ -10,7 +10,8 @@ namespace Foldex;
 /// { named } (one of the theme's colours, ThemeColours, or a Contrast colour, ThemeFile.ContrastNames; a { slot } kept
 /// before is the Contrast colour of that place) or { colour: "#rrggbb" }, with an intensity 0 to 100;
 /// bold and italic true, false or absent (unset); lines in the filter set format (web/filters.js), kept as they come.
-/// And the set new panes get (default: a set's name, or null). The one in defaults is shipped: its sets always there,
+/// And the set new panes get (default: a set's name, or null), and the sets left out of the drop-down and the menus
+/// (hidden: their names, shipped and own; absent when none). The one in defaults is shipped: its sets always there,
 /// read-only, new with every version; a colouring.json in the data folder holds your own sets beside them and the
 /// default, written by Foldex through a temporary file. A file that cannot be read holds none; anything not right in
 /// it is left out.
@@ -52,7 +53,9 @@ static partial class ColouringFile
             mine["sets"]!.AsArray().Remove(set);
             sets.Add(set);
         }
-        return new JsonObject { ["sets"] = sets, ["default"] = mine["default"]?.DeepClone() };
+        var all = new JsonObject { ["sets"] = sets, ["default"] = mine["default"]?.DeepClone() };
+        if (mine["hidden"] is JsonArray hidden) all["hidden"] = hidden.DeepClone();   // yours, for shipped sets too
+        return all;
     }
 
     static JsonNode? Read(string path)
@@ -83,7 +86,16 @@ static partial class ColouringFile
         }
         var chosen = Text(root?["default"]);
         var known = new HashSet<string>(names.Concat(others ?? []), StringComparer.OrdinalIgnoreCase);
-        return new JsonObject { ["sets"] = sets, ["default"] = chosen is not null && known.Contains(chosen) ? chosen : null };
+        var clean = new JsonObject { ["sets"] = sets, ["default"] = chosen is not null && known.Contains(chosen) ? chosen : null };
+        // The sets not shown in the list (Manage colouring's Shown box: left out of the drop-down and the menus only), by
+        // name: a shipped set is not saved, so it cannot carry a mark of its own; one list for shipped and own sets alike.
+        // A name of no set is left out; absent when none.
+        // Each as its set has it (the page compares names as they are).
+        var byName = names.Concat(others ?? []).GroupBy(n => n, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        var hidden = (root?["hidden"] as JsonArray ?? []).Select(Text).OfType<string>().Select(n => byName.GetValueOrDefault(n.Trim()))
+            .OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (hidden.Count > 0) clean["hidden"] = new JsonArray([.. hidden.Select(n => (JsonNode)n)]);
+        return clean;
     }
 
     static string? Text(JsonNode? n) => n?.GetValueKind() == JsonValueKind.String ? n.GetValue<string>() : null;
@@ -139,6 +151,7 @@ static partial class ColouringFile
         {
             ["sets"] = new JsonArray([.. (colouring["sets"] as JsonArray ?? []).Where(s => s?["shipped"]?.GetValueKind() != JsonValueKind.True).Select(s => s!.DeepClone())]),
             ["default"] = colouring["default"]?.DeepClone(),
+            ["hidden"] = colouring["hidden"]?.DeepClone(),   // shipped sets' names too (Clean)
         };
         var clean = Clean(own, shippedNames);
         var path = Path.Combine(dataDir, Name);

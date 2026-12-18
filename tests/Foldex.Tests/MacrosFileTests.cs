@@ -46,6 +46,22 @@ public class MacrosFileTests : IDisposable
         Assert.Equal("", second["text"]!.GetValue<string>());
     }
 
+    // Shown in the list: a macro or folder left out of the Macros menu kept as hidden: true through a save and a load;
+    // shown (hidden false, or not there): no mark at all.
+    [Fact]
+    public void AMacroOrFolderNotShownInTheListKeepsItsMark()
+    {
+        MacrosFile.Save(dir, JsonNode.Parse("""
+            [ { "id": "f1", "folder": "Tools", "hidden": true, "items": [ { "id": "a1", "name": "One", "text": "", "hidden": true } ] },
+              { "id": "a2", "name": "Two", "text": "", "hidden": false } ]
+            """));
+        var read = MacrosFile.Load(dir);
+        Assert.True(read[0]!["hidden"]!.GetValue<bool>());
+        Assert.True(read[0]!["items"]![0]!["hidden"]!.GetValue<bool>());
+        Assert.Null(read[1]!["hidden"]);
+        Assert.DoesNotContain("false", File.ReadAllText(Path.Combine(dir, "macros", "macros.json")));
+    }
+
     [Fact]
     public void AFileThatCannotBeReadCountsAsEmptyAndStaysAsItIs()
     {

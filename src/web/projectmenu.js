@@ -45,7 +45,9 @@ function projectMenuItems(list) {
       ],
     };
   };
-  // As LexPen's: Manage, New, Rename, then the projects.
+  // As LexPen's: Manage, New, Rename, then the projects; one not shown in the list (Manage projects' Shown box) left out
+  // here only (the ribbon's list and the bottom bar's menu both come here).
+  const shown = list.filter(p => !p.hidden);
   return [
     { label: 'Manage projects...', run: () => openOnePane('projects') },
     { label: 'New project...', run: async () => {
@@ -53,8 +55,8 @@ function projectMenuItems(list) {
       if (name !== null) projectCommand('new', { name });
     } },
     { label: 'Rename this project...', enabled: !!mine, run: renameProject },
-    '-',
-    ...list.map(projectItem),
+    ...(shown.length ? ['-'] : []),
+    ...shown.map(projectItem),
   ];
 }
 
@@ -157,17 +159,21 @@ function profileCommands(p) {
       ? [{ id: 'password', label: 'Change password...', run: then('password') }, { id: 'removePassword', label: 'Remove password', run: then('removePassword') }]
       : [{ id: 'password', label: 'Set password...', run: then('password') }]),
     { id: 'neverOpen', label: 'Never open by itself', checked: p.neverOpen, run: then('neverOpen') },
+    // Manage profiles' Shown box: off, the profile is left out of the Profiles menus (no password: nothing of it changes).
+    { id: 'hidden', label: 'Shown in the list', checked: !p.hidden, run: () => profileCommand(p, 'hidden') },
     ...(p.open ? [{ id: 'close', label: 'Close', run: () => profileCommand(p, 'close') }] : []),
     ...(p.isDefault ? [] : ['-', { id: 'delete', label: 'Delete...', run: () => profileCommand(p, 'delete') }]),
   ];
 }
 
-// As the Projects menu: Manage first, then the profiles.
+// As the Projects menu: Manage first, then the profiles; one not shown in the list (Manage profiles' Shown box) left
+// out here only.
 function profileMenuItems(list) {
+  const shown = list.filter(p => !p.hidden);
   return [
     { label: 'Manage profiles...', run: () => openOnePane('profiles') },
-    '-',
-    ...list.map(p => ({
+    ...(shown.length ? ['-'] : []),
+    ...shown.map(p => ({
       label: p.name + (p.current ? '  (this window)' : ''), checked: p.open, mark: p.locked ? lockMark() : null,
       items: profileCommands(p),
     })),

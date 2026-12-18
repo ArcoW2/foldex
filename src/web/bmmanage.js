@@ -10,7 +10,8 @@
 // opens and closes (Left, Right, a double click, its expander), what it holds under it. The button To quick access (on
 // Bookmarks) or To bookmarks (on Quick access) opens a menu: Move to takes the selected entry to the other tab, Copy to
 // puts a copy of it there (without its keys: a key opens one entry). New opens a menu: Folder..., Bookmark...; Move to
-// folder... picks the folder it goes in. `at` counts the rows shown.
+// folder... picks the folder it goes in. `at` counts the rows shown. A divider (New > Divider, on Bookmarks only): a row
+// with a line, a line in the Bookmarks menu; nothing to edit, and not for quick access.
 
 let bookmarks = [];
 let bookmarkPaths = {};
@@ -63,16 +64,17 @@ function bookmarkIcon(b) {
   return img;
 }
 
-// The rows shown on the tab: { b, depth, parent } in list order, what a closed folder holds left out.
+// The rows shown on the tab: { b, depth, parent, hidden } in list order, what a closed folder holds left out. hidden:
+// not in the Bookmarks menu, by its own Shown box or in a folder that is not.
 function manageRows() {
   const quick = bmManage.tab === 'quick', rows = [];
-  const walk = (list, depth, parent) => {
+  const walk = (list, depth, parent, under) => {
     for (const b of list) {
-      rows.push({ b, depth, parent });
-      if (isGroup(b) && !bmManage.closed.has(b.id)) walk(b.items ?? [], depth + 1, b.id);
+      rows.push({ b, depth, parent, hidden: under || !!b.hidden });
+      if (isGroup(b) && !bmManage.closed.has(b.id)) walk(b.items ?? [], depth + 1, b.id, under || !!b.hidden);
     }
   };
-  walk(bookmarks.filter(b => !!b.quickAccess === quick), 0, null);
+  walk(bookmarks.filter(b => !!b.quickAccess === quick), 0, null, false);
   return rows;
 }
 
@@ -95,7 +97,7 @@ function buildBookmarkManage() {
       <div class="bm-list" tabindex="0"><div class="bm-head"></div><div class="bm-rows"></div></div>
     </div>
     <div class="ask-buttons">
-      <button data-do="new" class="bm-menu-button" title="A new folder or bookmark, after the selected row">New</button>
+      <button data-do="new" class="bm-menu-button" title="A new folder, bookmark or divider, after the selected row">New</button>
       <button data-do="edit" title="Enter, F2, double click">Edit...</button>
       <button data-do="to" class="bm-menu-button"></button>
       <button data-do="folder" title="Put the selected entry in a folder, or at the top">Move to folder...</button>
@@ -127,17 +129,37 @@ function buildBookmarkManage() {
     cell.append(grip);
     head.append(cell);
   });
+  // A double click: a bookmark edited, a folder opened or closed. Told here from two presses on one row (a press draws
+  // the rows anew, so the browser's dblclick, which wants one element pressed twice, does not come).
+  let lastPress = null;
   list.addEventListener('mousedown', e => {
     const r = e.target.closest('[data-i]');
     if (!r) return;
-    bmManage.at = +r.dataset.i;
+    const k = +r.dataset.i, now = performance.now();
+    const twice = e.button === 0 && lastPress?.k === k && now - lastPress.t < 500;
+    lastPress = twice ? null : { k, t: now };
+    bmManage.at = k;
     if (e.target.closest('.bm-twisty')) return bookmarkManageDo('fold');
+    if (twice) {
+      e.preventDefault();
+      const b = manageRows()[k]?.b;
+      return isDivider(b) ? drawBookmarkManage() : bookmarkManageDo(isGroup(b) ? 'fold' : 'edit');
+    }
     drawBookmarkManage();
-    if (e.button === 0 && e.target.closest('.bm-handle')) dragManageRow(e, +r.dataset.i);
+    if (e.button === 0 && e.target.closest('.bm-handle')) dragManageRow(e, k);
   });
-  list.addEventListener('dblclick', e => {
-    if (!e.target.closest('[data-i]') || e.target.closest('.bm-twisty')) return;
-    bookmarkManageDo(isGroup(manageRows()[bmManage.at]?.b) ? 'fold' : 'edit');
+  list.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    e.stopPropagation();   // not the pane's menu (pane.js)
+    const r = e.target.closest('[data-i]');
+    if (r) {
+      bmManage.at = +r.dataset.i;
+      drawBookmarkManage();
+      return manageContextMenu(e.clientX, e.clientY);
+    }
+    // The menu key (or below the rows): at the selected row.
+    const sel = bmManage.el.querySelector('.bm-row.selected')?.getBoundingClientRect();
+    manageContextMenu(sel ? sel.left + 24 : e.clientX, sel ? sel.bottom : e.clientY);
   });
   for (const bar of el.querySelectorAll('.ask-buttons, .bm-arrows'))
     bar.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b) bookmarkManageDo(b.dataset.do); });
@@ -170,18 +192,22 @@ function drawBookmarkManage() {
   to.title = quick ? 'Move or copy the selected entry to Bookmarks (Space: move)' : 'Move or copy the selected entry to Quick access (Space: move)';
   const box = el.querySelector('.bm-rows');
   bmManage.at = Math.max(0, Math.min(bmManage.at, rows.length - 1));
-  box.replaceChildren(...rows.map(({ b, depth }, k) => {
+  box.replaceChildren(...rows.map(({ b, depth, hidden }, k) => {
     const row = document.createElement('div');
-    row.className = 'bm-row' + (k === bmManage.at ? ' selected' : '') + (!isGroup(b) && bookmarkMissing(b.location) ? ' missing' : '')
-      + (isGroup(b) ? ' bm-group' : '');
+    row.className = 'bm-row' + (k === bmManage.at ? ' selected' : '') + (isPlace(b) && bookmarkMissing(b.location) ? ' missing' : '')
+      + (isGroup(b) ? ' bm-group' : '') + (!quick && hidden ? ' cs-hidden' : '');
     row.dataset.i = k;
     const name = Object.assign(document.createElement('span'), { className: 'bm-cell bm-name' });
     name.style.paddingLeft = `${8 + depth * 16}px`;
     const handle = Object.assign(document.createElement('span'), { className: 'bm-handle', title: 'Drag to move it: between rows, or onto a folder' });
     // A folder's expander; a bookmark keeps the room, so the names line up.
     const twisty = Object.assign(document.createElement('span'), { className: 'bm-twisty' + (isGroup(b) && b.items?.length ? bmManage.closed.has(b.id) ? ' shut' : ' open' : '') });
-    name.append(handle, twisty, bookmarkIcon(b), Object.assign(document.createElement('span'), { textContent: bookmarkName(b) }));
-    const place = isGroup(b) ? '' : folderPath(b.location);
+    // Shown in the list (pane.js shownBox), on the Bookmarks tab only: off, the entry (a folder with what it holds) is
+    // left out of the Bookmarks menu; its keys, F1 and the Quick access area keep it.
+    const shown = quick ? [] : [shownBox(!b.hidden, on => changeBookmark(b.id, x => { if (on) delete x.hidden; else x.hidden = true; }))];
+    name.append(...shown, handle, twisty, ...(isDivider(b) ? [Object.assign(document.createElement('span'), { className: 'bm-divider-line', title: 'Divider' })]
+      : [bookmarkIcon(b), Object.assign(document.createElement('span'), { className: 'cs-name', textContent: bookmarkName(b) })]));
+    const place = isPlace(b) ? folderPath(b.location) : '';
     const where = Object.assign(document.createElement('span'), { className: 'bm-cell bm-where', textContent: place, title: place });
     row.append(name, where);
     return row;
@@ -193,6 +219,8 @@ function drawBookmarkManage() {
   // The arrows: not past the first or last entry of its folder.
   const sel = rows[bmManage.at];
   if (sel) {
+    // A divider: nothing to edit; quick access has none.
+    if (isDivider(sel.b)) for (const b of el.querySelectorAll('[data-do=edit], [data-do=to]')) b.disabled = true;
     const siblings = sel.parent ? bookmarkById(sel.parent).items : bookmarks.filter(b => !!b.quickAccess === quick), k = siblings.indexOf(sel.b);
     el.querySelector('[data-do=up]').disabled = k <= 0;
     el.querySelector('[data-do=down]').disabled = k >= siblings.length - 1;
@@ -256,6 +284,37 @@ function dragManageRow(e, from) {
   addEventListener('mouseup', up);
 }
 
+// New's menu (the button's and the right-click's).
+function newMenuItems() {
+  const quick = bmManage.tab === 'quick';
+  return [
+    { label: quick ? 'Quick access folder...' : 'Folder...', run: () => bookmarkManageDo('newFolder') },
+    { label: quick ? 'Quick access shortcut...' : 'Bookmark...', run: () => bookmarkManageDo('newBookmark') },
+    ...(quick ? [] : ['-', { label: 'Divider', run: () => bookmarkManageDo('newDivider') }]),
+  ];
+}
+
+// To quick access's (To bookmarks') menu.
+const toMenuItems = () => [
+  { label: 'Move to', run: () => bookmarkManageDo('move') },
+  { label: 'Copy to', run: () => bookmarkManageDo('copy') },
+];
+
+// The right-click in the list (or the menu key): the row chosen, then what the buttons below do, as they are now
+// (greyed out as they are); not the pane's menu.
+function manageContextMenu(x, y) {
+  const button = what => bmManage.el.querySelector(`[data-do=${what}]`);
+  const on = what => !button(what).disabled;
+  openMenu(x, y, [
+    { label: 'New', items: newMenuItems() },
+    { label: 'Edit...', enabled: on('edit'), run: () => bookmarkManageDo('edit') },
+    { label: button('to').textContent, enabled: on('to'), items: toMenuItems() },
+    { label: 'Move to folder...', enabled: on('folder'), run: () => bookmarkManageDo('folder') },
+    '-',
+    { label: 'Delete', key: 'Del', enabled: on('delete'), run: () => bookmarkManageDo('delete') },
+  ]);
+}
+
 async function bookmarkManageDo(what) {
   const rows = manageRows(), row = rows[bmManage.at], quick = bmManage.tab === 'quick';
   const focusList = () => bmManage.el.querySelector('.bm-list').focus();
@@ -297,23 +356,20 @@ async function bookmarkManageDo(what) {
       if (row) toWindow({ kind: 'remove', id: row.b.id });
       return;
     case 'to': {
-      if (!row) return;
+      if (!row || isDivider(row.b)) return;
       const r = bmManage.el.querySelector('[data-do=to]').getBoundingClientRect();
-      return openMenu(r.left, r.bottom, [
-        { label: 'Move to', run: () => bookmarkManageDo('move') },
-        { label: 'Copy to', run: () => bookmarkManageDo('copy') },
-      ]);
+      return openMenu(r.left, r.bottom, toMenuItems());
     }
     case 'move':
       // To the other tab: an entry at the top in place (its place in the list kept); one inside a folder to the other
       // tab's top, at the end (plan 27 3.5).
-      if (!row) return;
+      if (!row || isDivider(row.b)) return;
       if (!row.parent) changeBookmark(row.b.id, b => onTab(b, !quick));
       else moveBookmarkTo(row.b.id, null, !quick, Infinity);
       return focusList();
     case 'copy': {
       // A copy on the other tab: beside it in the list (one at the top), else at the other tab's top, at the end.
-      if (!row) return;
+      if (!row || isDivider(row.b)) return;
       const tree = copyBookmarks(), c = onTab(copyOfEntry(row.b), !quick);
       if (!row.parent) {
         const at = locateIn(tree, row.b.id);
@@ -324,13 +380,20 @@ async function bookmarkManageDo(what) {
     }
     case 'new': {
       const r = bmManage.el.querySelector('[data-do=new]').getBoundingClientRect();
-      return openMenu(r.left, r.bottom, [
-        { label: quick ? 'Quick access folder...' : 'Folder...', run: () => toWindow({ kind: 'newFolder', quick, place: place() }) },
-        { label: quick ? 'Quick access shortcut...' : 'Bookmark...', run: () => toWindow({ kind: 'newBookmark', quick, place: place() }) },
-      ]);
+      return openMenu(r.left, r.bottom, newMenuItems());
+    }
+    case 'newFolder': return toWindow({ kind: 'newFolder', quick, place: place() });
+    case 'newBookmark': return toWindow({ kind: 'newBookmark', quick, place: place() });
+    case 'newDivider': {
+      if (quick) return;
+      const tree = copyBookmarks(), p = place(), d = { id: newBookmarkId(), divider: true };
+      putIn(tree, d, p.group, false, p.at);
+      bmManage.wanted = d.id;
+      saveBookmarks(tree);
+      return reselect();
     }
     case 'edit':
-      if (!row) return;
+      if (!row || isDivider(row.b)) return;
       bmManage.wanted = row.b.id;
       return toWindow({ kind: isGroup(row.b) ? 'rename' : 'edit', id: row.b.id });
     case 'folder':
