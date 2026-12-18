@@ -148,6 +148,19 @@ function buildBookmarkManage() {
     drawBookmarkManage();
     if (e.button === 0 && e.target.closest('.bm-handle')) dragManageRow(e, k);
   });
+  list.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    e.stopPropagation();   // not the pane's menu (pane.js)
+    const r = e.target.closest('[data-i]');
+    if (r) {
+      bmManage.at = +r.dataset.i;
+      drawBookmarkManage();
+      return manageContextMenu(e.clientX, e.clientY);
+    }
+    // The menu key (or below the rows): at the selected row.
+    const sel = bmManage.el.querySelector('.bm-row.selected')?.getBoundingClientRect();
+    manageContextMenu(sel ? sel.left + 24 : e.clientX, sel ? sel.bottom : e.clientY);
+  });
   for (const bar of el.querySelectorAll('.ask-buttons, .bm-arrows'))
     bar.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b) bookmarkManageDo(b.dataset.do); });
   // The arrows keep the keyboard in the list.
@@ -271,6 +284,37 @@ function dragManageRow(e, from) {
   addEventListener('mouseup', up);
 }
 
+// New's menu (the button's and the right-click's).
+function newMenuItems() {
+  const quick = bmManage.tab === 'quick';
+  return [
+    { label: quick ? 'Quick access folder...' : 'Folder...', run: () => bookmarkManageDo('newFolder') },
+    { label: quick ? 'Quick access shortcut...' : 'Bookmark...', run: () => bookmarkManageDo('newBookmark') },
+    ...(quick ? [] : ['-', { label: 'Divider', run: () => bookmarkManageDo('newDivider') }]),
+  ];
+}
+
+// To quick access's (To bookmarks') menu.
+const toMenuItems = () => [
+  { label: 'Move to', run: () => bookmarkManageDo('move') },
+  { label: 'Copy to', run: () => bookmarkManageDo('copy') },
+];
+
+// The right-click in the list (or the menu key): the row chosen, then what the buttons below do, as they are now
+// (greyed out as they are); not the pane's menu.
+function manageContextMenu(x, y) {
+  const button = what => bmManage.el.querySelector(`[data-do=${what}]`);
+  const on = what => !button(what).disabled;
+  openMenu(x, y, [
+    { label: 'New', items: newMenuItems() },
+    { label: 'Edit...', enabled: on('edit'), run: () => bookmarkManageDo('edit') },
+    { label: button('to').textContent, enabled: on('to'), items: toMenuItems() },
+    { label: 'Move to folder...', enabled: on('folder'), run: () => bookmarkManageDo('folder') },
+    '-',
+    { label: 'Delete', key: 'Del', enabled: on('delete'), run: () => bookmarkManageDo('delete') },
+  ]);
+}
+
 async function bookmarkManageDo(what) {
   const rows = manageRows(), row = rows[bmManage.at], quick = bmManage.tab === 'quick';
   const focusList = () => bmManage.el.querySelector('.bm-list').focus();
@@ -314,10 +358,7 @@ async function bookmarkManageDo(what) {
     case 'to': {
       if (!row || isDivider(row.b)) return;
       const r = bmManage.el.querySelector('[data-do=to]').getBoundingClientRect();
-      return openMenu(r.left, r.bottom, [
-        { label: 'Move to', run: () => bookmarkManageDo('move') },
-        { label: 'Copy to', run: () => bookmarkManageDo('copy') },
-      ]);
+      return openMenu(r.left, r.bottom, toMenuItems());
     }
     case 'move':
       // To the other tab: an entry at the top in place (its place in the list kept); one inside a folder to the other
@@ -339,17 +380,17 @@ async function bookmarkManageDo(what) {
     }
     case 'new': {
       const r = bmManage.el.querySelector('[data-do=new]').getBoundingClientRect();
-      return openMenu(r.left, r.bottom, [
-        { label: quick ? 'Quick access folder...' : 'Folder...', run: () => toWindow({ kind: 'newFolder', quick, place: place() }) },
-        { label: quick ? 'Quick access shortcut...' : 'Bookmark...', run: () => toWindow({ kind: 'newBookmark', quick, place: place() }) },
-        ...(quick ? [] : ['-', { label: 'Divider', run: () => {
-          const tree = copyBookmarks(), p = place(), d = { id: newBookmarkId(), divider: true };
-          putIn(tree, d, p.group, false, p.at);
-          bmManage.wanted = d.id;
-          saveBookmarks(tree);
-          reselect();
-        } }]),
-      ]);
+      return openMenu(r.left, r.bottom, newMenuItems());
+    }
+    case 'newFolder': return toWindow({ kind: 'newFolder', quick, place: place() });
+    case 'newBookmark': return toWindow({ kind: 'newBookmark', quick, place: place() });
+    case 'newDivider': {
+      if (quick) return;
+      const tree = copyBookmarks(), p = place(), d = { id: newBookmarkId(), divider: true };
+      putIn(tree, d, p.group, false, p.at);
+      bmManage.wanted = d.id;
+      saveBookmarks(tree);
+      return reselect();
     }
     case 'edit':
       if (!row || isDivider(row.b)) return;
