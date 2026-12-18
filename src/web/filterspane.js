@@ -86,8 +86,11 @@ function drawSets() {
   const rows = [tempRow];
   filterSets.sets.forEach((s, k) => {
     const marks = [s.name === filterSets.rootDefault ? 'root default' : '', s.name === filterSets.childDefault ? 'child default' : ''].filter(Boolean);
-    const row = el('div', { className: 'cs-row cs-setrow' + (s.name === chosen ? ' selected' : '') },
-      el('span', { className: 'cs-name', textContent: s.name }),
+    // Shown in the list (pane.js shownBox): off, the set is left out of the Filters drop-down and menus only.
+    const shown = shownBox(!s.hidden, on => saveFilters({ ...filterSets,
+      sets: filterSets.sets.map(x => { if (x.name !== s.name) return x; const { hidden, ...rest } = x; return on ? rest : { ...rest, hidden: true }; }) }));
+    const row = el('div', { className: 'cs-row cs-setrow' + (s.name === chosen ? ' selected' : '') + (s.hidden ? ' cs-hidden' : '') },
+      shown, el('span', { className: 'cs-name', textContent: s.name }),
       s.key ? el('span', { className: 'fl-key', textContent: s.key }) : null,
       marks.length ? el('span', { className: 'fl-marks', textContent: marks.join(', ') }) : null);
     row.dataset.i = k;

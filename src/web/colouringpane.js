@@ -106,8 +106,13 @@ function lockShipped() {
 function drawSets() {
   const list = manageEl.querySelector('.cs-setlist');
   list.replaceChildren(...colouring.sets.map((s, k) => {
-    const row = el('div', { className: 'cs-row cs-setrow' + (s.name === chosen ? ' selected' : '') },
-      el('span', { className: 'cs-name', textContent: s.name }),
+    // Shown in the list (pane.js shownBox): off, the set is left out of the Colouring drop-down and menus only. Kept by
+    // name in colouring.json's hidden, as a shipped set is not saved; a shipped set can be hidden too.
+    const hidden = !!colouring.hidden?.includes(s.name);
+    const shown = shownBox(!hidden, on => saveColouring({ ...colouring,
+      hidden: [...(colouring.hidden ?? []).filter(n => n !== s.name), ...(on ? [] : [s.name])] }));
+    const row = el('div', { className: 'cs-row cs-setrow' + (s.name === chosen ? ' selected' : '') + (hidden ? ' cs-hidden' : '') },
+      shown, el('span', { className: 'cs-name', textContent: s.name }),
       s.shipped ? el('span', { className: 'fl-key', textContent: 'shipped', title: 'Shipped with Foldex, new with every version; read-only: Duplicate... to change it' }) : null,
       s.key ? el('span', { className: 'fl-key', textContent: s.key }) : null,
       s.name === colouring.default ? el('span', { className: 'fl-marks', textContent: 'default' }) : null);
@@ -144,7 +149,8 @@ function drawSets() {
     button('Delete...', async () => {
       if (!await askYes(`Delete the colouring set ${set.name}? Panes coloured by it are coloured by none.`)) return;
       chosen = null;
-      saveColouring({ ...colouring, default: colouring.default === set.name ? null : colouring.default, sets: others(set.name) });
+      saveColouring({ ...colouring, default: colouring.default === set.name ? null : colouring.default, sets: others(set.name),
+        hidden: (colouring.hidden ?? []).filter(n => n !== set.name) });
     }, !!set && !set.shipped, set?.shipped ? 'A shipped set cannot be deleted' : ''));
   const extra = manageEl.querySelector('.fl-setextra');
   if (!set) return void extra.replaceChildren();
@@ -190,6 +196,7 @@ function nameField() {
     if (!name || name === set.name || setNamed(name) && setNamed(name) !== set) { box.value = set.name; done = false; return; }
     chosen = name;
     saveColouring({ ...colouring, default: colouring.default === set.name ? name : colouring.default,
+      hidden: (colouring.hidden ?? []).map(n => n === set.name ? name : n),   // not shown in the list: still not, by its new name
       sets: colouring.sets.map(s => s === set ? { ...s, name } : s) }, [set.name, name]);
   };
   box.addEventListener('keydown', e => {

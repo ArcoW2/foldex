@@ -36,6 +36,8 @@ static class FiltersFile
             if (name.Length == 0 || s!["lines"] is not JsonArray lines || !names.Add(name)) continue;
             var set = new JsonObject { ["name"] = name, ["lines"] = lines.DeepClone() };
             if (s["key"]?.GetValueKind() == JsonValueKind.String && KeysFile.Normalize(s["key"]!.GetValue<string>()) is string key) set["key"] = key;
+            // Left out of the drop-down lists and menus only (Manage filters' Shown box); absent means shown.
+            if (s["hidden"]?.GetValueKind() == JsonValueKind.True) set["hidden"] = true;
             sets.Add(set);
         }
         string? Default(string field) => root?[field]?.GetValueKind() == JsonValueKind.String && names.Contains(root[field]!.GetValue<string>())

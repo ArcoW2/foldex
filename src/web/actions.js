@@ -273,7 +273,8 @@ const filtersMenu = () => [
   { label: 'None', checked: !paneFilterSet(activePane), enabled: filterable(), run: () => setPaneFilter(activePane, null) },
   ...(filterSets.temp?.lines?.length ? [{ label: '(temp)', checked: !!paneFilterSet(activePane)?.temp, enabled: filterable(),
     run: () => setPaneFilter(activePane, { temp: true, lines: filterSets.temp.lines }) }] : []),
-  ...filterSets.sets.map(s => ({ label: s.name, key: s.key ?? '', checked: paneFilterSet(activePane)?.name === s.name, enabled: filterable(),
+  // A set not shown in the list (Manage filters' Shown box) left out here only: its key and the panes using it keep it.
+  ...filterSets.sets.filter(s => !s.hidden).map(s => ({ label: s.name, key: s.key ?? '', checked: paneFilterSet(activePane)?.name === s.name, enabled: filterable(),
     run: () => setPaneFilter(activePane, { name: s.name, lines: s.lines }) })),
   '-', { label: 'Manage filters...', run: () => openManageFilters(filterable() ? activePane : null) }];
 action('filters.list', { title: 'Filters', hint: 'the kept filter sets: one chosen filters the active pane', group: 'view',
@@ -319,7 +320,9 @@ action('filters.apply', { title: 'Filter by a kept set', group: 'view', enabled:
 // Colouring sets (docs/plans/executed/46-PLAN-colouring-sets.md 3.5, 3.8): the active pane's set, Manage colouring, a set's key.
 const colouringMenu = id => [
   { label: 'None', checked: !paneColouring(id), enabled: colourable(id), run: () => setPaneColouring(id, null) },
-  ...colouringSets.sets.map(s => ({ label: s.name, key: s.key ?? '', checked: paneColouring(id)?.name === s.name, enabled: colourable(id),
+  // A set not shown in the list (colouring.json's hidden, Manage colouring's Shown box) left out here only: its key, the
+  // default and the panes using it keep it.
+  ...colouringSets.sets.filter(s => !colouringSets.hidden?.includes(s.name)).map(s => ({ label: s.name, key: s.key ?? '', checked: paneColouring(id)?.name === s.name, enabled: colourable(id),
     run: () => setPaneColouring(id, s.name) })),
   '-', { label: 'Manage colouring...', run: () => openManageColouring(colourable(id) ? id : null) }];
 action('colouring.list', { title: 'Colouring', hint: 'the colouring sets: one chosen colours the items of the active pane', group: 'view',

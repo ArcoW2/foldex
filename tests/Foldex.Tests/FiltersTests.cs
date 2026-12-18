@@ -199,6 +199,25 @@ public class FiltersTests
         Assert.Equal("\"temp\"", Run("filterHeadText({ temp: true, lines: [L({})] })").GetRawText());
     }
 
+    // Shown in the list: a set left out of the drop-down and the menus kept as hidden: true through a save and a load;
+    // shown, no mark at all (never hidden: false).
+    [Fact]
+    public void ASetNotShownInTheListKeepsItsMark()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "foldex-filters-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            FiltersFile.Save(dir, System.Text.Json.Nodes.JsonNode.Parse("""
+                { "sets": [ { "name": "A", "lines": [], "hidden": true }, { "name": "B", "lines": [], "hidden": false } ] }
+                """)!);
+            var sets = FiltersFile.Load(dir)["sets"]!.AsArray();
+            Assert.True(sets[0]!["hidden"]!.GetValue<bool>());
+            Assert.Null(sets[1]!["hidden"]);
+            Assert.DoesNotContain("false", File.ReadAllText(Path.Combine(dir, FiltersFile.Name)));
+        }
+        finally { try { Directory.Delete(dir, true); } catch (IOException) { } }
+    }
+
     // A value not read yet (a property, the source control letters): the item waits; a filter of before is Folders Or Files by name.
     [Fact]
     public void WaitingForAValueAndAFilterOfBefore()

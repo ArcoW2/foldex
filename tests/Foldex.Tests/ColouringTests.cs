@@ -103,6 +103,24 @@ public class ColouringTests : IDisposable
         Assert.Null(own["default"]);
     }
 
+    // Shown in the list: the sets left out of the drop-down and the menus, by name in colouring.json's hidden, a shipped
+    // set's too (it is not saved); kept through a save and a load, each as its set has it; a name of no set left out;
+    // absent when none.
+    [Fact]
+    public void TheSetsNotShownInTheListAreKeptByName()
+    {
+        var shipped = Path.Combine(Defaults, ColouringFile.Name);
+        var sets = ColouringFile.Load(dir, shipped)["sets"]!.AsArray().Select(x => x!.DeepClone()).ToList();
+        sets.Add(JsonNode.Parse("""{ "name": "Mine", "colourings": [] }""")!);
+        var saved = ColouringFile.Save(dir, new JsonObject { ["sets"] = new JsonArray([.. sets]), ["default"] = null,
+            ["hidden"] = JsonNode.Parse("""["standard", "Mine", "Gone", "mine"]""") }, shipped);
+        Assert.Equal("""["Standard","Mine"]""", saved["hidden"]!.ToJsonString());
+        Assert.Equal(saved.ToJsonString(), ColouringFile.Load(dir, shipped).ToJsonString());
+        var shown = ColouringFile.Save(dir, new JsonObject { ["sets"] = new JsonArray([.. sets.Select(x => x.DeepClone())]), ["hidden"] = new JsonArray() }, shipped);
+        Assert.Null(shown["hidden"]);
+        Assert.DoesNotContain("hidden", File.ReadAllText(Path.Combine(dir, ColouringFile.Name)));
+    }
+
     // The shipped set (3.9): Standard, the default for new panes; every colouring with lines and a named text colour,
     // so it reads in every theme; the attribute ones as they were.
     [Fact]
