@@ -103,6 +103,7 @@ function shownBox(shown, set) {
   const box = Object.assign(document.createElement('input'), { type: 'checkbox', className: 'cs-showbox', checked: shown, title: ShownInListTitle });
   box.draggable = false;
   for (const kind of ['click', 'mousedown', 'dblclick']) box.addEventListener(kind, e => e.stopPropagation());
+  box.addEventListener('mousedown', e => e.preventDefault());   // the keyboard stays in the list (its Space, arrows)
   box.addEventListener('change', () => set(box.checked));
   return box;
 }
