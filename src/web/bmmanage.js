@@ -129,18 +129,24 @@ function buildBookmarkManage() {
     cell.append(grip);
     head.append(cell);
   });
+  // A double click: a bookmark edited, a folder opened or closed. Told here from two presses on one row (a press draws
+  // the rows anew, so the browser's dblclick, which wants one element pressed twice, does not come).
+  let lastPress = null;
   list.addEventListener('mousedown', e => {
     const r = e.target.closest('[data-i]');
     if (!r) return;
-    bmManage.at = +r.dataset.i;
+    const k = +r.dataset.i, now = performance.now();
+    const twice = e.button === 0 && lastPress?.k === k && now - lastPress.t < 500;
+    lastPress = twice ? null : { k, t: now };
+    bmManage.at = k;
     if (e.target.closest('.bm-twisty')) return bookmarkManageDo('fold');
+    if (twice) {
+      e.preventDefault();
+      const b = manageRows()[k]?.b;
+      return isDivider(b) ? drawBookmarkManage() : bookmarkManageDo(isGroup(b) ? 'fold' : 'edit');
+    }
     drawBookmarkManage();
-    if (e.button === 0 && e.target.closest('.bm-handle')) dragManageRow(e, +r.dataset.i);
-  });
-  list.addEventListener('dblclick', e => {
-    if (!e.target.closest('[data-i]') || e.target.closest('.bm-twisty')) return;
-    const b = manageRows()[bmManage.at]?.b;
-    if (!isDivider(b)) bookmarkManageDo(isGroup(b) ? 'fold' : 'edit');
+    if (e.button === 0 && e.target.closest('.bm-handle')) dragManageRow(e, k);
   });
   for (const bar of el.querySelectorAll('.ask-buttons, .bm-arrows'))
     bar.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b) bookmarkManageDo(b.dataset.do); });
