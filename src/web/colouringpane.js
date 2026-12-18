@@ -117,7 +117,7 @@ function drawSets() {
       s.key ? el('span', { className: 'fl-key', textContent: s.key }) : null,
       s.name === colouring.default ? el('span', { className: 'fl-marks', textContent: 'default' }) : null);
     row.dataset.i = k;
-    row.addEventListener('click', () => { chosen = s.name; choose(0); keyNote = ''; draw(); });
+    row.addEventListener('click', e => { chosen = s.name; choose(0); keyNote = ''; draw(); editBeside(e, '.cs-setname .fl-name'); });
     // Colourings dragged onto a set: copied to its end (as Copy to set).
     row.addEventListener('dragover', e => { if (dragging && s.name !== chosen && !s.shipped) { e.preventDefault(); row.classList.add('co-drop'); } });
     row.addEventListener('dragleave', () => row.classList.remove('co-drop'));
@@ -235,6 +235,7 @@ function drawColourings() {
       } else choose(k);
       chosenLine = 0;
       draw();
+      if (!e.ctrlKey && !e.shiftKey) editBeside(e, '.co-look .fl-name');
     });
     row.addEventListener('dragstart', e => {
       if (!picked.has(k)) choose(k);

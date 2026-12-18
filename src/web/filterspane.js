@@ -94,7 +94,7 @@ function drawSets() {
       s.key ? el('span', { className: 'fl-key', textContent: s.key }) : null,
       marks.length ? el('span', { className: 'fl-marks', textContent: marks.join(', ') }) : null);
     row.dataset.i = k;
-    row.addEventListener('click', () => { chosen = s.name; chosenLine = 0; keyNote = ''; draw(); });
+    row.addEventListener('click', e => { chosen = s.name; chosenLine = 0; keyNote = ''; draw(); editBeside(e, '.cs-setname .fl-name'); });
     rows.push(row);
   });
   list.replaceChildren(...rows);
