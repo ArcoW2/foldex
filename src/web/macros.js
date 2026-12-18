@@ -26,12 +26,16 @@ const macroTitle = m => m.path ? `${m.path} / ${m.name}` : m.name;
 // Their keys (3.5): as a bookmark's, taking over what they clash with (keys.js buildKeys).
 const macroBindings = () => allMacros().flatMap(m => [m.key, m.key2].filter(Boolean).map(k => [k, ['macro.run', m.id]]));
 
-// The Macros menu (3.7): the tree, folders as submenus, then Manage macros.
+// The Macros menu (3.7): the tree, folders as submenus, then Manage macros. A macro or folder not shown in the list
+// (Manage macros' Shown box) left out here only, a folder with what it holds; its keys and F1 keep it. A list with
+// entries that are all left out: "(none shown)".
 function macrosMenu() {
-  const items = list => list.map(m => isMacroFolder(m)
-    ? { label: m.folder, items: (m.items ?? []).length ? items(m.items) : [{ label: '(empty)', enabled: false }] }
+  const shown = list => list.filter(m => !m.hidden);
+  const none = (list, empty) => [{ label: list.length ? '(none shown)' : empty, enabled: false }];
+  const items = list => shown(list).map(m => isMacroFolder(m)
+    ? { label: m.folder, items: shown(m.items ?? []).length ? items(m.items) : none(m.items ?? [], '(empty)') }
     : { label: m.name, key: m.key ?? '', run: () => runMacroById(m.id) });
-  return [...(macros.length ? items(macros) : [{ label: 'No macros yet', enabled: false }]), '-',
+  return [...(shown(macros).length ? items(macros) : none(macros, 'No macros yet')), '-',
     { label: 'Manage macros...', run: () => runAction('macros.manage') }];
 }
 
