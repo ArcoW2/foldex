@@ -30,6 +30,7 @@ sealed class ProfileStore
         public string? Salt, Hash;       // base64; null: no password
         public int Iterations;
         public bool NeverOpen;           // never opens by itself at start (3.3)
+        public bool Hidden;              // not shown in the list: left out of the Profiles menus only (Manage's Shown box)
         public bool WasOpen;             // open when Foldex last ended (3.3)
         public bool Deleted;             // its folder goes once its process has ended (3.6)
         /// <summary>Per virtual desktop, when its last window there was closed by hand: a start on that desktop opens the
@@ -77,6 +78,7 @@ sealed class ProfileStore
                 Hash = o["hash"]?.GetValue<string>(),
                 Iterations = o["iterations"]?.GetValue<int>() ?? Iterations,
                 NeverOpen = o["neverOpen"]?.GetValue<bool>() ?? false,
+                Hidden = o["hidden"]?.GetValue<bool>() ?? false,
                 WasOpen = o["wasOpen"]?.GetValue<bool>() ?? false,
                 Deleted = o["deleted"]?.GetValue<bool>() ?? false,
                 ClosedOn = o["closedOn"] is JsonObject on ? on.Where(kv => Time(kv.Value) is not null).ToDictionary(kv => kv.Key, kv => Time(kv.Value)!.Value) : [],
@@ -100,19 +102,24 @@ sealed class ProfileStore
         var root = new JsonObject
         {
             ["next"] = next,
-            ["profiles"] = new JsonArray(Profiles.Select(p => (JsonNode)new JsonObject
+            ["profiles"] = new JsonArray(Profiles.Select(p =>
             {
-                ["number"] = p.Number,
-                ["name"] = p.Name,
-                ["created"] = p.Created.ToString("o"),
-                ["opened"] = p.Opened?.ToString("o"),
-                ["salt"] = p.Salt,
-                ["hash"] = p.Hash,
-                ["iterations"] = p.Hash is null ? null : p.Iterations,
-                ["neverOpen"] = p.NeverOpen,
-                ["wasOpen"] = p.WasOpen,
-                ["deleted"] = p.Deleted,
-                ["closedOn"] = p.ClosedOn.Count == 0 ? null : new JsonObject(p.ClosedOn.Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)kv.Value.ToString("o")))),
+                var o = new JsonObject
+                {
+                    ["number"] = p.Number,
+                    ["name"] = p.Name,
+                    ["created"] = p.Created.ToString("o"),
+                    ["opened"] = p.Opened?.ToString("o"),
+                    ["salt"] = p.Salt,
+                    ["hash"] = p.Hash,
+                    ["iterations"] = p.Hash is null ? null : p.Iterations,
+                    ["neverOpen"] = p.NeverOpen,
+                    ["wasOpen"] = p.WasOpen,
+                    ["deleted"] = p.Deleted,
+                    ["closedOn"] = p.ClosedOn.Count == 0 ? null : new JsonObject(p.ClosedOn.Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)kv.Value.ToString("o")))),
+                };
+                if (p.Hidden) o["hidden"] = true;   // absent when shown
+                return (JsonNode)o;
             }).ToArray()),
         };
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
