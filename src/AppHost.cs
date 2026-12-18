@@ -314,7 +314,7 @@ sealed class AppHost
     public JsonObject BookmarksJson()
     {
         var paths = new JsonObject();
-        foreach (var f in Bookmarks.All(bookmarks).Where(b => !b.IsGroup).Select(b => b.Location).Where(f => f.StartsWith("shell:", StringComparison.OrdinalIgnoreCase)).Distinct())
+        foreach (var f in Bookmarks.All(bookmarks).Where(b => b.IsPlace).Select(b => b.Location).Where(f => f.StartsWith("shell:", StringComparison.OrdinalIgnoreCase)).Distinct())
             paths[f] = Bookmarks.Resolve(f);
         return new()
         {

@@ -10,7 +10,8 @@ namespace Foldex;
 /// without a key.
 /// A folder of bookmarks (docs/plans/executed/27-PLAN-bookmark-folders.md 3.1) is an entry too: Group its name (never null for
 /// one), Items what it holds, bookmarks and folders, to any depth; no location. Named Group in the code, so it is never
-/// taken for a folder on disk. What a folder holds is on its tab: its QuickAccess is the folder's.</summary>
+/// taken for a folder on disk. What a folder holds is on its tab: its QuickAccess is the folder's.
+/// A divider is an entry too: a line in the Bookmarks menu between the entries around it; no location, no name.</summary>
 sealed class Bookmark
 {
     public string Id = "", Location = "";
@@ -22,6 +23,9 @@ sealed class Bookmark
     public List<Bookmark>? Items;
 
     public bool IsGroup => Group is not null;
+    public bool Divider;
+    /// <summary>A bookmark of a location: not a folder of bookmarks, not a divider.</summary>
+    public bool IsPlace => !IsGroup && !Divider;
 
     public Bookmark Copy()
     {
@@ -43,6 +47,13 @@ sealed class Bookmark
             if (Hidden) g["hidden"] = true;
             g["items"] = new JsonArray((Items ?? []).Select(i => (JsonNode)i.ToJson()).ToArray());
             return g;
+        }
+        if (Divider)
+        {
+            var d = new JsonObject { ["id"] = Id, ["divider"] = true };
+            if (QuickAccess) d["quickAccess"] = true;
+            if (Hidden) d["hidden"] = true;
+            return d;
         }
         var o = new JsonObject { ["id"] = Id, ["location"] = Location };
         if (Item) o["item"] = true;
@@ -70,6 +81,7 @@ sealed class Bookmark
                 Id = Text("id") ?? "", Group = group, QuickAccess = Flag("quickAccess"), Hidden = Flag("hidden"),
                 Items = o["items"] is JsonArray items ? items.Select(From).OfType<Bookmark>().ToList() : [],
             };
+        if (Flag("divider")) return new() { Id = Text("id") ?? "", Divider = true, QuickAccess = Flag("quickAccess"), Hidden = Flag("hidden") };
         if (o["location"]?.GetValue<string>() is not { } location || string.IsNullOrWhiteSpace(location)) return null;
         return new()
         {
@@ -163,7 +175,7 @@ static class Bookmarks
         var list = new List<Bookmark>();
         foreach (var b in bookmarks)
         {
-            if (!b.IsGroup && string.IsNullOrWhiteSpace(b.Location)) continue;
+            if (b.IsPlace && string.IsNullOrWhiteSpace(b.Location)) continue;
             var c = b.Copy();
             if (string.IsNullOrEmpty(c.Id) || !ids.Add(c.Id)) ids.Add(c.Id = Bookmark.NewId());
             if (tab is { } quick) c.QuickAccess = quick;
@@ -172,6 +184,7 @@ static class Bookmarks
                 if (string.IsNullOrWhiteSpace(c.Group)) c.Group = "New folder";
                 c.Items = Clean(c.Items ?? [], ids, c.QuickAccess);
             }
+            else if (c.Divider) c.Name = null;
             else if (string.IsNullOrWhiteSpace(c.Name) || c.Name == OwnName(c.Location)) c.Name = null;
             list.Add(c);
         }

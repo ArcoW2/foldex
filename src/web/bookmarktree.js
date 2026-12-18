@@ -14,6 +14,10 @@ const folderParent = f => folderPath(f).replace(/\\+$/, '').replace(/\\[^\\]*$/,
 
 // A folder of bookmarks (plan 27 3.1), not a bookmark of a folder on disk.
 const isGroup = b => b?.folder != null;
+// A divider: a line in the Bookmarks menu; no location, no name.
+const isDivider = b => !!b?.divider;
+// A bookmark of a location (not a folder of bookmarks, not a divider).
+const isPlace = b => !!b && !isGroup(b) && !isDivider(b);
 
 // Every entry at any depth, in the order of the list, with where it is: { b, list (the array it is in), quick (its
 // tab), depth, parent (the folder's id; null at the top) }.
@@ -26,14 +30,14 @@ function bookmarkPlaces(list = bookmarks, quick = null, depth = 0, parent = null
   return out;
 }
 // Every bookmark (not the folders), at any depth.
-const allBookmarks = () => bookmarkPlaces().filter(p => !isGroup(p.b)).map(p => p.b);
+const allBookmarks = () => bookmarkPlaces().filter(p => isPlace(p.b)).map(p => p.b);
 
 const bookmarkById = id => !!id && bookmarkPlaces().find(p => p.b.id === id)?.b || null;
 // The first bookmark of a location on a tab (quick: true for quick access, false for the menu's bookmarks), at any depth.
-const bookmarkAt = (f, quick) => !!f && bookmarkPlaces().find(p => p.quick === quick && !isGroup(p.b) && same(folderPath(p.b.location), folderPath(f)))?.b || null;
+const bookmarkAt = (f, quick) => !!f && bookmarkPlaces().find(p => p.quick === quick && isPlace(p.b) && same(folderPath(p.b.location), folderPath(f)))?.b || null;
 // A new entry's id (the host gives one to an entry without).
 const newBookmarkId = () => [...crypto.getRandomValues(new Uint8Array(6))].map(x => x.toString(16).padStart(2, '0')).join('');
-const bookmarkName = b => isGroup(b) ? b.folder : b.name || folderName(b.location);
+const bookmarkName = b => isGroup(b) ? b.folder : isDivider(b) ? '' : b.name || folderName(b.location);
 // The top level of each tab: bookmarks and folders.
 const quickAccessList = () => bookmarks.filter(b => b.quickAccess);
 const menuBookmarks = () => bookmarks.filter(b => !b.quickAccess);

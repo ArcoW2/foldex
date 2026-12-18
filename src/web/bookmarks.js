@@ -27,7 +27,7 @@ async function removeBookmark(id) {
   const tree = copyBookmarks(), at = locateIn(tree, id);
   if (!at) return;
   if (isGroup(at.b) && at.b.items?.length) {
-    const held = bookmarkPlaces(at.b.items).length;
+    const held = bookmarkPlaces(at.b.items).filter(p => !isDivider(p.b)).length;
     const m = await askHost({ op: 'choose', text: `Remove the folder "${at.b.folder}"?`, lines: [`It holds ${held} ${held === 1 ? 'entry' : 'entries'}.`],
       buttons: [['all', 'Remove all'], ['up', 'Move up'], [null, 'Cancel']] });
     activeView()?.body.focus();
@@ -132,7 +132,7 @@ function bookmarkIcon(b, entry = null) {
 // The shortcut rows of a tree's Quick access area: one per shortcut of the list, made from the host's entries (a
 // location that is not there: a row of its own, marked missing); its name and icon its entry's (3.10).
 async function quickAccessEntries(list) {
-  return Promise.all(list.map(async b => {
+  return Promise.all(list.filter(b => !isDivider(b)).map(async b => {   // a divider: the Bookmarks menu's only
     // A quick access folder: a row of its own, what it holds under it (plan 27 3.3).
     if (isGroup(b)) return { id: `::foldex-bmgroup:${b.id}`, bm: b.id, bmGroup: b.id, name: b.folder, folder: true, items: await quickAccessEntries(b.items ?? []) };
     const f = b.location;
@@ -227,9 +227,10 @@ const inBookmarks = f => !!bookmarkAt(f, false);
 const shownBookmarks = list => (list ?? []).filter(b => !b.hidden);
 
 function bookmarkMenuItem(b) {
+  if (isDivider(b)) return '-';
   // A folder (plan 27 3.2): a submenu with what it holds (greyed out when empty); its right-click Rename... and Remove.
   if (isGroup(b)) {
-    const items = shownBookmarks(b.items).map(bookmarkMenuItem);
+    const items = menuLines(shownBookmarks(b.items).map(bookmarkMenuItem));
     return { label: b.folder, icon: bookmarkIcon(b), items, enabled: !!items.length, context: bookmarkGroupMenu(b.id) };
   }
   const missing = bookmarkMissing(b.location);
@@ -248,9 +249,13 @@ function bookmarkMenuItem(b) {
   };
 }
 
+// A menu's dividers without one at its start or end, or two in a row (the entries between them not shown).
+const menuLines = items => items.filter((x, k, a) => x !== '-' || (k > 0 && k < a.length - 1 && a[k - 1] !== '-'))
+  .filter((x, k, a) => x !== '-' || k < a.length - 1);
+
 function bookmarksMenu() {
   const current = currentFolder();
-  const items = shownBookmarks(menuBookmarks()).map(bookmarkMenuItem);
+  const items = menuLines(shownBookmarks(menuBookmarks()).map(bookmarkMenuItem));
   return [
     ...items,
     ...(items.length ? ['-'] : []),
@@ -266,7 +271,7 @@ function toggleCurrentBookmark() {
   if (!current) return;
   if (!inBookmarks(current)) return post({ op: 'bookmarkAdd', location: current });
   const tree = copyBookmarks();
-  const gone = b => !isGroup(b) && same(folderPath(b.location), folderPath(current));
+  const gone = b => isPlace(b) && same(folderPath(b.location), folderPath(current));
   const strip = list => list.filter(b => !gone(b)).map(b => isGroup(b) ? { ...b, items: strip(b.items ?? []) } : b);
   saveBookmarks(tree.map(b => b.quickAccess ? b : gone(b) ? null : isGroup(b) ? { ...b, items: strip(b.items ?? []) } : b).filter(Boolean));
 }
@@ -284,7 +289,7 @@ async function pickFolder(at = '') { return (await askHost({ op: 'pickFolder', a
 // What the Manage page is sent (BookmarksView, app.js).
 function bookmarksForPage() {
   return { kind: 'bookmarks', bookmarks, paths: bookmarkPaths, exists: Object.fromEntries(bookmarkExists),
-    icons: Object.fromEntries(bookmarkPlaces().filter(p => !isGroup(p.b)).map(p => [p.b.id, bookmarkPicture(p.b)])) };
+    icons: Object.fromEntries(bookmarkPlaces().filter(p => isPlace(p.b)).map(p => [p.b.id, bookmarkPicture(p.b)])) };
 }
 
 // What the Manage page asks of this page.
@@ -345,8 +350,8 @@ function saveBookmarks(list) {
 async function editBookmark(id, start = {}, place = null) {
   const old = id ? bookmarkById(id) : null;
   if (id && !old) return null;
-  if (old && !isGroup(old) && !(bookmarkEntries.get(old.location.toLowerCase())?.icon >= 0)) await askBookmarkEntries();
-  const pictures = old && !isGroup(old) ? { [old.location.toLowerCase()]: bookmarkPicture(old) } : {};
+  if (isPlace(old) && !(bookmarkEntries.get(old.location.toLowerCase())?.icon >= 0)) await askBookmarkEntries();
+  const pictures = isPlace(old) ? { [old.location.toLowerCase()]: bookmarkPicture(old) } : {};
   const kept = await dialogWindow(old ? `Edit bookmark: ${bookmarkName(old)}` : 'New bookmark',
     { what: 'editBookmark', id, start, place, bookmarks, paths: bookmarkPaths, keysFile: keys.file, pictures });
   return kept ? bookmarkById(kept) ?? { id: kept } : null;

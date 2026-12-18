@@ -2565,6 +2565,8 @@ dialog.bm-manage .ask-buttons { margin-top: 10px; }
 }
 .bm-twisty.open::before { transform: rotate(45deg); top: 1px; }
 .bm-group-icon, .bm-name img.bm-group-icon { width: 16px; height: 16px; }
+/* A divider: a line across its Name, as the Bookmarks menu shows it. */
+.bm-divider-line { flex: 1; min-width: 40px; height: 0; border-top: 1px solid var(--border); margin: 0 4px; }
 dialog.bm-pick { width: min(420px, calc(100vw - 32px)); }
 .bm-pick-list {
   height: 240px;

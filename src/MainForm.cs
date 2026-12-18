@@ -782,7 +782,7 @@ sealed class MainForm : Form
             }
             case "bookmarksExist":
             {
-                var all = Bookmarks.All(app.BookmarkList).Where(b => !b.IsGroup).ToList();
+                var all = Bookmarks.All(app.BookmarkList).Where(b => b.IsPlace).ToList();
                 var exists = new JsonObject();
                 await Task.WhenAll(all.Select(async b =>
                 {
@@ -1693,12 +1693,12 @@ sealed class MainForm : Form
     // its entry's id): its Remove takes off only that one, and Edit... edits it.
     List<(string Text, Action Run)> OwnMenu(string location, bool item, string? bookmark)
     {
-        var shortcut = bookmark is null ? null : Bookmarks.All(app.BookmarkList).FirstOrDefault(b => b.Id == bookmark && !b.IsGroup);
+        var shortcut = bookmark is null ? null : Bookmarks.All(app.BookmarkList).FirstOrDefault(b => b.Id == bookmark && b.IsPlace);
         (string, Action) Tab(bool quick)
         {
             var name = quick ? "quick access" : "bookmarks";
             if (shortcut is not null && shortcut.QuickAccess == quick) return ($"Remove from {name}", () => app.RemoveBookmark(shortcut.Id));
-            return Bookmarks.All(app.BookmarkList).Any(b => !b.IsGroup && b.QuickAccess == quick && Bookmarks.Same(b.Location, location))
+            return Bookmarks.All(app.BookmarkList).Any(b => b.IsPlace && b.QuickAccess == quick && Bookmarks.Same(b.Location, location))
                 ? ($"Remove from {name}", () => app.RemoveBookmarks(location, quick))
                 : ($"Add to {name}", () => app.AddBookmark(location, item, quick));
         }

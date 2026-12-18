@@ -211,6 +211,21 @@ public class BookmarksTests
         Assert.Equal(("k9", "Ctrl+B, 2", (string?)null, true), (b.Id, b.Key, b.KeyNew, b.Root));
     }
 
+    // A divider: kept with its id (no location, no name), in a folder too; not a bookmark of a location.
+    [Fact]
+    public void ADividerIsKeptWithoutALocation()
+    {
+        var d = Bookmark.From(new JsonObject { ["id"] = "d1", ["divider"] = true, ["name"] = "x" })!;
+        Assert.True(d.Divider);
+        Assert.False(d.IsPlace);
+        var list = Bookmarks.Clean([new Bookmark { Location = @"C:\A" }, d,
+            new Bookmark { Group = "F", Items = [Bookmark.From(new JsonObject { ["divider"] = true })!] }]);
+        Assert.Equal(3, list.Count);
+        Assert.Equal("""{"id":"d1","divider":true}""", list[1].ToJson().ToJsonString());
+        Assert.True(list[2].Items![0].Divider);
+        Assert.False(string.IsNullOrEmpty(list[2].Items![0].Id));
+    }
+
     [Fact]
     public void TheIconsOfShell32AreReadAndAFileWithoutIconsHasNone()
     {
